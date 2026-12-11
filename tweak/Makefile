@@ -20,36 +20,36 @@ ifneq ($(wildcard ../scripts/whats-new.sh),)
 $(shell ../scripts/whats-new.sh $(SG_VERSION) ../CHANGELOG.md Sources/App/Onboarding/SGWhatsNewNotes.h)
 endif
 
-TWEAK_NAME := Aura
+TWEAK_NAME := Aura2
 
 # Every source under Sources/, so a new feature needs no Makefile edit. Shared/Flags/SGFlagList.m
 # is generated from the IPA by scripts/extract-flags.py.
-Aura_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' | sort)
-Aura_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_AURA_CLASSIC=1 -Wno-unguarded-availability-new -Wno-unguarded-availability
+Aura2_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' | sort)
+Aura2_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_AURA_CLASSIC=1 -Wno-unguarded-availability-new -Wno-unguarded-availability
 # The phone driver (Diagnostics/Driver.m) goes only into builds that carry FLEX: scripts/pipeline.sh sets
 # SG_DRIVER=1 for those, and every other build (make release, the release workflow's .deb) leaves it out.
 SG_DRIVER ?= 0
-Aura_CFLAGS += -DSG_DRIVER=$(SG_DRIVER)
-Aura_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision
+Aura2_CFLAGS += -DSG_DRIVER=$(SG_DRIVER)
+Aura2_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision
 # zlib unpacks KuGou's KRC lyrics (Shared/LyricsSources/KuGou.m).
-Aura_LIBRARIES := z sqlite3
+Aura2_LIBRARIES := z sqlite3
 # Logos hooks go through the Objective-C runtime, not Substrate. The dylib still links CydiaSubstrate,
 # for the MSHookMessageEx call in Redesigned/Player/PlayerFooter.x.
-Aura_LOGOS_DEFAULT_GENERATOR := internal
+Aura2_LOGOS_DEFAULT_GENERATOR := internal
 
 # The audio effects' third-party C (vendor/audio: libbs2b, WDL's EEL2) is built by its own Makefile into a
 # static library with its own flags, out of this one's -Werror and with its symbols hidden, into
 # vendor/audio/build/ios/, which `clean` leaves alone and later builds only update. Listed as an object file
 # it is a prerequisite of the link and linked in; only the two files using it see its headers.
 SG_AUDIO := ../vendor/audio
-Aura_OBJ_FILES := $(SG_AUDIO)/build/ios/libsgaudio.a
+Aura2_OBJ_FILES := $(SG_AUDIO)/build/ios/libsgaudio.a
 Sources/Shared/AudioEffects/SGDSPCrossfeed.m_CFLAGS := -isystem $(SG_AUDIO)/libbs2b
 Sources/Shared/AudioEffects/SGDSPLiveprog.m_CFLAGS := -isystem $(SG_AUDIO)/wdl/eel2
 
 include $(THEOS_MAKE_PATH)/tweak.mk
 
 # The library is brought up to date before the tweak's instance builds, so the link finds it current.
-Aura.all.tweak.variables: sg-audio
+Aura2.all.tweak.variables: sg-audio
 .PHONY: sg-audio
 sg-audio:
 	@$(MAKE) --no-print-directory -C $(SG_AUDIO) PLATFORM=ios
