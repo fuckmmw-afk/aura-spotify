@@ -17,6 +17,7 @@ void SGGlassSetLook(NSInteger style, UIColor *tint, BOOL interactive) {
 }
 
 UIVisualEffect *SGGlassEffect(void) {
+    if (!SGSystemGlass()) return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark];
     Class glass = NSClassFromString(@"UIGlassEffect");
     if ([glass respondsToSelector:@selector(effectWithStyle:)]) {
         UIVisualEffect *effect = [glass effectWithStyle:glassStyle];
@@ -33,7 +34,7 @@ BOOL SGUseLegacyGlass(void) {
     static BOOL on;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        on = SGLegacyGlassAvailable() && SGRedesignedUI() && SGFlag(SGKeyLegacyGlass, NO);
+        on = !SG_AURA_CLASSIC && SGLegacyGlassAvailable() && SGRedesignedUI() && SGFlag(SGKeyLegacyGlass, NO);
     });
     return on;
 }

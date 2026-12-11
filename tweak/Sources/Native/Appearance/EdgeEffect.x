@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Soft top edge: iOS 27 resolves a scroll view's automatic top edge effect to the hard style, the
 // flat dark band under the navigation bar (UIKit.ScrollEdgeEffectView in trees/continuous/1.txt).
 // Setting the soft style brings back iOS 26's thin fading blur. Set on every layout pass as well as
@@ -6,7 +7,7 @@
 #import "Core/SGCore.h"
 
 static void soften(UIScrollView *scrollView) {
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         // The style last set here, so a layout pass the setter itself causes does not set it again.
         static char setKey;
         UIScrollEdgeEffect *top = scrollView.topEdgeEffect;
@@ -34,7 +35,7 @@ static void soften(UIScrollView *scrollView) {
 %ctor {
     if (!SGNativeUI()) return;
     // Below iOS 26 there is no edge effect, and every scroll view's layout would call in for nothing.
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         %init;
     }
 }

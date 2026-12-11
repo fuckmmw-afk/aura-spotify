@@ -8,6 +8,15 @@ BOOL SGRedesignAvailable(void) {
     return NO;
 }
 
+BOOL SGSystemGlass(void) {
+#if SG_AURA_CLASSIC
+    return NO;
+#else
+    if (@available(iOS 26.0, *)) return YES;
+    return NO;
+#endif
+}
+
 static NSString *const kStarting = @"spotifyglass.redesign.untested.starting";
 static const NSTimeInterval kStarted = 15;
 static BOOL sg_fellBack;

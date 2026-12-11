@@ -329,7 +329,7 @@ static UIStackView *noteLine(UIImageView *icon, UILabel *text) {
 
 // The three switches at the top of the Premium, ads & privacy page, which the No ads card sets together.
 static NSArray<NSString *> *adKeys(void) {
-    return @[SGKeyHideAds, SGKeyHideUpsells, SGKeyFakePremium];
+    return @[SGKeyHideAds, SGKeyHideUpsells];
 }
 
 static BOOL adFree(void) {

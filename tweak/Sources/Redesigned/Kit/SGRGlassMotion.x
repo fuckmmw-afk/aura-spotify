@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 #import "SGRGlassMotion.h"
 #import "Core/SGCore.h"
 #import "SGRTokens.h"
@@ -23,7 +24,7 @@ static CGRect sLeavingFrame;
 static __weak UIView *sLeavingParent;
 
 static BOOL motionOn(void) {
-    if (@available(iOS 26.0, *)) return NO;
+    if (SGSystemGlass()) return NO;
     return SGUseLegacyGlass() && !SGRReduceMotion();
 }
 

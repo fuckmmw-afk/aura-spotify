@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 #import "Core/SGCore.h"
 #import "SGRGlass.h"
 #import "SGRTokens.h"
@@ -15,7 +16,7 @@ typedef NS_ENUM(NSInteger, SGRGlassMode) {
 
 static SGRGlassMode glassMode(void) {
     if (SGRReduceTransparency()) return SGRGlassModeSolid;
-    if (@available(iOS 26.0, *)) return SGRGlassModeGlass;
+    if (SGSystemGlass()) return SGRGlassModeGlass;
     if (SGUseLegacyGlass()) return SGRGlassModeLegacy;
     return SGRGlassModeBlur;
 }
@@ -342,7 +343,7 @@ static void clearCapsule(UIView *box, CGSize size) {
 }
 
 UIView *SGRGlassFlatBox(UIView *box, const void *key, BOOL prominent) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     CGSize size = box.bounds.size;
     if (!box || size.width < 1 || size.height < 1) return nil;
     clearCapsule(box, size);
@@ -355,7 +356,7 @@ UIView *SGRGlassFlatBox(UIView *box, const void *key, BOOL prominent) {
 static char kAccentFilmKey;
 
 UIView *SGRGlassEncoreButton(UIView *button, const void *key, BOOL accent) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     if (button.backgroundColor && ![button.backgroundColor isEqual:UIColor.clearColor]) button.backgroundColor = UIColor.clearColor;
     if (button.layer.backgroundColor) button.layer.backgroundColor = NULL;
     UIView *film = objc_getAssociatedObject(button, &kAccentFilmKey);
@@ -400,7 +401,7 @@ UIView *SGRGlassFloatingCard(UIView *card, const void *glassKey, const void *fil
 static char kFillSizeKey;
 
 UIView *SGRGlassFillBox(UIView *box, const void *key, BOOL prominent) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     CGSize size = box.bounds.size;
     if (!box || !key || size.width < 1 || size.height < 1) return nil;
     SGRGlassMode mode = glassMode();
@@ -448,7 +449,7 @@ void SGRGlassSetFilm(UIView *shape, BOOL on, CGFloat radius) {
 const CGFloat SGRBarDim = 0.45;
 
 UIView *SGRDarkenGlass(UIView *pane, const void *key, CGFloat radius, CGFloat alpha) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     UIView *content = [pane isKindOfClass:UIVisualEffectView.class] ? ((UIVisualEffectView *)pane).contentView
                     : [pane isKindOfClass:SGLegacyGlassView.class] ? ((SGLegacyGlassView *)pane).contentView : nil;
     if (!content) return nil;
@@ -470,7 +471,7 @@ UIView *SGRDarkenGlass(UIView *pane, const void *key, CGFloat radius, CGFloat al
 }
 
 UIView *SGRGlassFilm(UIView *host, const void *key, UIView *glass, CGFloat radius) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     UIView *film = SGLazyChild(host, key, ^UIView *{
         UIView *view = [UIView new];
         view.backgroundColor = SGRGlassFilmColor();
@@ -949,14 +950,14 @@ static BOOL sheetContainsCreateMenu(UIView *view, NSUInteger depth) {
 }
 
 UIView *SGRGlassSheetChrome(UIView *content) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     UIView *pane = SGRSheetPaneOf(content);
     if (pane && sheetContainsCreateMenu(pane, 0)) return nil;
     return pane ? chromeSheetView(pane) : nil;
 }
 
 UIView *SGRGlassQueueSheetChrome(UIView *content) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     UIView *pane = SGRSheetPaneOf(content);
     if (!pane) return nil;
     if (SGUseLegacyGlass() && !objc_getAssociatedObject(pane, &kQueueSheetKey))
@@ -965,7 +966,7 @@ UIView *SGRGlassQueueSheetChrome(UIView *content) {
 }
 
 UIView *SGRGlassSheetView(UIView *sheet) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     return sheet ? chromeSheetView(sheet) : nil;
 }
 

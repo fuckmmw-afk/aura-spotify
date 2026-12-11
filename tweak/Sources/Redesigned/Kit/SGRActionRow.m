@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Both are drawn from what Spotify's own button shows, and neither keeps state of its own. The glyph is
 // looked for past what is hidden behind it -- a play button's glow ring is a hidden view holding an image
 // of its own, and taken for the glyph it put a soft green ring in the capsule (device, 2026-09-17) -- and
@@ -641,13 +642,13 @@ static SGRMirrorButton *pinBack(UIView *page, UIView *source) {
 
 SGRMirrorButton *SGRPinnedBack(UIView *page, UIView *searchRoot) {
     static char kSourceKey;
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     if (!page) return nil;
     return pinBack(page, SGRFindByIdentifier(searchRoot, @"Components.Header.UI.BackButton", &kSourceKey));
 }
 
 void SGRPlacePinnedBack(UIView *page) {
-    if (@available(iOS 26.0, *)) return;
+    if (SGSystemGlass()) return;
     UIView *button = page ? objc_getAssociatedObject(page, &kBackButtonKey) : nil;
     if (!button) return;
     keepOnTop(page, button);
@@ -659,6 +660,6 @@ SGRMirrorButton *SGRPinnedBackIn(UIView *page) {
 }
 
 SGRMirrorButton *SGRPinnedBackOf(UIView *page, UIView *source) {
-    if (@available(iOS 26.0, *)) return nil;
+    if (SGSystemGlass()) return nil;
     return page ? pinBack(page, source) : nil;
 }

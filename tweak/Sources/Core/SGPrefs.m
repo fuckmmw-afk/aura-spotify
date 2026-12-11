@@ -46,7 +46,12 @@ void SGPrefsWriteUnmemoized(void (^write)(void)) {
     writingUnmemoized = was;
 }
 
+// Aura never spoofs Premium: Vitrine's switch for it is gone and its key always reads off, so every part of
+// it (Premium.m, Crossfade.x, RadioModes.m, AdNetwork.x's session keeping, DJ.x) stays asleep.
+static NSString *const kNeverOn = @"spotifyglass.adblock.premium";
+
 BOOL SGFlag(NSString *key, BOOL fallback) {
+    if ([key isEqualToString:kNeverOn]) return NO;
     id value = stored(key);
     if (value) return [value boolValue];
     return fallback && ![stored(SGKeyStock) boolValue];
@@ -61,6 +66,7 @@ BOOL SGHidden(NSString *key) {
 }
 
 void SGSetEnabled(NSString *key, BOOL on) {
+    if ([key isEqualToString:kNeverOn]) return;
     [NSUserDefaults.standardUserDefaults setBool:on forKey:key];
     SGPrefsChanged();
 }

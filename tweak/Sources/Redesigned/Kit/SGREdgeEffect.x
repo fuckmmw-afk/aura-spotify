@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // The redesign's copy of Native/Appearance/EdgeEffect.x.
 // Soft top edge: iOS 27 resolves a scroll view's automatic top edge effect to the hard style, the
 // flat dark band under the navigation bar (UIKit.ScrollEdgeEffectView in trees/continuous/1.txt).
@@ -12,7 +13,7 @@
 static char setKey, hardKey;
 
 static void styleTopEdge(UIScrollView *scrollView) {
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         UIScrollEdgeEffect *top = scrollView.topEdgeEffect;
         if (top.style == objc_getAssociatedObject(scrollView, &setKey)) return;
         top.style = objc_getAssociatedObject(scrollView, &hardKey) ? UIScrollEdgeEffectStyle.hardStyle : UIScrollEdgeEffectStyle.softStyle;
@@ -44,7 +45,7 @@ void SGRHardTopEdge(UIScrollView *scrollView) {
 %ctor {
     if (!SGRedesignedUI()) return;
     // Below iOS 26 there is no edge effect, and every scroll view's layout would call in for nothing.
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         %init;
     }
 }

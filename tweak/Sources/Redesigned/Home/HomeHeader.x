@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Home redesign: the header the way the Music app has it. The filter pills (All, Music, Podcasts) go and
 // a large title takes their place at the leading edge; the avatar that opens the side drawer moves to the
 // trailing edge; the scrim Spotify lays behind the header goes too, the soft scroll edge (Kit/SGREdgeEffect.x)
@@ -1163,7 +1164,7 @@ static BOOL keepTitle(void) {
 
 static void shapeEdge(UIScrollView *feed) {
     SGRHardTopEdge(feed);
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         UIView *header = sg_header;
         if (!header) return;
         UIScrollEdgeElementContainerInteraction *edge = objc_getAssociatedObject(header, &kEdgeKey);

@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Search redesign: each category card as Liquid Glass tinted by its own color. Under the glass, the card's color runs
 // diagonally from itself at the top leading corner to a darker shade of it at the bottom trailing one; the glass is the
 // clear style with that color at 35% for its tint, so its rim catches the color and its body stays as vivid as
@@ -99,7 +100,7 @@ static UIColor *darker(UIColor *color) {
 
 static BOOL glassAllowed(void) {
     if (SGRReduceTransparency()) return NO;
-    if (@available(iOS 26.0, *)) return YES;
+    if (SGSystemGlass()) return YES;
     return NO;
 }
 
@@ -139,7 +140,7 @@ static void paint(SGRSearchCardParts *parts, UIColor *color) {
     if (parts.color && CGColorEqualToColor(parts.color.CGColor, color.CGColor)) return;
     parts.color = color;
     ((CAGradientLayer *)parts.plate.layer).colors = @[(id)color.CGColor, (id)darker(color).CGColor];
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         if (parts.glass) {
             UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
             effect.tintColor = [color colorWithAlphaComponent:kTintAlpha];

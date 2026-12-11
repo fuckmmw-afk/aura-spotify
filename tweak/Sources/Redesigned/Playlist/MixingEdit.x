@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Playlist redesign, iOS < 26: the Mix transition window, the full-screen page of a Smart Reorder transition with its
 // manual effects (PlaylistMixing_MixingUIImpl.MixingEditViewController), on glass.
 //
@@ -238,7 +239,7 @@ static const CACornerMask kTopCorners = kCALayerMinXMinYCorner | kCALayerMaxXMin
 // what the view holds, the view's own fill gone. Nothing inside the view is touched: the rows and the buttons keep their
 // own fills (the picked bar count is a solid white pill).
 static void glassBacking(UIView *view, const void *key, CGFloat radius, CACornerMask corners, CGFloat dim) {
-    if (@available(iOS 26.0, *)) return;
+    if (SGSystemGlass()) return;
     CGSize size = view.bounds.size;
     if (size.width < 1 || size.height < 1) return;
     clearFill(view);

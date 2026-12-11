@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Player redesign: the player never scrolls up, and has no top edge blur. Scrolling stays on because Spotify's dismiss pull rides on
 // the list's own pan and starts only at its top, so the offset is clamped instead; the insets stay
 // Spotify's, since changing one mid-drag moves the offset under the finger.
@@ -21,7 +22,7 @@ static __weak UIScrollView *sg_loggedList;
 // Nothing scrolls under the header, which is in the list itself: the top edge's blur only blurs it. Set from the
 // list's own layout, since the first scroll waits for a finger.
 static void hideTopEdge(UIScrollView *list) {
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         if ([list.accessibilityIdentifier isEqualToString:kListIdentifier] && !list.topEdgeEffect.hidden) list.topEdgeEffect.hidden = YES;
     }
 }
@@ -120,7 +121,7 @@ static void scrubEnded(void) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         %init(SGRPlayerTopEdge);
     }
     SGRequireClasses(@[

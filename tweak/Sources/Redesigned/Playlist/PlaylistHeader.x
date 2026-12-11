@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Playlist redesign: the header the Music app gives a playlist (iOS 26.4). The cover runs full bleed across
 // the top of the page and dissolves into the page's color; the title, the creator and the length are centered
 // on the bottom of that dissolve, above the playback and library controls and the description.
@@ -581,7 +582,7 @@ static UIView *blockIn(UIView *layout, UIView *cover, UIView *fullbleed) {
 static const CGFloat kBarBottom = 91, kFadeSpan = 48;
 
 static void fadeUnderBar(SGRHeaderInfo *info, UIView *page) {
-    if (@available(iOS 26.0, *)) return;
+    if (SGSystemGlass()) return;
     if (!page) return;
     for (UIView *sub in info.subviews) {
         CGFloat top = CGRectGetMinY([info convertRect:sub.frame toView:page]);

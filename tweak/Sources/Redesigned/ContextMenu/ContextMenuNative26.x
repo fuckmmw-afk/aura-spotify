@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "ContextMenuNative26.h"
 
@@ -305,12 +306,12 @@ static char kFadedAlphaKey;
 // button's middle, a half button lower. It hangs from the top here.
 - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration {
     CGPoint point = [super menuAttachmentPointForConfiguration:configuration];
-    if (@available(iOS 26.0, *)) return point;
+    if (SGSystemGlass()) return point;
     return CGPointMake(point.x, CGRectGetMinY(self.bounds));
 }
 
 static void fadeButton(UIView *button, BOOL away) {
-    if (@available(iOS 26.0, *)) return;
+    if (SGSystemGlass()) return;
     if (!button) return;
     NSNumber *was = objc_getAssociatedObject(button, &kFadedAlphaKey);
     if (away) {

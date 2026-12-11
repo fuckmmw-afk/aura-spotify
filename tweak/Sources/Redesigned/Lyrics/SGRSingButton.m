@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/Sing/Sing.h"
@@ -133,7 +134,7 @@ static char kButtonGlassKey, kPanelGlassKey;
     if (![glyph isEqualToString:_glyph]) {
         _glyph = glyph;
         UIButtonConfiguration *config = _button.configuration;
-        if (@available(iOS 26.0, *)) {
+        if (SGSystemGlass()) {
             config.symbolContentTransition = SGRReduceMotion() || !self.window ? nil
                 : [UISymbolContentTransition transitionWithContentTransition:[NSSymbolReplaceContentTransition replaceDownUpTransition]];
         }

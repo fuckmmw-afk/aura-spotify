@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "MeaningSheet.h"
@@ -102,7 +103,7 @@ static NSAttributedString *linkedBody(NSString *body) {
     // From iOS 26 a sheet short of full height is Liquid Glass, which the system draws and turns opaque
     // itself at the large detent and under Reduce Transparency; a fill here would cover it. Below 26 the
     // sheet gets legacy glass.
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
     } else {
         self.view.backgroundColor = UIColor.clearColor;
         UIView *glass = SGGlassFor(self.view, &kMeaningGlassKey);

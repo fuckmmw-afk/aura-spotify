@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // Tab bar below iOS 26: Spotify's own bar stays in place but invisible, and a system UITabBar floats over it as a
 // capsule with a selection pill, drag-to-switch and Create's menu. The capsule sits on SGGlassFor's pane, so it is
 // legacy glass or the plain dark blur depending on the Legacy Liquid Glass switch (read once at launch).
@@ -2615,7 +2616,7 @@ BOOL SGRLegacyTabBarOn(void) {
     dispatch_once(&once, ^{
         // Below 26 the system draws no glass of its own, so the redesign's bar is this one whatever it is made
         // of; SGGlassFor makes the pane, a plain blur or legacy glass by the switch.
-        if (@available(iOS 26.0, *)) return;
+        if (SGSystemGlass()) return;
         on = SGRedesignedUI();
     });
     return on;

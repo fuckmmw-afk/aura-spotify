@@ -27,10 +27,18 @@ BOOL SGRedesignFellBack(void);
 
 BOOL SGRedesignedUI(void);
 
+// Aura draws Apple Music's iOS 18 look: materials, never Liquid Glass, on every iOS. SGSystemGlass() is the one
+// question the UI asks instead of @available(iOS 26): YES only where the system has glass AND the build wants it.
+// Aura builds set SG_AURA_CLASSIC=1, so every screen takes the path Vitrine wrote for iOS 18 and older.
+#ifndef SG_AURA_CLASSIC
+#define SG_AURA_CLASSIC 1
+#endif
+BOOL SGSystemGlass(void);
+
 // YES below iOS 26, where the system draws no glass of its own and the mod's fallbacks (legacy glass, the capsule
 // tab bar, the Telegram alert, glassed sheets) take over: !SGRedesignAvailable(), named for what the callers mean.
 static inline BOOL SGBelowiOS26(void) {
-    return !SGRedesignAvailable();
+    return !SGSystemGlass();
 }
 BOOL SGNativeUI(void);
 // The stored switch rather than the launch's (below iOS 26, with the warning accepted), for settings pages opened after it was flipped: they

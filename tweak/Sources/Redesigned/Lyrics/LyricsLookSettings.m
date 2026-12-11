@@ -1,3 +1,4 @@
+#import "Core/SGUIMode.h"
 // The Lyrics page in the redesign leads with its lyrics playing: a live preview of the lines in the look
 // the page sets, the presets under it as a row of glass buttons, and the sliders behind the button after them
 // in a sheet that rests at half height without dimming the page, so the preview shows every change as
@@ -131,7 +132,7 @@ static UIColor *readableOn(UIColor *color) {
 
 static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbol, BOOL chosen) {
     UIButtonConfiguration *config;
-    if (@available(iOS 26.0, *)) {
+    if (SGSystemGlass()) {
         config = chosen ? [UIButtonConfiguration prominentGlassButtonConfiguration] : [UIButtonConfiguration glassButtonConfiguration];
     } else {
         config = chosen ? [UIButtonConfiguration filledButtonConfiguration] : [UIButtonConfiguration grayButtonConfiguration];
