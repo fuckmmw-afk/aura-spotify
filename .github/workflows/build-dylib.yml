@@ -50,6 +50,12 @@ jobs:
           mkdir -p out/deb && dpkg-deb -x "$DEB" out/deb
           DYLIB="$(find out/deb -name '*.dylib' | head -1)"
           cp "$DYLIB" out/
+          # Sideloaded, not jailbroken: the substrate the IPA carries sits in its Frameworks, and the dylib goes there too.
+          install_name_tool -id @rpath/Aura.dylib \
+            -change /Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate @rpath/CydiaSubstrate.framework/CydiaSubstrate \
+            out/Aura.dylib
+          codesign -f -s - out/Aura.dylib
+          otool -L out/Aura.dylib | head -5
           ls -la out/*.dylib
           shasum -a 256 out/*.dylib
 
