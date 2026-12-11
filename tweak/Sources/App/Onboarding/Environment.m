@@ -70,7 +70,13 @@ static NSArray<NSString *> *missingAppChanges(void) {
 }
 
 static BOOL withoutAppChanges(void) {
+#if SG_AURA_CLASSIC
+    // Aura is always injected into an IPA it does not rebuild; the warning only nags, and the report carries the facts.
+    SGLog(@"[env] app changes missing: %@", missingAppChanges());
+    return NO;
+#else
     return missingAppChanges().count > 0;
+#endif
 }
 
 static SGProblem appChanges(void) {

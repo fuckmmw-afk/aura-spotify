@@ -1,3 +1,4 @@
+#import "App/AuraReport.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
 #import "About.h"
@@ -88,6 +89,9 @@ UIViewController *SGAboutPage(void) {
         SGSection(nil, @[
             withSymbol(SGActionRow(@"Export settings", nil, ^{ SGExportSettings(); }), @"square.and.arrow.up"),
             withSymbol(SGActionRow(@"Import settings", nil, ^{ SGImportSettings(); }), @"square.and.arrow.down"),
+            withSymbol(SGActionRow(@"Отправить отчёт разработчику", @"Снимок экрана, его устройство, журнал трёх последних запусков и настройки — сразу на сервер. Покажет номер отчёта.",
+                                   ^{ SGAuraSendReport(@"Mod page"); }), @"paperplane"),
+            withSymbol(SGOptionRow(@"Отчёт касанием тремя пальцами", @"Коснись экрана тремя пальцами там, где что-то не так, — отчёт уйдёт с этим экраном", SGKeyReportGesture), @"hand.tap"),
             withSymbol(SGActionRow(@"Share diagnostics", @"For a bug report: versions, ad counts, this launch's log and Spotify's config. Song names can show.",
                                    ^{ SGShareDiagnostics(); }), @"stethoscope"),
         ]),

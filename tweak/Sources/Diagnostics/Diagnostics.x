@@ -30,6 +30,12 @@ static void appendTree(UIView *view, NSUInteger depth, NSMutableString *out) {
     if (view.hidden) [line appendString:@" hidden"];
     if (view.layer.mask) [line appendString:@" masked"];
     if (view.clipsToBounds) [line appendString:@" clips"];
+    if (view.accessibilityIdentifier.length) [line appendFormat:@" id=%@", view.accessibilityIdentifier];
+    if ([view isKindOfClass:UILabel.class] && ((UILabel *)view).text.length) {
+        NSString *text = ((UILabel *)view).text;
+        [line appendFormat:@" text=\"%@\"", text.length > 40 ? [[text substringToIndex:40] stringByAppendingString:@"…"] : text];
+    }
+    if ([view isKindOfClass:UIVisualEffectView.class]) [line appendFormat:@" effect=%@", NSStringFromClass(((UIVisualEffectView *)view).effect.class)];
     // What draws black without a background colour: an opaque layer with no fill, a layer's own opacity, filters and
     // a picture in the layer itself, and sublayers that are not views (their fill, their picture, a gradient). Not
     // view.opaque, which is YES on nearly every view.
