@@ -101,7 +101,9 @@ void SGShapeGlass(UIView *glass, CGFloat radius, BOOL capsule) {
         uniform = [config respondsToSelector:@selector(configurationWithUniformRadius:)] && [cornerRadius respondsToSelector:@selector(fixedRadius:)];
     });
     id shape = nil;
-    if (config && [glass respondsToSelector:@selector(setCornerConfiguration:)]) {
+    // Only real glass takes its shape from a configuration: a blur under iOS 18's look ignores it and is drawn
+    // square, so it is rounded and clipped by its layer instead.
+    if (config && SGSystemGlass() && [glass respondsToSelector:@selector(setCornerConfiguration:)]) {
         if (capsule && capsules) {
             shape = [config capsuleConfiguration];
         } else if (uniform) {

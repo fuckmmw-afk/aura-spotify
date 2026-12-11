@@ -56,7 +56,7 @@ static UIVisualEffectView *copyPane(UIView *pane) {
     // UIKit draws the tab bar's platters with the system's plain glass, never the look SGGlassEffect() carries.
     Class plain = NSClassFromString(@"UIGlassEffect");
     UIVisualEffect *effect = !platter ? ((UIVisualEffectView *)pane).effect
-        : [plain respondsToSelector:@selector(effectWithStyle:)] ? [plain effectWithStyle:0] : SGGlassEffect();
+        : SGSystemGlass() && [plain respondsToSelector:@selector(effectWithStyle:)] ? [plain effectWithStyle:0] : SGGlassEffect();
     UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
     glass.userInteractionEnabled = NO;
     // The effect does not carry the appearance the pane was drawn in, dark for both bars, and the stand-in
@@ -64,7 +64,7 @@ static UIVisualEffectView *copyPane(UIView *pane) {
     glass.overrideUserInterfaceStyle = pane.traitCollection.userInterfaceStyle;
     if (platter) {
         SGShapeGlass(glass, pane.bounds.size.height / 2, YES);
-    } else if ([pane respondsToSelector:@selector(cornerConfiguration)] && [glass respondsToSelector:@selector(setCornerConfiguration:)]) {
+    } else if (SGSystemGlass() && [pane respondsToSelector:@selector(cornerConfiguration)] && [glass respondsToSelector:@selector(setCornerConfiguration:)]) {
         [glass setCornerConfiguration:[(id)pane cornerConfiguration]];
     }
     glass.layer.cornerRadius = pane.layer.cornerRadius;

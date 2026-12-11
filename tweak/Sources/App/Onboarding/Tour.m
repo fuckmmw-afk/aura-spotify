@@ -182,7 +182,7 @@ static const NSUInteger kReeds = 5;
 // Clear glass, the style for what sits over something bright, so the glow keeps its light through it.
 static UIVisualEffect *reedEffect(void) {
     Class glass = NSClassFromString(@"UIGlassEffect");
-    if ([glass respondsToSelector:@selector(effectWithStyle:)]) return [glass effectWithStyle:1];
+    if (SGSystemGlass() && [glass respondsToSelector:@selector(effectWithStyle:)]) return [glass effectWithStyle:1];
     return SGGlassEffect();
 }
 static const CGFloat kLogoRadius = 22;

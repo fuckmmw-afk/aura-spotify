@@ -54,6 +54,15 @@ static const CGFloat kSelPillInset = 4;     // a slightly taller bubble with mor
 static const CGFloat kLensOverhang = 4;     // the held bubble stands a little taller above and below the capsule
 static const CGFloat kBarPressScale = 1.057; // uniformly enlarge the platter, glyphs, accent and raised lens
 static __weak UIView *sg_stockBar;
+// Aura's iOS 18 bar: the same bar of UIKit items, laid out as iOS 18 draws a tab bar. Full width at the bottom on
+// a material that runs under the home indicator, a hairline over it, a glyph with its name under it in each slot,
+// and no selection pill or minimizing: the open tab is told by its color alone.
+static const CGFloat kClassicBarHeight = 49;
+static const CGFloat kClassicIconY = 18, kClassicTitleY = 32;
+static char kHairlineKey;
+BOOL SGRClassicTabBar(void) {
+    return SG_AURA_CLASSIC && SGRLegacyTabBarOn();
+}
 // See "compact". The circles' frames in the host's coordinates, the trailing one empty when no tab is set apart.
 static BOOL sg_minimized;
 static CGRect sg_leadFrame, sg_trailFrame;
@@ -92,7 +101,7 @@ static void updateBottomFade(UIView *stockBar) {
     CGFloat bottom = CGRectGetHeight(parent.bounds);
     CGRect frame = CGRectMake(0, top, CGRectGetWidth(parent.bounds), MAX(0, bottom - top));
     if (!CGRectEqualToRect(fade.frame, frame)) fade.frame = frame;
-    fade.hidden = stockBar.hidden || stockBar.alpha < 0.01 || CGRectIsEmpty(frame);
+    fade.hidden = SGRClassicTabBar() || stockBar.hidden || stockBar.alpha < 0.01 || CGRectIsEmpty(frame);
     if (fade.superview != parent) [parent insertSubview:fade belowSubview:stockBar];
     else if ([parent.subviews indexOfObject:fade] > [parent.subviews indexOfObject:stockBar])
         [parent insertSubview:fade belowSubview:stockBar];
@@ -957,7 +966,7 @@ static void paintGlyphs(UITabBar *bar) {
              createDisc.layer.animationKeys.count > 0 ||
              [objc_getAssociatedObject(createDisc, &kCreateTargetKey) boolValue]);
         if (createAnimating && overlay.image) want = overlay.image;
-        if (want && tintedTabs()) want = templateOf(want);
+        if (want && (tintedTabs() || SGRClassicTabBar())) want = templateOf(want);
         if (!want || (!native && !overlay)) {
             overlay.hidden = YES;
             continue;
@@ -978,7 +987,9 @@ static void paintGlyphs(UITabBar *bar) {
         if (native && !CGPointEqualToPoint(overlay.center, nativeCenter)) overlay.center = nativeCenter;
         if (overlay.image != want) overlay.image = want;
         // Color is applied by the clipped accent copy, not as a whole-item tint.
-        UIColor *tint = UIColor.whiteColor;
+        // On iOS 18's bar the open tab is told by color alone: it in the accent (or white), the rest gray.
+        UIColor *tint = !SGRClassicTabBar() ? UIColor.whiteColor
+            : selected && !create ? openTabColor() : [UIColor colorWithWhite:0.56 alpha:1];
         BOOL createOpen = createAnimating || (create && !CGAffineTransformIsIdentity(overlay.transform));
         if (!createOpen && ![overlay.tintColor isEqual:tint]) overlay.tintColor = tint;
         overlay.hidden = NO;
@@ -1274,9 +1285,36 @@ static CGFloat restPillWidth(UITabBar *bar) {
     return native > 0 ? native : SGRTabAdaptivePillWidth(bar.bounds.size.width, bar.items.count);
 }
 
+static void alignClassicTabContent(UITabBar *bar, NSArray<UIView *> *buttons) {
+    CGFloat slot = bar.bounds.size.width / MAX(1, buttons.count);
+    for (NSUInteger i = 0; i < buttons.count; i++) {
+        UIView *button = buttons[i];
+        CGRect frame = CGRectMake(floor(i * slot), 0, ceil(slot), kClassicBarHeight);
+        if (!CGRectEqualToRect(button.frame, frame)) {
+            button.frame = frame;
+            [button layoutIfNeeded];
+        }
+        UIImageView *icon = objc_getAssociatedObject(button, &kGlyphOverlayKey);
+        if (icon && !icon.hidden) {
+            icon.bounds = CGRectMake(0, 0, 25, 25);
+            icon.center = CGPointMake(frame.size.width / 2, kClassicIconY);
+        }
+        for (UIView *sub in button.subviews) {
+            if (![sub isKindOfClass:UILabel.class]) continue;
+            UILabel *title = (UILabel *)sub;
+            if (title.bounds.size.height < 1) continue;
+            title.center = CGPointMake(frame.size.width / 2, kClassicTitleY + title.bounds.size.height / 2);
+        }
+    }
+}
+
 static void alignTabContent(UITabBar *bar) {
     NSArray<UIView *> *buttons = tabButtons(bar);
     if (buttons.count != bar.items.count) return;
+    if (SGRClassicTabBar()) {
+        alignClassicTabContent(bar, buttons);
+        return;
+    }
     BOOL native = nativeTabLayout(bar);
     CGFloat slotWidth = SGRTabNativeSlotWidth(bar.bounds.size.width, buttons.count);
     for (NSUInteger i = 0; i < buttons.count; i++) {
@@ -1604,7 +1642,7 @@ static void alignTabContent(UITabBar *bar) {
     UIEdgeInsets insets = [super safeAreaInsets];
     // The host stands kNavGlassBottomMargin above the real safe area, which UITabBar would read as extra
     // home-indicator padding and push the icons off-centre, so it is cancelled out.
-    insets.bottom = MAX(0, insets.bottom - SGRTabBarRoom() - kNavGlassBottomMargin);
+    insets.bottom = MAX(0, insets.bottom - SGRTabBarRoom() - (SGRClassicTabBar() ? 0 : kNavGlassBottomMargin));
     return insets;
 }
 
@@ -2154,6 +2192,7 @@ static void placeCompact(UIView *stockBar, SGRLegacyTabBar *bar, UIView *host, N
 
 static void setMinimized(BOOL minimized, BOOL animated) {
     UIView *stockBar = sg_stockBar;
+    if (minimized && SGRClassicTabBar()) return;   // iOS 18's bar stays as it is when a page scrolls
     if (minimized == sg_minimized) return;
     // Spotify's regular width bar is not this bar's row of tabs; it stays as it is. One tab has nothing to
     // shrink to.
@@ -2267,6 +2306,8 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
         drag.delegate = bar;
         [bar addGestureRecognizer:drag];
         bar.drag = drag;
+        // iOS 18's bar has no bubble to drag between tabs: a tap picks one.
+        drag.enabled = !SGRClassicTabBar();
         objc_setAssociatedObject(stockBar, &kBarKey, bar, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         SGRLegacyTabBarHost *host = [SGRLegacyTabBarHost new];
         host.accessibilityIdentifier = @"Vitrine.LegacyTabBarHost";
@@ -2295,7 +2336,7 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     UIView *apartSource = trailingSource(allSources);
     // With few tabs the apart one is not set apart while the bar is expanded: it is the capsule's last tab, and
     // only the minimized bar gives it its round button (placeCompact).
-    BOOL fold = apartSource && allSources.count <= SGRLegacyFoldLimit;
+    BOOL fold = apartSource && (SGRClassicTabBar() || allSources.count <= SGRLegacyFoldLimit);
     NSMutableArray<UIView *> *capsuleSources = [allSources mutableCopy];
     if (apartSource && !fold) [capsuleSources removeObject:apartSource];
     NSArray<UIView *> *sources = capsuleSources;
@@ -2307,7 +2348,7 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     }
     BOOL wasFolded = bar.folded;
     // An item with no title is drawn by UIKit as its glyph alone, centred, on a bar of the same height.
-    BOOL hideLabels = SGHidden(SGRKeyNavbarHideLabels);
+    BOOL hideLabels = !SGRClassicTabBar() && SGHidden(SGRKeyNavbarHideLabels);
 
     BOOL itemsRebuilt = NO;
     if (![sources isEqualToArray:bar.sources]) {
@@ -2412,23 +2453,24 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     // The host is as tall as the room (the bar asks for up to 83 pt, mostly home-indicator strip); only the bar and
     // its glass are pinned to the platter's height. It floats kNavGlassBottomMargin off the bottom edge.
     CGFloat height = MAX(bounds.size.height, SGRTabBarGlassHeight(bar, stockBar));
-    CGRect frame = CGRectMake(0, CGRectGetMaxY(bounds) - height - kNavGlassBottomMargin, width, height);
+    BOOL classic = SGRClassicTabBar();
+    CGRect frame = CGRectMake(0, CGRectGetMaxY(bounds) - height - (classic ? 0 : kNavGlassBottomMargin), width, height);
     if (!CGRectEqualToRect(host.frame, frame)) host.frame = frame;
 
     // The capsule is as wide as its tabs; past the width that fits, each slot narrows to fit.
-    CGFloat platterHeight = MIN(hideLabels ? kNavPlatterHeightIconOnly : kNavPlatterHeight, height);
+    CGFloat platterHeight = MIN(classic ? kClassicBarHeight : hideLabels ? kNavPlatterHeightIconOnly : kNavPlatterHeight, height);
     // The apart tab's button stands beside the capsule, as high as it is, and the two are centered together.
     BOOL separate = apartSource && !fold;
     CGFloat apartRoom = separate ? platterHeight + SGRGrid : 0;
     CGFloat naturalWidth = SGRTabPreferredPlatterWidth(sources.count);
-    CGFloat contentWidth = SGRTabPlatterWidth(width, apartRoom, sources.count);
+    CGFloat contentWidth = classic ? width : SGRTabPlatterWidth(width, apartRoom, sources.count);
     if (contentWidth <= 8) { bar.rebuildingItems = NO; return; } // transient zero-width layout
-    CGFloat itemWidth = naturalWidth > contentWidth
+    CGFloat itemWidth = classic || naturalWidth > contentWidth
         ? MAX(1, contentWidth / sources.count) : kNavItemWidth;
     if (bar.itemWidth != itemWidth) bar.itemWidth = itemWidth;
     // A gap under the now playing card, which ends at the host's top edge.
-    CGFloat platterY = MIN(kNavGlassBottomMargin, MAX(0, height - platterHeight));
-    CGFloat groupX = floor((width - contentWidth - apartRoom) / 2);
+    CGFloat platterY = classic ? 0 : MIN(kNavGlassBottomMargin, MAX(0, height - platterHeight));
+    CGFloat groupX = classic ? 0 : floor((width - contentWidth - apartRoom) / 2);
     CGRect platterFrame = CGRectMake(groupX, platterY, contentWidth, platterHeight);
     CGRect apartFrame = separate ? CGRectMake(groupX + contentWidth + SGRGrid, platterY, platterHeight, platterHeight) : CGRectZero;
     BOOL frameChanged = !CGRectEqualToRect(bar.frame, platterFrame);
@@ -2442,20 +2484,36 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     UIView *navGlass = SGGlassFor(host, &kNavGlassKey);
     navGlass.accessibilityIdentifier = @"Vitrine.LegacyTabBarCapsule";
     navGlass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    CGRect glassFrame = platterFrame;
+    // iOS 18's bar runs to the screen's bottom edge, under the home indicator.
+    CGRect glassFrame = classic ? CGRectMake(0, 0, width, height) : platterFrame;
+    CGFloat glassRadius = classic ? 0 : glassFrame.size.height / 2;
     // By bounds and center: placeCompact rolls the capsule out of the circle under a mask, and these passes come during it.
     CGPoint glassCenter = CGPointMake(CGRectGetMidX(glassFrame), CGRectGetMidY(glassFrame));
     if (!CGSizeEqualToSize(navGlass.bounds.size, glassFrame.size)) navGlass.bounds = (CGRect){CGPointZero, glassFrame.size};
     if (!CGPointEqualToPoint(navGlass.center, glassCenter)) navGlass.center = glassCenter;
-    SGShapeGlass(navGlass, glassFrame.size.height / 2, NO);
+    SGShapeGlass(navGlass, glassRadius, NO);
     // Chrome matches the Now Playing card's 0.45 dim and 0.16 white film.
     // Legacy Glass retains its separate dark iOS 26-style platter material.
-    SGRDarkenGlass(navGlass, &kNavDimKey, glassFrame.size.height / 2,
-                  SGUseLegacyGlass() ? 0.63 : SGRBarDim);
+    SGRDarkenGlass(navGlass, &kNavDimKey, glassRadius,
+                  classic ? 0.12 : SGUseLegacyGlass() ? 0.63 : SGRBarDim);
 
-    UIView *navTint = SGRGlassFilm(host, &kNavTintKey, navGlass, glassFrame.size.height / 2);
-    navTint.backgroundColor = SGUseLegacyGlass()
+    UIView *navTint = SGRGlassFilm(host, &kNavTintKey, navGlass, glassRadius);
+    navTint.backgroundColor = classic ? UIColor.clearColor : SGUseLegacyGlass()
         ? [UIColor colorWithWhite:1 alpha:0.05] : SGRGlassFilmColor();
+    // iOS 18's hairline over the bar.
+    UIView *hairline = SGLazyChild(host, &kHairlineKey, ^UIView *{
+        UIView *line = [UIView new];
+        line.userInteractionEnabled = NO;
+        line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.16];
+        return line;
+    });
+    hairline.hidden = !classic;
+    if (classic) {
+        CGFloat px = 1 / MAX(1, host.window.screen.scale ?: UIScreen.mainScreen.scale);
+        CGRect lineFrame = CGRectMake(0, 0, width, px);
+        if (!CGRectEqualToRect(hairline.frame, lineFrame)) hairline.frame = lineFrame;
+        if (hairline.superview == host) [host bringSubviewToFront:hairline];
+    }
     // SGRGlassFilm sets the film's frame from the pane's; the film is given the pane's bounds and center as well.
     if (!CGSizeEqualToSize(navTint.bounds.size, glassFrame.size)) navTint.bounds = (CGRect){CGPointZero, glassFrame.size};
     if (!CGPointEqualToPoint(navTint.center, glassCenter)) navTint.center = glassCenter;
@@ -2466,7 +2524,7 @@ static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     CGFloat pillInset = kSelPillInset;
     selPill.heldOutset = pillInset + kLensOverhang;
     // The pill follows bar.selectedItem, not Spotify's labels, which repaint late. syncBar is its only writer.
-    if (selIndex != NSNotFound && selIndex < sources.count) {
+    if (!classic && selIndex != NSNotFound && selIndex < sources.count) {
         CGFloat pillWidth = restPillWidth(bar);
         CGFloat centerX = [bar renderedCenterXForItem:bar.selectedItem];
         if (isnan(centerX)) centerX = (selIndex + 0.5) * contentWidth / sources.count;

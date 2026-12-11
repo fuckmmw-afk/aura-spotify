@@ -60,6 +60,8 @@ void SGRRefreshTabBar(void);
 // YES below iOS 26 when the redesign is on: the tab bar is then TabBarLegacy.x's capsule, drawn on a plain blur or on
 // legacy glass by the Legacy Liquid Glass switch, not TabBar.x's system bar. Decided once, at launch.
 BOOL SGRLegacyTabBarOn(void);
+// Aura: that bar drawn as iOS 18 draws one, full width with names and no pill (TabBarLegacy.x).
+BOOL SGRClassicTabBar(void);
 // On that bar the split tab joins the capsule while the bar is expanded when the bar has this many tabs or fewer
 // (the split one counted), and stands on its round button only while it is minimized.
 #define SGRLegacyFoldLimit 3

@@ -34,7 +34,8 @@
 #import "Redesigned/Pages/Pages.h"
 #import "Redesigned/Player/Player.h"
 
-static const CGFloat kCardRadius = 24;
+// Aura draws the card as iOS 18's mini player: a rounded rectangle, not a capsule, with square artwork.
+#define kCardRadius ((CGFloat)(SG_AURA_CLASSIC ? 14 : 24))
 // The strip's pane is this much smaller than the strip at each end, so a gap parts it from the card's glass.
 static const CGFloat kStripInset = 4;
 static char kGlassKey, kStripGlassKey, kStripFilmKey;
@@ -179,6 +180,10 @@ static CGRect contentBounds(UIView *bar, UIView *target) {
     return CGRectIsNull(box) ? box : CGRectInset(box, -10, -8);
 }
 
+static CGFloat artworkRadius(CGFloat side) {
+    return SG_AURA_CLASSIC ? 6 : side / 2;
+}
+
 static void roundView(UIView *view, CGFloat radius) {
     view.layer.cornerRadius = radius;
     view.layer.cornerCurve = kCACornerCurveContinuous;
@@ -195,7 +200,7 @@ static void restyleSystemCardContent(UIView *card) {
         }
         UIView *outer = v;
         for (UIView *u = v; u && u != card && CGSizeEqualToSize(u.bounds.size, size); u = u.superview) {
-            roundView(u, size.width / 2);
+            roundView(u, artworkRadius(size.width));
             u.clipsToBounds = YES;
             outer = u;
         }
@@ -233,7 +238,7 @@ static void restyleCardContent(UIView *card, BOOL nativeDuration) {
         }
         UIView *outer = v;
         for (UIView *u = v; u && u != card && CGSizeEqualToSize(u.bounds.size, size); u = u.superview) {
-            roundView(u, size.width / 2);
+            roundView(u, artworkRadius(size.width));
             u.clipsToBounds = YES;
             outer = u;
         }
