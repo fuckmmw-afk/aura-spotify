@@ -1,7 +1,7 @@
-Package: com.vitrine.tweak
-Name: Vitrine
+Package: space.fuckmmw.aura
+Name: Aura
 Architecture: iphoneos-arm
-Description: Liquid Glass for the Spotify iOS app
-Maintainer: Vitrine
-Author: Vitrine
+Description: Aura — Spotify в стиле Apple Music (iOS 18), на русском
+Maintainer: fuckmmw
+Author: fuckmmw (based on Vitrine, GPL-3.0)
 Section: Tweaks

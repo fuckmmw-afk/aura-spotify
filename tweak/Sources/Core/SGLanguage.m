@@ -1,21 +1,12 @@
 #import "SGLanguage.h"
 #import "SGPrefs.h"
 
-// Each table is English text and its translation by turns, ended by 0 (Core/Languages/<code>.m).
-// scripts/check-languages.py holds them to one set of English lines and to the same format specifiers.
-extern const char *const SGLanguage_zh_Hans[], *const SGLanguage_nl[], *const SGLanguage_fr[], *const SGLanguage_de[],
-    *const SGLanguage_it[], *const SGLanguage_ko[], *const SGLanguage_pt_BR[], *const SGLanguage_es[], *const SGLanguage_vi[];
+// Aura ships one table, Russian (Core/Languages/ru.m): English text and its translation by turns, ended by 0.
+// scripts/check-languages.py holds it to the same format specifiers as the English.
+extern const char *const SGLanguage_ru[];
 
 static const struct { const char *code, *name, *english; const char *const *pairs; } kLanguages[] = {
-    {"zh-Hans", "简体中文", "Chinese, Simplified", SGLanguage_zh_Hans},
-    {"nl", "Nederlands", "Dutch", SGLanguage_nl},
-    {"fr", "Français", "French", SGLanguage_fr},
-    {"de", "Deutsch", "German", SGLanguage_de},
-    {"it", "Italiano", "Italian", SGLanguage_it},
-    {"ko", "한국어", "Korean", SGLanguage_ko},
-    {"pt-BR", "Português (Brasil)", "Portuguese, Brazil", SGLanguage_pt_BR},
-    {"es", "Español", "Spanish", SGLanguage_es},
-    {"vi", "Tiếng Việt", "Vietnamese", SGLanguage_vi},
+    {"ru", "Русский", "Russian", SGLanguage_ru},
 };
 static const NSUInteger kLanguageCount = sizeof(kLanguages) / sizeof(kLanguages[0]);
 
@@ -86,10 +77,11 @@ static NSDictionary<NSString *, NSString *> *table(void) {
     static NSDictionary *lines;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        NSString *code = SGString(SGKeyLanguage) ?: SGLanguageOfSpotify();
+        // Aura is in Russian whatever Spotify or an old setting says.
+        NSString *code = @"ru";
 #if SG_DRIVER
         pseudo = [code isEqualToString:@"x-test"];
-        if (pseudo) code = @"de";
+        if (pseudo) code = @"ru";
 #endif
         NSInteger i = code ? indexOf(code) : -1;
         if (i < 0) return;

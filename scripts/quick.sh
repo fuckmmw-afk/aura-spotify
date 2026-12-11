@@ -58,7 +58,7 @@ printf '%s' "$DRIVER" > "$STAMP"
 
 # The dylib as cyan puts it in the app: Substrate found through the app's Frameworks.
 DYLIB="$APP/Frameworks/spotifyglass.dylib"
-cp "$ROOT/tweak/.theos/obj/spotifyglass.dylib" "$DYLIB"
+cp "$ROOT/tweak/.theos/obj/Aura.dylib" "$DYLIB"
 install_name_tool -change /Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate \
   @rpath/CydiaSubstrate.framework/CydiaSubstrate "$DYLIB" 2>/dev/null
 
