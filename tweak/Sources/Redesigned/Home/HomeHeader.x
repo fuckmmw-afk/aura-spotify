@@ -266,7 +266,7 @@ static NSArray<UIMenuElement *> *menuElements(void) {
     UIControl *showAll = SGRHomeTopPicksShowAll(&title);
     if (showAll) {
         __weak UIControl *weakShowAll = showAll;
-        [more addObject:[UIAction actionWithTitle:title.length ? [NSString stringWithFormat:@"Show all · %@", title] : @"Show all"
+        [more addObject:[UIAction actionWithTitle:title.length ? [NSString stringWithFormat:SGL(@"Show all · %@"), title] : @"Show all"
                                             image:[UIImage systemImageNamed:@"rectangle.stack"] identifier:nil handler:^(UIAction *a) {
             if (weakShowAll) SGRActivate(weakShowAll);
         }]];

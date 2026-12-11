@@ -1,4 +1,5 @@
 #import <TargetConditionals.h>
+#import "Core/SGLanguage.h"
 #if TARGET_OS_IPHONE
 #import <os/proc.h>
 #endif
@@ -213,8 +214,8 @@ static void startCPU(void) {
     if (!roomFor(sg_outstanding ? copyRoom(sg_url) : firstRoom(sg_url))) {
         sg_state = SGSingLoaderFailed;
         sg_error = sg_outstanding
-            ? [NSString stringWithFormat:@"A load abandoned earlier still holds memory, and %@. Close Spotify and open it again to load the voice model.", memoryText()]
-            : [NSString stringWithFormat:@"iOS leaves Spotify too little memory for the voice model: %@, and it needs %.1f GB. Closing Spotify and opening it again can free some.", memoryText(), firstRoom(sg_url) / 1e9];
+            ? [NSString stringWithFormat:SGL(@"A load abandoned earlier still holds memory, and %@. Close Spotify and open it again to load the voice model."), memoryText()]
+            : [NSString stringWithFormat:SGL(@"iOS leaves Spotify too little memory for the voice model: %@, and it needs %.1f GB. Closing Spotify and opening it again can free some."), memoryText(), firstRoom(sg_url) / 1e9];
         SGLog(@"sing: no new load: %@", sg_error);
         changed();
         return;
@@ -229,14 +230,14 @@ static void startCPU(void) {
         } else {
             sg_state = SGSingLoaderFailed;
             sg_error = model ? @"Karaoke could not set aside memory for the voice model."
-                             : [NSString stringWithFormat:@"The voice model did not load: %@", error.localizedDescription ?: @"Core ML gave no reason."];
+                             : [NSString stringWithFormat:SGL(@"The voice model did not load: %@"), error.localizedDescription ?: @"Core ML gave no reason."];
         }
         changed();
         startFast();
     }, ^{
         sg_cpuLoad = nil;
         sg_state = SGSingLoaderFailed;
-        sg_error = [NSString stringWithFormat:@"The voice model did not load in %.0f s, so that load was given up.", SGSingLoaderCPUDeadline];
+        sg_error = [NSString stringWithFormat:SGL(@"The voice model did not load in %.0f s, so that load was given up."), SGSingLoaderCPUDeadline];
         changed();
     });
     changed();

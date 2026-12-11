@@ -230,9 +230,9 @@ static NSString *creditFor(NSDictionary *body, NSArray<SGLyricsLink *> **links) 
     }
     *links = found.count ? found : nil;
     if (maker && uploader && ![maker isEqualToString:uploader]) {
-        return [NSString stringWithFormat:@"Spicy Lyrics, synced by %@, uploaded by %@", maker, uploader];
+        return [NSString stringWithFormat:SGL(@"Spicy Lyrics, synced by %@, uploaded by %@"), maker, uploader];
     }
-    if (maker ?: uploader) return [NSString stringWithFormat:@"Spicy Lyrics, synced by %@", maker ?: uploader];
+    if (maker ?: uploader) return [NSString stringWithFormat:SGL(@"Spicy Lyrics, synced by %@"), maker ?: uploader];
     return @"Spicy Lyrics";
 }
 

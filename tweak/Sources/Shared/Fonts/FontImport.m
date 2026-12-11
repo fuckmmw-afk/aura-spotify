@@ -132,7 +132,7 @@ static void import(NSArray<NSURL *> *picked) {
         [store setObject:family forKey:SGKeyAppFontName];
         if (SGRegisterCustomFont()) {
             SGSetInt(SGKeyAppFont, SGAppFontCustom);
-            tell(@"Font imported", [NSString stringWithFormat:@"%@ becomes the app's font when Spotify starts again.", family], YES);
+            tell(@"Font imported", [NSString stringWithFormat:SGL(@"%@ becomes the app's font when Spotify starts again."), family], YES);
             return;
         }
     }

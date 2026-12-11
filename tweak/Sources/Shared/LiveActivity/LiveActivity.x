@@ -529,7 +529,7 @@ static NSString *sleepTimerText(void) {
         case SGSleepTimerEndOfAlbum: return @"Spotify will pause at the end of this album or playlist.";
         case SGSleepTimerAtTime: {
             NSInteger minutes = lround(SGSleepTimerEnd().timeIntervalSinceNow / 60);
-            return [NSString stringWithFormat:@"Spotify will pause in %ld minutes.", (long)minutes];
+            return [NSString stringWithFormat:SGL(@"Spotify will pause in %ld minutes."), (long)minutes];
         }
         default: return @"The sleep timer is off.";
     }

@@ -267,7 +267,7 @@ static NSUInteger sg_removals[2];
     [files removeItemAtURL:modelFolder(self.model) error:nil];
     NSError *error;
     BOOL moved = [files moveItemAtURL:stagingFolder(self.model) toURL:modelFolder(self.model) error:&error];
-    [self endWithError:moved ? nil : [NSString stringWithFormat:@"The model could not be put in place (%@)", error.localizedDescription]];
+    [self endWithError:moved ? nil : [NSString stringWithFormat:SGL(@"The model could not be put in place (%@)"), error.localizedDescription]];
 }
 
 - (void)endWithError:(NSString *)error {
@@ -339,8 +339,8 @@ static NSUInteger sg_removals[2];
     if (big) dispatch_async(dispatch_get_main_queue(), ^{ sg_checking = NO; announce(); });
     SGLog(@"sing: %@ came in, %ld, %lld bytes", file.path, (long)status, size);
     if (!answered || size != file.size || ![hash isEqualToString:@(file.sha256)]) {
-        self.error = !answered ? [NSString stringWithFormat:@"The server answered %ld for %@", (long)status, file.path]
-                                 : [NSString stringWithFormat:@"%@ is not the file Karaoke expects (%lld bytes%@)", file.path, size, hash ? @", another checksum" : @""];
+        self.error = !answered ? [NSString stringWithFormat:SGL(@"The server answered %ld for %@"), (long)status, file.path]
+                                 : [NSString stringWithFormat:SGL(@"%@ is not the file Karaoke expects (%lld bytes%@)"), file.path, size, hash ? @", another checksum" : @""];
         return;
     }
     NSURL *target = [stagingFolder(self.model) URLByAppendingPathComponent:file.path];
@@ -474,7 +474,7 @@ void SGSingDownloadModel(void) {
     long long wanted = bytesToCome() + kSpareSpace;
     if (free && free.longLongValue < wanted) {
         NSByteCountFormatterCountStyle style = NSByteCountFormatterCountStyleFile;
-        sg_lastError = [NSString stringWithFormat:@"The iPhone has %@ free, and the voice model needs %@ more.",
+        sg_lastError = [NSString stringWithFormat:SGL(@"The iPhone has %@ free, and the voice model needs %@ more."),
                         [NSByteCountFormatter stringFromByteCount:free.longLongValue countStyle:style],
                         [NSByteCountFormatter stringFromByteCount:wanted - free.longLongValue countStyle:style]];
         SGLog(@"sing: the download does not start: %@", sg_lastError);

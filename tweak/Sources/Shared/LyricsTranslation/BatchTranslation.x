@@ -459,7 +459,7 @@ void SGBatchTranslateURI(NSString *uri, SGBatchTranslationEngine engine, UIWindo
                             processChunk = nil;
                             sg_translating = NO;
                             if (completed > 0) {
-                                NSString *title = [NSString stringWithFormat:@"Translated %lu of %lu", (unsigned long)completed, (unsigned long)total];
+                                NSString *title = [NSString stringWithFormat:SGL(@"Translated %lu of %lu"), (unsigned long)completed, (unsigned long)total];
                                 [SGAlbumQueueNotice showIn:window title:title detail:error ?: @"Could not read reply" symbol:@"exclamationmark.circle" persistent:NO];
                                 [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsTranslationsDidChangeNotification object:nil];
                             } else {
@@ -485,7 +485,7 @@ void SGBatchTranslateURI(NSString *uri, SGBatchTranslationEngine engine, UIWindo
                             NSString *detail = completed == 1 ? @"1 song saved" : [NSString stringWithFormat:@"%lu songs saved", (unsigned long)completed];
                             [SGAlbumQueueNotice showIn:window title:[NSString stringWithFormat:@"%@ Translated", entityName] detail:detail symbol:@"checkmark.circle" persistent:NO];
                         } else if (completed > 0) {
-                            NSString *title = [NSString stringWithFormat:@"Translated %lu of %lu", (unsigned long)completed, (unsigned long)total];
+                            NSString *title = [NSString stringWithFormat:SGL(@"Translated %lu of %lu"), (unsigned long)completed, (unsigned long)total];
                             NSString *detail = lastError ?: [NSString stringWithFormat:@"%lu songs saved", (unsigned long)completed];
                             [SGAlbumQueueNotice showIn:window title:title detail:detail symbol:@"exclamationmark.circle" persistent:NO];
                         } else {
@@ -517,7 +517,7 @@ void SGBatchTranslateURI(NSString *uri, SGBatchTranslationEngine engine, UIWindo
                                 translateNext = nil;
                                 sg_translating = NO;
                                 if (completed > 0) {
-                                    NSString *title = [NSString stringWithFormat:@"Translated %lu of %lu", (unsigned long)completed, (unsigned long)total];
+                                    NSString *title = [NSString stringWithFormat:SGL(@"Translated %lu of %lu"), (unsigned long)completed, (unsigned long)total];
                                     [SGAlbumQueueNotice showIn:window title:title detail:err symbol:@"exclamationmark.circle" persistent:NO];
                                     [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsTranslationsDidChangeNotification object:nil];
                                 } else {

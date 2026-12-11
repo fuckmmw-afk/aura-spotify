@@ -397,7 +397,7 @@ static void applyEffect(SGDSPEngine *engine, NSString *effect) {
         NSString *nodes = SGDSPString(SGKeyDSPGraphicEqNodes);
         ok = SGDSPEngineSetGraphicEq(engine, on, nodes.UTF8String, error, sizeof error);
         NSUInteger count = [nodes componentsSeparatedByString:@";"].count;
-        what = [NSString stringWithFormat:@"Graphic EQ %@, about %lu points", onOff(on), (unsigned long)(count > 1 ? count - 1 : count)];
+        what = [NSString stringWithFormat:SGL(@"Graphic EQ %@, about %lu points"), onOff(on), (unsigned long)(count > 1 ? count - 1 : count)];
     } else if ([effect isEqualToString:SGKeyDSPConvolver]) {
         NSString *path = libraryFile(SGDSPFileImpulseResponse, SGKeyDSPConvolverFile, effect, on);
         if (on && !path) {

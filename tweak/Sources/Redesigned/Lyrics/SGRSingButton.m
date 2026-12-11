@@ -189,7 +189,7 @@ static char kButtonGlassKey, kPanelGlassKey;
 #pragma mark - VoiceOver
 
 - (NSString *)accessibilityValue {
-    return [NSString stringWithFormat:@"%@. Vocals level: %@", SGSingStatusText(), SGSingLevelText(SGSingLevel())];
+    return [NSString stringWithFormat:SGL(@"%@. Vocals level: %@"), SGSingStatusText(), SGSingLevelText(SGSingLevel())];
 }
 
 - (BOOL)accessibilityActivate {
@@ -231,8 +231,8 @@ static void tell(NSString *message, NSString *action, void (^then)(void)) {
             tell(SGSingMissing(), nil, nil);
             return;
         case SGSingStateNoModel:
-            tell([NSString stringWithFormat:@"Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@",
-                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:@"\n\nThe last try failed: %@", SGSingModelError()] : @""],
+            tell([NSString stringWithFormat:SGL(@"Karaoke turns the vocals down with a voice model that runs on this iPhone. Download it now (%@)? It is best over Wi-Fi.%@"),
+                  SGSingModelSizeText(), SGSingModelError() ? [NSString stringWithFormat:SGL(@"\n\nThe last try failed: %@"), SGSingModelError()] : @""],
                  @"Download", ^{
                      SGSingDownloadModel();
                      // Downloaded for the mic, so the mic is on once it is in.

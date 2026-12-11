@@ -43,7 +43,7 @@ typedef struct {
 } SGAIProvider;
 
 static NSString *filtered(NSString *speaker) { return [NSString stringWithFormat:@"%@'s filters blocked this song's lyrics.", speaker]; }
-static NSString *tooLong(NSString *speaker) { return [NSString stringWithFormat:@"The song is too long for one answer from %@.", speaker]; }
+static NSString *tooLong(NSString *speaker) { return [NSString stringWithFormat:SGL(@"The song is too long for one answer from %@."), speaker]; }
 static NSString *declined(NSString *speaker) { return [NSString stringWithFormat:@"%@ declined to translate the song.", speaker]; }
 
 static id dig(id root, NSArray *path) {
@@ -510,31 +510,31 @@ NSArray<NSString *> *SGAITranslationsIn(NSString *provider, id root, NSInteger s
     NSString *says = string(dig(reply, @[@"error", @"message"])) ?: string(reply[@"error"]);
     if (error) {
         *problem = error.code == NSURLErrorTimedOut
-            ? [NSString stringWithFormat:@"%@ timed out. Try a longer timeout or a faster model in Mod Settings > Lyrics.", who]
+            ? [NSString stringWithFormat:SGL(@"%@ timed out. Try a longer timeout or a faster model in Mod Settings > Lyrics."), who]
             : [NSString stringWithFormat:@"%@ could not be reached.", who];
     } else if (status == 401 || status == 403 || (status == 400 && [says localizedCaseInsensitiveContainsString:@"API key"])) {
-        *problem = [NSString stringWithFormat:@"%@ turned the key down. Check it in Mod Settings > Lyrics.", who];
+        *problem = [NSString stringWithFormat:SGL(@"%@ turned the key down. Check it in Mod Settings > Lyrics."), who];
     } else if (status == 404) {
-        *problem = says.length ? [NSString stringWithFormat:@"%@ did not take the request: %@. This model may be retired; choose another model in Mod Settings > Lyrics.", who, says]
-                               : [NSString stringWithFormat:@"The selected model was not found on %@. Choose an active model in Mod Settings > Lyrics.", who];
+        *problem = says.length ? [NSString stringWithFormat:SGL(@"%@ did not take the request: %@. This model may be retired; choose another model in Mod Settings > Lyrics."), who, says]
+                               : [NSString stringWithFormat:SGL(@"The selected model was not found on %@. Choose an active model in Mod Settings > Lyrics."), who];
     } else if (status == 400) {
         *problem = says.length ? [NSString stringWithFormat:@"%@ did not take the request: %@", who, says]
                                : [NSString stringWithFormat:@"%@ did not take the request (%ld).", who, (long)status];
     } else if (status == 429) {
-        *problem = [NSString stringWithFormat:@"%@'s limit for this key is reached for now. Wait a moment, or switch to a lighter model in Mod Settings > Lyrics.", who];
+        *problem = [NSString stringWithFormat:SGL(@"%@'s limit for this key is reached for now. Wait a moment, or switch to a lighter model in Mod Settings > Lyrics."), who];
     } else if (status == 503) {
-        *problem = [NSString stringWithFormat:@"%@ is busy experiencing high demand for this model right now. Try again in a moment, or choose another model in Mod Settings > Lyrics.", who];
+        *problem = [NSString stringWithFormat:SGL(@"%@ is busy experiencing high demand for this model right now. Try again in a moment, or choose another model in Mod Settings > Lyrics."), who];
     } else if (status >= 500) {
-        *problem = [NSString stringWithFormat:@"%@ is busy right now. Try again in a minute, or choose another model in Mod Settings > Lyrics.", who];
+        *problem = [NSString stringWithFormat:SGL(@"%@ is busy right now. Try again in a minute, or choose another model in Mod Settings > Lyrics."), who];
     } else if (status != 200) {
         *problem = [NSString stringWithFormat:@"%@ did not translate the song (%ld).", who, (long)status];
     } else if (stopped) {
         *problem = stopped;
     } else if (lines) {
-        *problem = [NSString stringWithFormat:@"%@ answered %lu lines for the song's %lu. Try again.", who,
+        *problem = [NSString stringWithFormat:SGL(@"%@ answered %lu lines for the song's %lu. Try again."), who,
                     (unsigned long)lines.count, (unsigned long)count];
     } else {
-        *problem = [NSString stringWithFormat:@"%@'s answer could not be read. Try again.", who];
+        *problem = [NSString stringWithFormat:SGL(@"%@'s answer could not be read. Try again."), who];
     }
     return nil;
 }
@@ -612,7 +612,7 @@ void SGLyricsTranslateWithAI(NSString *trackID, NSArray<SGKaraokeLine *> *lines,
     const SGAIProvider *p = chosen();
     NSString *key = storedSecret(p, kKeyAccount), *modelID = model(p), *template = promptTemplate();
     if (!key || !modelID) {
-        done(nil, [NSString stringWithFormat:@"Add a %@ API key%@ in Mod Settings > Lyrics first.", p->name, modelID ? @"" : @" and choose a model"]);
+        done(nil, [NSString stringWithFormat:SGL(@"Add a %@ API key%@ in Mod Settings > Lyrics first."), p->name, modelID ? @"" : @" and choose a model"]);
         return;
     }
     if (!sg_done) sg_done = [NSMutableDictionary dictionary];
@@ -1026,7 +1026,7 @@ void SGLyricsTranslateBatchWithAI(NSDictionary<NSString *, NSArray<NSString *> *
     const SGAIProvider *p = chosen();
     NSString *key = storedSecret(p, kKeyAccount), *modelID = model(p), *template = SGLyricsBatchPromptTemplate();
     if (!key || !modelID) {
-        done(nil, [NSString stringWithFormat:@"Set up %@ in Mod Settings", p->name]);
+        done(nil, [NSString stringWithFormat:SGL(@"Set up %@ in Mod Settings"), p->name]);
         return;
     }
     if (!songs.count) {
@@ -1110,7 +1110,7 @@ void SGLyricsTranslateBatchWithAI(NSDictionary<NSString *, NSArray<NSString *> *
         } else if (error) {
             problem = error.code == NSURLErrorTimedOut
                 ? [NSString stringWithFormat:@"%@ timed out", who]
-                : [NSString stringWithFormat:@"Could not reach %@", who];
+                : [NSString stringWithFormat:SGL(@"Could not reach %@"), who];
         } else if (status == 401 || status == 403) {
             problem = [NSString stringWithFormat:@"%@ rejected API key", who];
         } else if (status == 404) {

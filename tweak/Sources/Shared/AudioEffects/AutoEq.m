@@ -8,6 +8,7 @@
 // The file is named after the folder, not the name in brackets: the name can carry a target the folder
 // does not.
 #import "Core/SGLog.h"
+#import "Core/SGLanguage.h"
 #import <stdatomic.h>
 #import "AudioEffects.h"
 #import "AudioEffectsApply.h"
@@ -79,7 +80,7 @@ static void fetchText(NSURL *url, void (^done)(NSString *text, NSString *error))
     [[NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         NSString *text = status == 200 && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
-        NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:@"GitHub answered %ld", (long)status];
+        NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:SGL(@"GitHub answered %ld"), (long)status];
         if (why) SGLog(@"autoeq: %@ failed (%@)", url.path, why);
         done(text, why);
     }] resume];
