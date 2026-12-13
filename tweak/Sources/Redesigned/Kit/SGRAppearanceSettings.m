@@ -38,6 +38,16 @@ static SGModRow *legacyGlassRow(void) {
     return SGWithSymbol(row, @"cube.transparent");
 }
 
+// Read once at launch (SGRAppleIconsOn), so a change waits for the restart.
+static SGModRow *appleIconsRow(void) {
+    SGModRow *row = SGSwitchRow(@"Apple icons", @"SF Symbols in place of Spotify's icons everywhere: tabs, buttons, menus, the player", SGRKeyAppleIcons);
+    row.changed = ^(BOOL on) {
+        SGOfferRestart(on ? @"Apple's icons come in when Spotify starts again. Spotify closes now; open it again to see them."
+                          : @"Spotify's icons come back when Spotify starts again. Spotify closes now; open it again to see them.");
+    };
+    return row;
+}
+
 static NSInteger preset(void) {
     NSInteger rgb = SGInt(SGRKeyAccent, SGRDefaultAccent);
     if (rgb < 0 || rgb > 0xFFFFFF) return 0;
@@ -66,6 +76,7 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
     NSMutableArray<SGModRow *> *rows = [@[
         SGWithSymbol(menu, @"paintpalette"),
         SGWithSymbol(colour, @"eyedropper"),
+        SGWithSymbol(appleIconsRow(), @"apple.logo"),
         SGWithSymbol(SGOptionRow(@"Plain checkmark", @"A saved song's tick without its circle, in the accent", SGRKeyPlainCheck), @"checkmark"),
         SGWithSymbol(SGSwitchRow(@"Full bleed covers", @"Album and playlist covers across the top. Off, a square cover; "
                                  @"an animated cover still fills the top", SGRKeyFullBleedCovers), @"photo"),

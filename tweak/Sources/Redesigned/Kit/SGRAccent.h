@@ -25,6 +25,8 @@ BOOL SGRAccentSwap(CGFloat *r, CGFloat *g, CGFloat *b);
 // Plain checkmark (SGRPlainCheck.x): a saved song's circled tick as a plain checkmark in the accent. Off until switched
 // on, read at launch.
 #define SGRKeyPlainCheck @"spotifyglass.redesign.plainCheck"
+#define SGRKeyAppleIcons @"spotifyglass.aura.appleIcons"   // on until switched off; SGRAppleIcons.x
+BOOL SGRAppleIconsOn(void);
 BOOL SGRPlainCheckOn(void);
 // The plain checkmark's view, a template image: Follow the cover (Player/PlayerCoverAccent.x) sets its tint.
 #define SGRPlainCheckIdentifier @"spotifyglass.plainCheck"
