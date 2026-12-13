@@ -2284,8 +2284,53 @@ static void syncBarExternalChange(UIView *stockBar) {
     syncBarCore(stockBar, YES);
 }
 
+// Aura's iOS 18 bar is Spotify's own row left where it is, on a material that runs under the home indicator and a
+// hairline over it. No UITabBar: from iOS 26 UIKit draws every UITabBar as its floating glass platter (iOS 27 ignores
+// UIDesignRequiresCompatibility), which squeezed the row into a 28 pt capsule. Spotify's row already is iOS 18's
+// layout (full width slots, glyph over its name, the open tab white and filled), and keeps its own taps and Create.
+static char kClassicPaneKey, kClassicLineKey;
+static void syncClassicBar(UIView *stockBar) {
+    UIView *oldHost = objc_getAssociatedObject(stockBar, &kHostKey);
+    if (oldHost.superview) [oldHost removeFromSuperview];
+    stockBar.superview.layer.backgroundColor = NULL;
+    UIVisualEffectView *pane = (UIVisualEffectView *)SGLazyChild(stockBar, &kClassicPaneKey, ^UIView *{
+        UIVisualEffectView *v = [[UIVisualEffectView alloc]
+            initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark]];
+        v.accessibilityIdentifier = @"Aura.ClassicTabBarPane";
+        v.userInteractionEnabled = NO;
+        v.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        return v;
+    });
+    UIView *line = SGLazyChild(stockBar, &kClassicLineKey, ^UIView *{
+        UIView *v = [UIView new];
+        v.accessibilityIdentifier = @"Aura.ClassicTabBarHairline";
+        v.userInteractionEnabled = NO;
+        v.backgroundColor = [UIColor colorWithWhite:1 alpha:0.15];
+        return v;
+    });
+    CGRect bounds = stockBar.bounds;
+    // Down to the window's bottom edge, whatever Spotify leaves of the home indicator strip under its row.
+    CGFloat bottom = bounds.size.height;
+    if (stockBar.window) {
+        CGRect inWindow = [stockBar convertRect:bounds toView:nil];
+        bottom = MAX(bottom, stockBar.window.bounds.size.height - inWindow.origin.y);
+    }
+    CGRect paneFrame = CGRectMake(0, 0, bounds.size.width, bottom);
+    if (!CGRectEqualToRect(pane.frame, paneFrame)) pane.frame = paneFrame;
+    if (stockBar.subviews.firstObject != pane) [stockBar insertSubview:pane atIndex:0];
+    CGFloat px = 1 / MAX(1, stockBar.window.screen.scale ?: UIScreen.mainScreen.scale);
+    CGRect lineFrame = CGRectMake(0, 0, bounds.size.width, px);
+    if (!CGRectEqualToRect(line.frame, lineFrame)) line.frame = lineFrame;
+    if (line.superview != stockBar) [stockBar addSubview:line];
+    else if (stockBar.subviews.lastObject != line) [stockBar bringSubviewToFront:line];
+}
+
 static void syncBarCore(UIView *stockBar, BOOL rescanSelection) {
     sg_stockBar = stockBar;
+    if (SGRClassicTabBar()) {
+        syncClassicBar(stockBar);
+        return;
+    }
 
     SGRLegacyTabBar *bar = objc_getAssociatedObject(stockBar, &kBarKey);
     if (!bar) {
