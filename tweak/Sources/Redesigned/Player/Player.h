@@ -50,8 +50,9 @@ typedef NS_ENUM(NSInteger, SGRPlayerBackgroundKind) {
     SGRPlayerBackgroundVisualiser, // a spectrum of the song over Fluid held still (PlayerVisualiser.m)
     SGRPlayerBackgroundBlack,      // plain black, nothing moving; last, so stored choices keep their meaning
     SGRPlayerBackgroundPhoto,      // a picture of the user's over black, nothing moving (PlayerPhoto.m)
+    SGRPlayerBackgroundFill,       // the cover across the screen, melting into its colour, with the 3D scene (Aura/UI/AUPlayerFill.m)
 };
-// The player's ⋯ menu switches between Fluid, Animated, the Visualizer and Black, which share the field of the Fluid launch, without a restart.
+// All of them switch without a restart, from the Player page; the ⋯ menu offers Fluid, Animated, the Visualizer, Black and Fill.
 SGRPlayerBackgroundKind SGRPlayerBackground(void);
 // The names of the choices, in order.
 NSArray<NSString *> *SGRPlayerBackgroundNames(void);
@@ -75,6 +76,18 @@ UIImage *SGRPlayerPhoto(void);
 // Opens the system photo picker over the top controller. The picked image replaces the stored one, then `done`
 // runs on main. A picture that cannot be read or written is logged, leaves the old one and does not run `done`.
 void SGRPlayerPickPhoto(void (^done)(void));
+
+#pragma mark - the Fill background (Aura/UI/AUPlayerFill.m)
+
+// Fill is the background now: the cover in the middle is hidden, as under an animated artwork's clip.
+BOOL SGRPlayerFillShowing(void);
+// Fill gives way to the track's animated artwork where it has one, a switch on the Aura page.
+BOOL SGRPlayerFillWantsMotion(void);
+// Puts the fill on the field or takes it off, for the background chosen; cheap when nothing changed.
+void SGRPlayerFillUpdate(void);
+void SGRPlayerFillLyricsChanged(void);
+// The background chosen took another value (the Player page, the Aura page, the ⋯ menu): the player takes it up at once.
+void SGRPlayerBackgroundChanged(void);
 
 #pragma mark - the cover (PlayerArtwork.x)
 
@@ -196,6 +209,12 @@ void SGRPlayerMotionCoverLaidOut(void);
 // A clip is playing in place of the cover, which is then hidden: the lyrics' thumbnail and the open's
 // flown cover fade where they are rather than flying to or from it.
 BOOL SGRPlayerMotionShowing(void);
+// The cover is not there to fly from or land on: a clip plays in its place, or Fill draws it across the screen.
+static inline BOOL SGRPlayerCoverReplaced(void) {
+    return SGRPlayerMotionShowing() || SGRPlayerFillShowing();
+}
+// Spotify shows its own music video in the player.
+BOOL SGRPlayerVideoShowing(void);
 // Lets the playing track's clip go, and looks it up again when the background is now Animated. For the ⋯ menu's
 // switches, after they store the background.
 void SGRPlayerMotionFollowBackground(void);

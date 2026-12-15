@@ -42,7 +42,11 @@ jobs:
         run: python3 scripts/extract-flags.py ipa/spotify.ipa
 
       - name: Build tweak
-        run: env -u MAKELEVEL gmake -C tweak clean package SG_DRIVER=0
+        env:
+          AURA_MODELS_URL: ${{ secrets.AURA_MODELS_URL }}
+        run: |
+          test -n "$AURA_MODELS_URL" || { echo "::error::AURA_MODELS_URL secret is not set"; exit 1; }
+          env -u MAKELEVEL gmake -C tweak clean package SG_DRIVER=0
 
       - name: Take the dylib out of the package
         run: |

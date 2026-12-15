@@ -43,6 +43,7 @@
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
+#import "Aura/UI/AUCoverEffects.h"
 
 // Where the clip starts dissolving into its foot, as a share of its height.
 static const CGFloat kFootFrom = 0.9;
@@ -536,15 +537,20 @@ static void setCoverShown(BOOL shown, BOOL animated) {
     fadeCoverMask(covers, mask, 0, animated, nil);
 }
 
+// Under a clip and under Fill (which draws the cover across the screen itself) the covers are masked away.
+static BOOL coverStays(void) {
+    return !sg_motion && !SGRPlayerFillShowing();
+}
+
 void SGRPlayerMotionFieldLaidOut(void) {
     layOut();
-    setCoverShown(sg_motion == nil, NO);
+    setCoverShown(coverStays(), NO);
 }
 
 // A clip that came in before the player opened finds no cover to hide at the field's first pass, the covers
 // laying out after it (issue #19: the cover over the clip after a relaunch), so each cover's layout asks too.
 void SGRPlayerMotionCoverLaidOut(void) {
-    setCoverShown(sg_motion == nil, NO);
+    setCoverShown(coverStays(), NO);
 }
 
 BOOL SGRPlayerMotionShowing(void) {
@@ -623,6 +629,10 @@ static BOOL videoShowing(void) {
     return sg_videos.allObjects.count > 0;
 }
 
+BOOL SGRPlayerVideoShowing(void) {
+    return videoShowing();
+}
+
 // Reduce Motion asks for no looping clip, and Low Power Mode for no video decoding behind the player.
 static BOOL motionAllowed(void) {
     return !SGRReduceMotion() && !NSProcessInfo.processInfo.lowPowerModeEnabled;
@@ -643,7 +653,8 @@ static void clear(BOOL animated) {
     cover(NO);
     holdField();
     animated = animated && seen(old);
-    setCoverShown(YES, animated);
+    setCoverShown(coverStays(), animated);
+    if (old) AUCoverEffectsCoverChanged();
     if (animated) [old disappear:^{ [old removeFromSuperview]; }];
     else [old removeFromSuperview];
 }
@@ -674,12 +685,14 @@ static void show(NSString *track, NSURL *file) {
             if (sg_motion == motion) cover(YES);
         }];
         setCoverShown(NO, animated);
+        AUCoverEffectsCoverChanged();
         SGLog(@"redesign player: animated artwork %@, %.0fx%.0f", file.lastPathComponent, poster.size.width, poster.size.height);
     });
 }
 
 void SGRPlayerMotionLyricsChanged(void) {
     [sg_motion setBlurred:SGRPlayerLyricsOpen() animated:sg_motion.window != nil];
+    SGRPlayerFillLyricsChanged();
 }
 
 static void videoSurface(id unit, BOOL attached) {
@@ -689,7 +702,9 @@ static void videoSurface(id unit, BOOL attached) {
         else [sg_videos removeObject:unit];
         if (videoShowing() == was) return;
         SGLog(@"redesign player: Spotify's video %@", was ? @"gone, the clip looked up again" : @"showing, the clip away");
+        SGRPlayerFillUpdate();
         [sg_follower restart];
+        SGRPlayerMotionFieldLaidOut();
     });
 }
 
@@ -701,7 +716,9 @@ static BOOL beginTrack(NSString *track) {
     sg_track = track;
     sg_begun++;
     // Read on every track, since the ⋯ menu switches it.
-    BOOL wanted = SGRPlayerBackground() == SGRPlayerBackgroundAnimated && !videoShowing() && motionAllowed();
+    SGRPlayerBackgroundKind background = SGRPlayerBackground();
+    BOOL asked = background == SGRPlayerBackgroundAnimated || (background == SGRPlayerBackgroundFill && SGRPlayerFillWantsMotion());
+    BOOL wanted = asked && !videoShowing() && motionAllowed();
     if (wanted && [track isEqualToString:sg_shown]) return YES;
     if (!wanted || !seen(sg_motion)) {
         clear(YES);
@@ -715,12 +732,11 @@ static BOOL beginTrack(NSString *track) {
 
 #pragma mark - the ⋯ menu's switch (Shared/Player/SpeedPitch.h)
 
-// Fluid, Animated, the Visualizer and Black share the field, so the menu moves between them without a restart
-// when the player launched on one of them. The other backgrounds are a field of another kind, chosen on the
-// Player page (PlayerSettings.m).
+// The backgrounds the menu moves between; the others (Still, Colors, Photo) are chosen on the Player page
+// (PlayerSettings.m).
 BOOL SGPlayerMenuOffersAnimatedArtwork(void) {
     SGRPlayerBackgroundKind kind = SGRPlayerBackground();
-    return sg_follower && kind >= SGRPlayerBackgroundFluid && kind <= SGRPlayerBackgroundBlack;
+    return sg_follower && ((kind >= SGRPlayerBackgroundFluid && kind <= SGRPlayerBackgroundBlack) || kind == SGRPlayerBackgroundFill);
 }
 
 BOOL SGPlayerMenuAnimatedArtwork(void) {
@@ -736,10 +752,7 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
     if (!SGPlayerMenuOffersAnimatedArtwork() || on == SGPlayerMenuAnimatedArtwork()) return;
     SGSetInt(SGRKeyPlayerBackground, on ? SGRPlayerBackgroundAnimated : SGRPlayerBackgroundFluid);
     SGLog(@"redesign player: animated artwork switched %@ from the menu", on ? @"on" : @"off");
-    SGRPlayerMotionFollowBackground();
-    // From the Visualizer, whose hills go, and from Black, whose field is Fluid again.
-    SGRPlayerVisualiserUpdate();
-    SGRPlayerFieldApplyBackground();
+    SGRPlayerBackgroundChanged();
 }
 
 %group SGRVideoSurfaces
@@ -779,10 +792,8 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
-    // Fluid, the Visualizer and Black launch with the follower idle (beginTrack wants Animated), so the menu
-    // can switch to Animated later. Still, Colors and Photo are a field of another kind: nothing to follow.
-    SGRPlayerBackgroundKind background = SGRPlayerBackground();
-    if (background < SGRPlayerBackgroundFluid || background > SGRPlayerBackgroundBlack) return;
+    // Every background launches with the follower, idle unless it wants a clip (beginTrack), so a switch to Animated
+    // needs no restart.
     sg_videos = [NSHashTable weakObjectsHashTable];
     // Here rather than on the clip's view, which is gone while they hold it off: the track is walked again
     // as either changes. The power state is reported off the main thread, which must not wait for main

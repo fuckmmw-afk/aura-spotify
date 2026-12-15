@@ -40,6 +40,7 @@
 #import "Redesigned/Search/Search.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Pages.h"
+#import "Aura/UI/AUSettings.h"
 
 static const CGFloat kRowHeight = 56;
 static char kRowKey, kInsetKey;
@@ -79,6 +80,7 @@ static UIViewController *modSettingsPage(void) {
     [sections addObject:SGNotedSection(nil, @[
         SGRedesignedUIRow(),
         pageRow(@"Appearance", @"paintpalette.fill", UIColor.systemPurpleColor, ^UIViewController *{ return SGAppearancePage(); }),
+        pageRow(@"ИИ-эффекты", @"sparkles", UIColor.systemIndigoColor, ^UIViewController *{ return AUSettingsPage(); }),
         pageRow(@"Tab bar", @"rectangle.bottomthird.inset.filled", UIColor.systemGrayColor, ^UIViewController *{ return SGNavbarPage(); }),
     ], SGRestartNote)];
 
@@ -164,7 +166,7 @@ static UIViewController *modSettingsPage(void) {
             row.searchChildren = NO;
             row.searchAliases = @[@"Flag overrides", @"Remote config"];
         } else if ([row.title isEqualToString:@"Player"] && SGRedesignedUIStored()) {
-            row.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Still", @"Colors"];
+            row.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Still", @"Colors", @"Fill"];
         }
     }
     SGModPage *page = [[SGModSearchPage alloc] initWithTitle:@"Vitrine" intro:nil sections:sections footer:nil];

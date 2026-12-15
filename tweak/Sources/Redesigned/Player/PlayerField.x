@@ -41,11 +41,11 @@ SGRArtworkField *SGRPlayerField(void) {
 
 SGRPlayerBackgroundKind SGRPlayerBackground(void) {
     NSInteger kind = SGInt(SGRKeyPlayerBackground, SGEnabled(SGRKeyPlayerMotion) ? SGRPlayerBackgroundColours : SGRPlayerBackgroundStill);
-    return kind >= SGRPlayerBackgroundStill && kind <= SGRPlayerBackgroundPhoto ? kind : SGRPlayerBackgroundColours;
+    return kind >= SGRPlayerBackgroundStill && kind <= SGRPlayerBackgroundFill ? kind : SGRPlayerBackgroundColours;
 }
 
 NSArray<NSString *> *SGRPlayerBackgroundNames(void) {
-    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Photo"];
+    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Photo", @"Fill"];
 }
 
 // A paused song holds the colors still, the way it rests the cover (PlayerArtwork.x), and so does what lies over
@@ -90,16 +90,25 @@ static void showArtwork(SGRArtworkField *field, BOOL animated) {
 
 // Fluid, Animated and the Visualizer are all the Fluid field. Black is set last: leaving it reads the artwork again
 // for the flags set before it.
+// Fill lies over the still field, whose colour it melts into.
 void SGRPlayerFieldSetBackground(SGRArtworkField *field, SGRPlayerBackgroundKind background) {
     field.flows = background == SGRPlayerBackgroundColours;
     field.fluid = background >= SGRPlayerBackgroundFluid && background < SGRPlayerBackgroundBlack;
     field.photo = background == SGRPlayerBackgroundPhoto ? SGRPlayerPhoto() : nil;
-    field.solidBlack = background >= SGRPlayerBackgroundBlack;
+    field.solidBlack = background == SGRPlayerBackgroundBlack || background == SGRPlayerBackgroundPhoto;
 }
 
 void SGRPlayerFieldApplyBackground(void) {
     SGRPlayerFieldSetBackground(sg_field, SGRPlayerBackground());
     SGRPlayerHoldField();
+}
+
+void SGRPlayerBackgroundChanged(void) {
+    SGRPlayerMotionFollowBackground();
+    SGRPlayerFieldApplyBackground();
+    SGRPlayerVisualiserUpdate();
+    SGRPlayerFillUpdate();
+    SGRPlayerMotionFieldLaidOut();
 }
 
 static SGRArtworkField *fieldIn(UIView *plane) {
@@ -130,6 +139,7 @@ static SGRArtworkField *fieldIn(UIView *plane) {
     if (field.superview != plane) [plane addSubview:field];
     else if (plane.subviews.lastObject != field) [plane bringSubviewToFront:field];
     if (!CGRectEqualToRect(field.frame, plane.bounds)) field.frame = plane.bounds;
+    SGRPlayerFillUpdate();
     SGRPlayerMotionFieldLaidOut();
     SGRPlayerVisualiserUpdate();
 }

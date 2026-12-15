@@ -24,13 +24,17 @@ TWEAK_NAME := Aura2
 
 # Every source under Sources/, so a new feature needs no Makefile edit. Shared/Flags/SGFlagList.m
 # is generated from the IPA by scripts/extract-flags.py.
-Aura2_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' | sort)
+Aura2_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' -o -name '*.c' | sort)
 Aura2_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_AURA_CLASSIC=1 -Wno-unguarded-availability-new -Wno-unguarded-availability
+# The AI effects (Sources/Aura): where their models are, from the build environment (a secret in CI), never from the
+# repository; without it the effects that need a model stay off.
+AURA_MODELS_URL ?=
+$(foreach file,$(filter Sources/Aura/%.m,$(Aura2_FILES)),$(eval $(file)_CFLAGS := -DAURA_MODELS_URL='"$$(AURA_MODELS_URL)"' -Wno-deprecated-declarations -Wno-unused-function))
 # The phone driver (Diagnostics/Driver.m) goes only into builds that carry FLEX: scripts/pipeline.sh sets
 # SG_DRIVER=1 for those, and every other build (make release, the release workflow's .deb) leaves it out.
 SG_DRIVER ?= 0
 Aura2_CFLAGS += -DSG_DRIVER=$(SG_DRIVER)
-Aura2_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision
+Aura2_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision Metal CoreGraphics CoreVideo CoreMedia
 # zlib unpacks KuGou's KRC lyrics (Shared/LyricsSources/KuGou.m).
 Aura2_LIBRARIES := z sqlite3
 # Logos hooks go through the Objective-C runtime, not Substrate. The dylib still links CydiaSubstrate,

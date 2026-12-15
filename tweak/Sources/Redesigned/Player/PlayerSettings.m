@@ -48,6 +48,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         @"The song's sound as gentle hills in the cover's colors, over Fluid held still. They settle while a song is paused.",
         @"Plain black, with nothing moving.",
         @"A picture from your photos, held still under a dark veil. Without one, the player is black.",
+        @"The cover across the whole screen, melting into its color, with the 3D scene from the Aura page.",
     ];
 }
 
@@ -246,6 +247,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
 
 @implementation SGRPlayerPage {
     UIView *_header;
+    UIScrollView *_strip;   // the backgrounds side by side, scrolled where their names are wider than the page
     UILabel *_note;
 }
 
@@ -261,7 +263,11 @@ static NSArray<NSString *> *backgroundNotes(void) {
     [self.backgrounds addTarget:self action:@selector(backgroundPicked) forControlEvents:UIControlEventValueChanged];
     _header = [UIView new];
     [_header addSubview:self.showcase];
-    [_header addSubview:self.backgrounds];
+    _strip = [UIScrollView new];
+    _strip.showsHorizontalScrollIndicator = NO;
+    _strip.alwaysBounceVertical = NO;
+    [_strip addSubview:self.backgrounds];
+    [_header addSubview:_strip];
     _note = [UILabel new];
     _note.font = SGSubtitleFont();
     _note.textColor = SGGrey();
@@ -269,6 +275,16 @@ static NSArray<NSString *> *backgroundNotes(void) {
     [_header addSubview:_note];
     [self showNote];
     self.tableView.tableHeaderView = _header;
+}
+
+// The chosen background brought into view; the segments' own widths are not told, so by its share of them.
+- (void)showPickedAnimated:(BOOL)animated {
+    NSInteger count = MAX(1, (NSInteger)self.backgrounds.numberOfSegments), picked = MAX(0, self.backgrounds.selectedSegmentIndex);
+    CGFloat whole = self.backgrounds.bounds.size.width, room = _strip.bounds.size.width, inset = _strip.contentInset.left;
+    CGFloat x = whole * (picked + 0.5) / count - room / 2;
+    x = MAX(-inset, MIN(x, whole + inset - room));
+    if (whole + 2 * inset <= room) x = -inset;
+    [_strip setContentOffset:CGPointMake(x, 0) animated:animated];
 }
 
 - (void)showNote {
@@ -287,8 +303,14 @@ static NSArray<NSString *> *backgroundNotes(void) {
     CGFloat cardWidth = width - 2 * inset;
     CGFloat cardHeight = round(MIN(kCardMaxHeight, MAX(kCardMinHeight, cardWidth * kCardAspect)));
     self.showcase.frame = CGRectMake(inset, 16, cardWidth, cardHeight);
-    CGFloat controlHeight = MAX(32, ceil([self.backgrounds sizeThatFits:CGSizeMake(cardWidth, CGFLOAT_MAX)].height));
-    self.backgrounds.frame = CGRectMake(inset, CGRectGetMaxY(self.showcase.frame) + 12, cardWidth, controlHeight);
+    CGSize control = self.backgrounds.intrinsicContentSize;
+    CGFloat controlHeight = MAX(32, ceil(control.height)), controlWidth = MAX(cardWidth, ceil(control.width));
+    BOOL placed = _strip.bounds.size.width == width;
+    _strip.frame = CGRectMake(0, CGRectGetMaxY(self.showcase.frame) + 12, width, controlHeight);
+    _strip.contentInset = UIEdgeInsetsMake(0, inset, 0, inset);
+    _strip.contentSize = CGSizeMake(controlWidth, controlHeight);
+    self.backgrounds.frame = CGRectMake(0, 0, controlWidth, controlHeight);
+    if (!placed) [self showPickedAnimated:NO];
 
     CGFloat noteWidth = cardWidth - 2 * 4, room = 0;
     UILabel *measure = [UILabel new];
@@ -299,7 +321,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         room = MAX(room, ceil([measure sizeThatFits:CGSizeMake(noteWidth, CGFLOAT_MAX)].height));
     }
     CGFloat noteHeight = ceil([_note sizeThatFits:CGSizeMake(noteWidth, CGFLOAT_MAX)].height);
-    CGFloat noteTop = CGRectGetMaxY(self.backgrounds.frame) + 8;
+    CGFloat noteTop = CGRectGetMaxY(_strip.frame) + 8;
     _note.frame = CGRectMake(inset + 4, noteTop, noteWidth, noteHeight);
     CGSize size = CGSizeMake(width, noteTop + room);
     if (CGSizeEqualToSize(_header.bounds.size, size)) return;
@@ -318,6 +340,8 @@ static NSArray<NSString *> *backgroundNotes(void) {
 
 - (void)backgroundPicked {
     SGSetInt(SGRKeyPlayerBackground, self.backgrounds.selectedSegmentIndex);
+    SGRPlayerBackgroundChanged();
+    [self showPickedAnimated:YES];
     [self.showcase reloadBackgroundAnimated:YES];
     [self showNote];
     [self refreshVisibility];
@@ -385,9 +409,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
                        @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
     [sections addObjectsFromArray:more];
-    // Fluid, Animated and Visualizer share the field (PlayerMotion.x reads the choice on every track, PlayerVisualiser.m
-    // on the field's layout); Still and Colors are a field of another kind, made once a launch (PlayerField.x).
-    NSString *footer = @"Fluid, Animated and Visualizer change with the next song. Still, Colors, Black, Photo, Hide on the player and Spotify's icons apply after you restart Spotify.";
+    NSString *footer = @"Hide on the player and Spotify's icons apply after you restart Spotify.";
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];
     weakPage = page;
     return page;

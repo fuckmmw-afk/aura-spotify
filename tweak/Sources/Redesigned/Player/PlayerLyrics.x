@@ -699,7 +699,7 @@ static void setOpen(BOOL open, BOOL animated) {
     CGAffineTransform away = thumbTransform(l);
     // Over an animated artwork the cover is hidden, so the thumbnail fades where it sits rather than flying
     // to or from an empty slot.
-    BOOL fades = SGRPlayerMotionShowing();
+    BOOL fades = SGRPlayerCoverReplaced();
     // The state it starts from, so the animation has both ends of every value and nothing jumps into it.
     overlay.thumb.transform = open && !fades ? CGAffineTransformIdentity : away;
     overlay.thumb.alpha = open && fades ? 0 : 1;

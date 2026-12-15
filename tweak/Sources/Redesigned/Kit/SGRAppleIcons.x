@@ -8,7 +8,7 @@
 // is one object per glyph, and +[SPTEncoreIcon <name>] (581 class methods in 9.1.90) wraps that same object in its own
 // `icon` ivar: so the glyph a view shows is told by identity against the wrappers of the table's names.
 //
-// The view keeps drawing as it does; its contents are dropped after each of its own passes and a template symbol
+// The view keeps drawing as it does; its layer takes no contents while a template symbol
 // image stands in, centred, tinted with the color Spotify would have drawn in. A view that already holds a stand-in of
 // another part of the tweak (SGRGlyphView, the player's footer) is left to it.
 //
@@ -299,12 +299,57 @@ static UIImage *symbolImage(NSString *symbol, CGFloat side, BOOL tab) {
     return image;
 }
 
+// Spotify's drawing lands in the layer's contents whenever it likes: outside the view's own passes too (a tab picked, an
+// image that came late), which left both glyphs on the tab bar. So while a symbol stands in, the layer takes none: it
+// is moved onto a subclass of its own class whose setContents: and display do nothing while the view is stood in for.
+static char kSilentKey;
+
+static BOOL silent(CALayer *layer) {
+    return [objc_getAssociatedObject(layer, &kSilentKey) boolValue];
+}
+
+static Class silentClassOf(Class plain) {
+    NSString *name = [@"SGRSilent_" stringByAppendingString:NSStringFromClass(plain)];
+    Class made = NSClassFromString(name);
+    if (made) return made;
+    made = objc_allocateClassPair(plain, name.UTF8String, 0);
+    if (!made) return Nil;
+    void (^contents)(CALayer *, id) = ^(CALayer *layer, id value) {
+        if (silent(layer)) return;
+        struct objc_super up = {layer, plain};
+        ((void (*)(struct objc_super *, SEL, id))objc_msgSendSuper)(&up, @selector(setContents:), value);
+    };
+    void (^display)(CALayer *) = ^(CALayer *layer) {
+        if (silent(layer)) return;
+        struct objc_super up = {layer, plain};
+        ((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&up, @selector(display));
+    };
+    class_addMethod(made, @selector(setContents:), imp_implementationWithBlock(contents), "v@:@");
+    class_addMethod(made, @selector(display), imp_implementationWithBlock(display), "v@:");
+    objc_registerClassPair(made);
+    return made;
+}
+
+static void silence(CALayer *layer, BOOL quiet) {
+    if (silent(layer) == quiet) return;
+    if (quiet) {
+        Class now = object_getClass(layer);
+        if (![NSStringFromClass(now) hasPrefix:@"SGRSilent_"]) {
+            Class hushed = silentClassOf(now);
+            if (hushed) object_setClass(layer, hushed);
+        }
+        layer.contents = nil;
+    }
+    objc_setAssociatedObject(layer, &kSilentKey, quiet ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void restyle(SPTEncoreIconView *view) {
     SGRAppleIconImage *overlay = objc_getAssociatedObject(view, &kOverlayKey);
     NSString *symbol = standsInForOther(view) ? nil : symbolFor(glyphShown(view));
     CGSize size = view.bounds.size;
     UIImage *image = symbol && size.width >= 4 ? symbolImage(symbol, MIN(size.width, size.height), inTab(view)) : nil;
     if (!image) {
+        silence(view.layer, NO);
         if (overlay) {
             [overlay removeFromSuperview];
             objc_setAssociatedObject(view, &kOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -314,7 +359,7 @@ static void restyle(SPTEncoreIconView *view) {
         return;
     }
     // Spotify's own drawing goes; the symbol stands in.
-    view.layer.contents = nil;
+    silence(view.layer, YES);
     if (!overlay) {
         overlay = [SGRAppleIconImage new];
         overlay.userInteractionEnabled = NO;

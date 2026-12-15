@@ -11,6 +11,8 @@
 // Every key under the prefix travels, the way the reset sweeps them, so a new switch needs nothing
 // here. What is left out belongs to this install rather than to its user's choices.
 static BOOL isSetting(NSString *key) {
+    // The AI effects keep theirs under "aura."; the lite mode is this phone's own.
+    if ([key hasPrefix:@"aura."]) return ![key isEqualToString:@"aura.lite"];
     if (![key hasPrefix:@"spotifyglass."]) return NO;
     for (NSString *local in @[@"spotifyglass.adblock.counts", @"spotifyglass.privacy.counts",
                               @"spotifyglass.sponsorblock.skipCount", @"spotifyglass.sponsorblock.timeSaved",

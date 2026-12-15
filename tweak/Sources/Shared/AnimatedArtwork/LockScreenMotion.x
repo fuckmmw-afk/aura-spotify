@@ -38,6 +38,27 @@ static BOOL motionOn(SGLockArtwork choice) {
     return choice == SGLockArtworkMotion || choice == SGLockArtworkEverySong || choice == SGLockArtworkMotionLyrics;
 }
 
+static SGLockStandIn (*sg_standInWants)(void);
+static void (*sg_standInTurn)(NSString *uri, BOOL ours);
+
+SGLockStandIn SGLockMotionStandIn(void) {
+    SGLockArtwork choice = SGLockScreenArtwork();
+    if (!sg_standInWants || SGLockArtworkShowsLyrics(choice)) return SGLockStandInNone;
+    SGLockStandIn wants = sg_standInWants();
+    // With the mod's own artwork off there is no clip to wait for.
+    return wants == SGLockStandInWhenNoClip && choice == SGLockArtworkOff ? SGLockStandInAlways : wants;
+}
+
+void SGLockMotionRestart(void) {
+    [sg_follower restart];
+}
+
+void SGLockMotionSetStandIn(SGLockStandIn (*wants)(void), void (*turn)(NSString *uri, BOOL ours)) {
+    sg_standInWants = wants;
+    sg_standInTurn = turn;
+    SGLockMotionRestart();
+}
+
 // The key a clip shown at `shown` goes under, and the shape it is cut to (width over height): 1:1 for a
 // square clip, else 3:4, each where the system lists it, else the other. nil while it lists neither, before
 // MediaPlayer has started: the next track asks again.
@@ -184,6 +205,10 @@ static void showCover(NSString *picture) {
             sg_title = state.track.trackTitle;
             sg_picture = pictureOf(state.track, metadata);
             sg_choice = SGLockScreenArtwork();
+            if (SGLockMotionStandIn() == SGLockStandInAlways) {
+                sg_standInTurn(uri, YES);
+                return NO;
+            }
             return motionOn(sg_choice);
         } found:^(NSString *uri, NSURL *file) {
             // Under the lyrics instead, and never as this file's extra too: both would fill the same 3:4 key.
@@ -193,7 +218,10 @@ static void showCover(NSString *picture) {
                 sg_lyricsFile = file;
                 SGLockMotionShowPlain(sg_plain);
                 SGLog(@"lock motion: %@ for the lyrics of %@", file ? file.lastPathComponent : @"no clip", uri);
-            } else if (file) show(file);
+            } else if (file) {
+                show(file);
+                if (sg_standInTurn) sg_standInTurn(uri, NO);
+            } else if (SGLockMotionStandIn() == SGLockStandInWhenNoClip) sg_standInTurn(uri, YES);
             else if (sg_choice == SGLockArtworkEverySong) showCover(sg_picture);
         }];
         // Heard on the writing thread and handed to main without waiting: a main-queue observer makes every

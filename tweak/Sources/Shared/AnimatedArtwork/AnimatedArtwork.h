@@ -36,6 +36,16 @@ BOOL SGLockCoverLyricsPicked(void);
 // LockScreenMotion.x shows its moving artwork plain, as Moving artwork does, or has them (NO), so it takes it off
 // for the lyrics' clips. Main queue.
 void SGLockMotionShowPlain(BOOL plain);
+
+// Another maker of the lock screen's moving artwork (Aura's 3D flight, Aura/UI/AULockScreen.m) shares the "motion"
+// extras with LockScreenMotion.x: it has every track, or those no clip was found for. `turn` tells it, once the playing
+// track has been looked up, whether the track is its own. Lyrics on the lock screen go before it. Main queue.
+typedef NS_ENUM(NSInteger, SGLockStandIn) { SGLockStandInNone, SGLockStandInWhenNoClip, SGLockStandInAlways };
+void SGLockMotionSetStandIn(SGLockStandIn (*wants)(void), void (*turn)(NSString *uri, BOOL ours));
+// What the stand-in has under the lock screen's choice now.
+SGLockStandIn SGLockMotionStandIn(void);
+// Looks the playing track up again, after the stand-in's answer changed.
+void SGLockMotionRestart(void);
 static inline BOOL SGLockArtworkShowsLyrics(SGLockArtwork artwork) {
     return artwork == SGLockArtworkLyrics || artwork == SGLockArtworkMotionLyrics;
 }
