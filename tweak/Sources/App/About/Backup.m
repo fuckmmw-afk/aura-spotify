@@ -13,6 +13,8 @@
 static BOOL isSetting(NSString *key) {
     // The AI effects keep theirs under "aura."; the lite mode is this phone's own.
     if ([key hasPrefix:@"aura."]) return ![key isEqualToString:@"aura.lite"];
+    // SoundCloud's: without the account's token and the keys to its API, and the crash guard's counts.
+    if ([key hasPrefix:@"spotcloud."]) return ![key hasPrefix:@"spotcloud.sc."] && ![key hasPrefix:@"spotcloud.strikes."];
     if (![key hasPrefix:@"spotifyglass."]) return NO;
     for (NSString *local in @[@"spotifyglass.adblock.counts", @"spotifyglass.privacy.counts",
                               @"spotifyglass.sponsorblock.skipCount", @"spotifyglass.sponsorblock.timeSaved",

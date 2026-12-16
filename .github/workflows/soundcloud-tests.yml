@@ -1,0 +1,26 @@
+name: SoundCloud tests
+
+# Runs the SoundCloud part (tweak/Sources/SpotCloud) on macOS: its logic, and a real track streamed from SoundCloud.
+# Weekly too, since SoundCloud changes its API without notice.
+on:
+  push:
+    branches: [main]
+    paths: ["tweak/Sources/SpotCloud/**", "harness/spotcloud/**", ".github/workflows/soundcloud-tests.yml"]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build and run
+        run: |
+          S=tweak/Sources
+          FLAGS="-fobjc-arc -Wall -Wno-unused-function -I$S -I$S/SpotCloud -I$S/SpotCloud/Core -I$S/SpotCloud/Library -I$S/SpotCloud/SoundCloud -I$S/SpotCloud/Media -framework Foundation -framework AudioToolbox -framework AVFoundation -framework CoreMedia"
+          COMMON="$S/SpotCloud/Core/SPCProto.m $S/SpotCloud/Core/SPCLog.m $S/SpotCloud/Core/SPCFeatures.m $S/SpotCloud/Core/SPCSwizzle.m $S/Core/SGLog.m $S/Core/SGRebind.m $S/SpotCloud/Library/SPCLibrary.m $S/SpotCloud/SoundCloud/*.m"
+          for t in SPCLogicTests SPCProtoTests SPCInjectTests; do
+            clang $FLAGS harness/spotcloud/$t.m $COMMON -o $t && ./$t
+          done
+          clang $FLAGS harness/spotcloud/SPCStreamLiveTest.m $COMMON $S/SpotCloud/Media/*.m -o live && ./live

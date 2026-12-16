@@ -41,6 +41,7 @@
 #import "Redesigned/Navbar/Navbar.h"
 #import "Pages.h"
 #import "Aura/UI/AUSettings.h"
+#import "SpotCloud/SpotCloud.h"
 
 static const CGFloat kRowHeight = 56;
 static char kRowKey, kInsetKey;
@@ -81,6 +82,7 @@ static UIViewController *modSettingsPage(void) {
         SGRedesignedUIRow(),
         pageRow(@"Appearance", @"paintpalette.fill", UIColor.systemPurpleColor, ^UIViewController *{ return SGAppearancePage(); }),
         pageRow(@"ИИ-эффекты", @"sparkles", UIColor.systemIndigoColor, ^UIViewController *{ return AUSettingsPage(); }),
+        pageRow(@"SoundCloud", @"cloud.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SPCSettingsPage(); }),
         pageRow(@"Tab bar", @"rectangle.bottomthird.inset.filled", UIColor.systemGrayColor, ^UIViewController *{ return SGNavbarPage(); }),
     ], SGRestartNote)];
 

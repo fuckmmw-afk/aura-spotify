@@ -116,6 +116,7 @@ The app keeps Spotify's bundle id, so it installs over the real Spotify.
 
 ## Credits
 
+- SoundCloud search and playback (`tweak/Sources/SpotCloud`): the mod's own code, once the separate SpotCloud tweak. Not affiliated with SoundCloud.
 - AI effects (`tweak/Sources/Aura`): Aura's own code, once a separate add-on. Models, downloaded at run time: Depth Anything V2 Small (Apache-2.0), Real-ESRGAN general-x4v3 (BSD-3-Clause), Big-LaMa (Apache-2.0), SAM 2.1 (Apache-2.0). Typeface: Gagalin © Iordanis Passas.
 
 [cyan](https://github.com/asdfzxcvbn/pyzule-rw) injects, [Theos](https://theos.dev) builds, and

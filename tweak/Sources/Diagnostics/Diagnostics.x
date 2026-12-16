@@ -105,9 +105,9 @@ static void appendModState(NSMutableString *out) {
                                    @"spotifyglass.sponsorblock.skipCount", @"spotifyglass.sponsorblock.timeSaved",
                                    @"spotifyglass.update.", @"spotifyglass.signing.", @"spotifyglass.onboarding.",
                                    @"spotifyglass.navbar.stock", @"spotifyglass.redesign.navbar.stock",
-                                   @"spotifyglass.musixmatch.token"];
+                                   @"spotifyglass.musixmatch.token", @"spotcloud.sc."];
     for (NSString *key in [stored.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-        if ((![key hasPrefix:@"spotifyglass."] && ![key hasPrefix:@"aura."]) || [key isEqualToString:SGKeyStock]) continue;
+        if ((![key hasPrefix:@"spotifyglass."] && ![key hasPrefix:@"aura."] && ![key hasPrefix:@"spotcloud."]) || [key isEqualToString:SGKeyStock]) continue;
         BOOL skip = NO;
         for (NSString *prefix in local) skip |= [key hasPrefix:prefix];
         if (!skip) [out appendFormat:@"%@ = %@\n", key, describeValue(stored[key])];

@@ -30,6 +30,7 @@ Aura2_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_AURA_CL
 # repository; without it the effects that need a model stay off.
 AURA_MODELS_URL ?=
 $(foreach file,$(filter Sources/Aura/%.m,$(Aura2_FILES)),$(eval $(file)_CFLAGS := -DAURA_MODELS_URL='"$$(AURA_MODELS_URL)"' -Wno-deprecated-declarations -Wno-unused-function))
+$(foreach file,$(filter Sources/SpotCloud/%.m,$(Aura2_FILES)),$(eval $(file)_CFLAGS := -Wno-deprecated-declarations -Wno-unused-function))
 # The phone driver (Diagnostics/Driver.m) goes only into builds that carry FLEX: scripts/pipeline.sh sets
 # SG_DRIVER=1 for those, and every other build (make release, the release workflow's .deb) leaves it out.
 SG_DRIVER ?= 0
