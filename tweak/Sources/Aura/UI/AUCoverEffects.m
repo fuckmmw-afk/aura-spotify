@@ -7,6 +7,8 @@
 #import "Aura/Core/AUTune.h"
 #import "Aura/Features/AUScene3D.h"
 #import "Aura/UI/AUSceneRenderer.h"
+#import "Aura/Features/AUSharp.h"
+#import "Aura/UI/AUSharpRenderer.h"
 #import <Accelerate/Accelerate.h>
 #import <CoreMotion/CoreMotion.h>
 #import <QuartzCore/QuartzCore.h>
@@ -27,6 +29,8 @@ typedef NS_ENUM(NSInteger, AUSurfaceKind) {
 @property (nonatomic, strong) CALayer *stage;                 // clipped to the cover or the fill
 @property (nonatomic, strong) CALayer *background;
 @property (nonatomic, strong, nullable) AUSceneRenderer *renderer;      // the whole scene in 3D (Metal), over `background`
+@property (nonatomic, strong, nullable) AUSharpRenderer *sharp;         // or SHARP's scene (Features/AUSharp), in its place
+@property (nonatomic, weak) AUSharpScene *sharpContent;
 @property (nonatomic, strong, nullable) NSArray<CALayer *> *softs;       // Fill: blurred copies, each faded in further down
 @property (nonatomic, strong, nullable) NSArray<CAGradientLayer *> *softMasks;
 @property (nonatomic, strong) CALayer *objects;               // the objects' host: unclipped over the cover, clipped and faded in Fill
@@ -215,6 +219,7 @@ static BOOL forCurrentTrack(AUArtwork *artwork) {
     [center addObserver:self selector:@selector(becameActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     [center addObserver:self selector:@selector(resignedActive) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(trackChanged:) name:AUTrackDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(sharpChanged:) name:AUSharpDidChangeNotification object:nil];
     return self;
 }
 
@@ -442,11 +447,11 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
 
 - (void)placeSurface:(AUSurface *)surface stageBounds:(CGRect)bounds {
     double reach = singleLayer() ? kSingleReach : surface.content ? surface.content.plateReach : 0.3;
-    if (surface.kind == AUSurfaceFill && (surface.renderer || singleLayer())) {
+    if (surface.kind == AUSurfaceFill && (surface.renderer || surface.sharp || singleLayer())) {
         // The cover across the stage's width, its middle at «Положение обложки» of the stage's height, the rooms LaMa
         // painted above and below it; zoomed round the cover's middle.
         CGFloat side0 = bounds.size.width * AUTune(@"fillCrop");
-        CGFloat zoom = !_shownMoving ? 1 : surface.renderer ? AUSceneZoom(AUNumber(AUKeyDepthStrength, 1.0)) : 1 + 2 * kSingleReach * strengthNow() + 0.006;
+        CGFloat zoom = !_shownMoving || surface.sharp ? 1 : surface.renderer ? AUSceneZoom(AUNumber(AUKeyDepthStrength, 1.0)) : 1 + 2 * kSingleReach * strengthNow() + 0.006;
         CGFloat side = side0 * zoom;
         CGFloat tall = surface.renderer ? surface.renderer.frameTall : 1;
         CGFloat above = surface.renderer ? surface.renderer.frameTop : 0;
@@ -483,6 +488,10 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         surface.renderer.layer.frame = surface.background.bounds;
         [surface.renderer layoutForScale:UIScreen.mainScreen.scale];
         applyBlur(surface, bounds.size.height);
+    }
+    if (surface.sharp) {
+        surface.sharp.layer.frame = surface.background.bounds;
+        [surface.sharp layoutForScale:UIScreen.mainScreen.scale];
     }
     [CATransaction commit];
     [self moveSurfaces];
@@ -607,7 +616,12 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         AUScene *scene = surface.content;
         CGRect picture = surface.pictureRect;
         CGFloat side = MIN(picture.size.width, picture.size.height);
-        if (surface.renderer) {
+        if (surface.sharp) {
+            surface.background.affineTransform = CGAffineTransformIdentity;
+            surface.sharp.tilt = _tiltNow;
+            surface.sharp.strength = _shownMoving ? AUNumber(AUKeyDepthStrength, 1.0) : 0;
+            if (_active) [surface.sharp render];
+        } else if (surface.renderer) {
             surface.background.affineTransform = CGAffineTransformIdentity;
             surface.renderer.tilt = _tiltNow;
             surface.renderer.strength = _shownMoving ? AUNumber(AUKeyDepthStrength, 1.0) : 0;
@@ -667,8 +681,18 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         [self detachCover];
         [self attachCover];
     }
-    for (AUSurface *surface in [self attachedSurfaces]) surface.content = nil;
+    for (AUSurface *surface in [self attachedSurfaces]) {
+        surface.content = nil;
+        surface.sharpContent = nil;
+    }
     [self apply:[AUPipeline shared].current animated:YES];
+}
+
+// A SHARP scene came (or its state changed): the cover showing takes it, without fading out first.
+- (void)sharpChanged:(NSNotification *)note {
+    AUArtwork *artwork = [AUPipeline shared].current;
+    if (!artwork || ![artwork.key isEqualToString:_shownKey]) return;
+    [self apply:artwork animated:YES];
 }
 
 // The track moved on: what showed belongs to the last one and goes at once, before the new picture is in.
@@ -710,7 +734,42 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
     [self moveSurfaces];
 }
 
+- (void)dropSharp:(AUSurface *)surface {
+    if (!surface.sharp) return;
+    [surface.sharp.layer removeFromSuperlayer];
+    surface.sharp = nil;
+    surface.sharpContent = nil;
+}
+
+// SHARP's scene: the still cover under it until its first frame is drawn; no objects, no blurred copies.
+- (void)fill:(AUSurface *)surface sharp:(AUSharpScene *)sharp artwork:(AUArtwork *)artwork {
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (surface.renderer) {
+        [surface.renderer.layer removeFromSuperlayer];
+        surface.renderer = nil;
+    }
+    for (CALayer *soft in surface.softs) {
+        soft.hidden = YES;
+        soft.contents = nil;
+    }
+    for (CALayer *layer in surface.layers) [layer removeFromSuperlayer];
+    [surface.layers removeAllObjects];
+    surface.background.contents = (__bridge id)artwork.source.CGImage;
+    if (!surface.sharp) {
+        surface.sharp = [AUSharpRenderer new];
+        [surface.background addSublayer:surface.sharp.layer];
+    }
+    surface.sharp.scene = sharp;
+    surface.sharp.layer.frame = surface.background.bounds;
+    [surface.sharp layoutForScale:UIScreen.mainScreen.scale];
+    [CATransaction commit];
+    surface.content = nil;
+    surface.sharpContent = sharp;
+}
+
 - (void)fill:(AUSurface *)surface with:(AUScene *)scene showObjects:(BOOL)objects {
+    [self dropSharp:surface];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     BOOL cover = surface.kind == AUSurfaceCover;
@@ -772,11 +831,14 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
     if (!surfaces.count) return;
     if (artwork != [AUPipeline shared].current) return;
     BOOL single = singleLayer();
+    // SHARP's scene, once the server made it, takes the place of the one made on the phone (shown meanwhile).
+    AUSharpScene *sharp = !single && [self wantsMotion] && forCurrentTrack(artwork) && artwork.source ? [AUSharp.shared sceneFor:artwork] : nil;
     AUScene *scene = single ? plainSceneOf(artwork) : artwork.scene;
     BOOL objects = !single && [self wantsObjects] && scene.layers.count;
     // In 3D even a cover with no objects lifted moves: its background has its own relief.
     BOOL moving = [self wantsMotion] && (single || objects || [AUSceneRenderer supported]);
-    BOOL wantPlane = scene && ([self wantsObjects] || artwork.upscaled) && forCurrentTrack(artwork);
+    BOOL wantPlane = (sharp || (scene && ([self wantsObjects] || artwork.upscaled))) && forCurrentTrack(artwork);
+    if (sharp) moving = YES;
     BOOL sameCover = [artwork.key isEqualToString:_shownKey];
     if (!sameCover) {
         _shownMoving = _wantPlane = NO;
@@ -791,7 +853,11 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         return;
     }
     for (AUSurface *surface in surfaces) {
-        if (surface.content != scene) [self fill:surface with:scene showObjects:objects];
+        if (sharp) {
+            if (surface.sharpContent != sharp) [self fill:surface sharp:sharp artwork:artwork];
+        } else if (surface.content != scene || surface.sharp) {
+            [self fill:surface with:scene showObjects:objects];
+        }
     }
     BOOL first = !_wantPlane;
     _shownMoving = moving;
@@ -810,6 +876,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
     }
     [self setShown:YES animated:animated];
     [self updateMotion];
+    if (sharp && [AUSharpRenderer swaying]) [self startLink];
 }
 
 #pragma mark - motion and frames
@@ -889,6 +956,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         }
     }
     CMDeviceMotion *motion = _motion.deviceMotion;
+    BOOL drew = NO;
     if (motion) {
         double gx = motion.gravity.x, gy = motion.gravity.y;
         if (!_refSet) {
@@ -910,11 +978,25 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
         if (moved > 0.0003) {
             _tiltNow = next;
             [self moveSurfaces];
+            drew = YES;
             AUCountFrame();
             if (++_frames % 600 == 1) AULog(@"parallax running: tilt %.2f %.2f", _tiltNow.x, _tiltNow.y);
         }
     }
+    if ([self sharpSwaying]) {
+        // The camera drifts by itself: a frame each tick, whether the phone moved or not.
+        if (!drew) [self moveSurfaces];
+        _lastMove = now;
+    }
     if (now - _lastMove > 0.6) [self stopLink];
+}
+
+- (BOOL)sharpSwaying {
+    if (![AUSharpRenderer swaying] || !_shownMoving) return NO;
+    for (AUSurface *surface in [self attachedSurfaces]) {
+        if (surface.sharp) return YES;
+    }
+    return NO;
 }
 
 - (void)becameActive {
