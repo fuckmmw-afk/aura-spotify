@@ -5,7 +5,7 @@ name: Build Aura dylib
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**.md", "server/**", ".github/workflows/sharp-scenes.yml"]
+    paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
 
 env:
@@ -26,11 +26,6 @@ jobs:
           repository: theos/theos
           path: theos
           submodules: recursive
-
-      - name: Metal shaders compile
-        run: |
-          python3 scripts/check-metal-sources.py /tmp/metal tweak/Sources/Aura/UI/AUSharpRenderer.m tweak/Sources/Aura/UI/AUSceneRenderer.m
-          swift scripts/check-metal.swift /tmp/metal/*.metal
 
       - name: Install tools
         run: brew install make dpkg ldid

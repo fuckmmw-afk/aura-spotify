@@ -5,7 +5,6 @@
 #import "Aura/Core/AUTune.h"
 #import "Aura/Core/AUHost.h"
 #import "Aura/Features/AUPipeline.h"
-#import "Aura/Features/AUSharp.h"
 #import "Aura/UI/AULockScreen.h"
 #import "Aura/UI/AUTypeLyrics.h"
 #import "Aura/UI/AUPlayerFill.h"
@@ -122,48 +121,6 @@ UIViewController *AUSettingsPage(void) {
     ADD(cover, AURowSymbol(upscale, @"arrow.up.left.and.arrow.down.right"));
     ADD(cover, AURowSymbol(AURowPage(@"Тонкая настройка", ^UIViewController *{ return tunePage(); }), @"slider.horizontal.3"));
     ADD(sections, AUSection(@"Обложка", cover, @"Переключатели работают сразу."));
-
-    NSMutableArray *sharp = [NSMutableArray array];
-    SGModRow *sharpOn = AURowSwitch(@"Сцена SHARP", @"Настоящая 3D-сцена из гауссиан (Apple SHARP) вместо слоёв: лица не мажутся, за объектами видно, что за ними. "
-                                                   @"Считается на сервере: обложка уходит туда, первый раз 3–5 минут, дальше сразу. Пока считается — обычная сцена", AUKeySharp);
-    sharpOn.changed = ^(BOOL on) { AUSettingsChanged(); };
-    ADD(sharp, AURowSymbol(sharpOn, @"cube.fill"));
-    ADD(sharp, AURowStatAction(@"Эта обложка", @"Тап — запросить сцену заново", ^NSString *{ return [AUSharp.shared statusText]; },
-                               ^{ [AUSharp.shared retryCurrent]; }));
-    ADD(sharp, AURowSlider(@"Размах камеры", @"Насколько далеко уходит камера при полном наклоне · по умолчанию ×1.0", 0.2, 3.0, 0.1,
-                           ^double { return AUNumber(AUKeySharpSwing, 1.0); },
-                           ^(double value) { AUSetNumber(AUKeySharpSwing, value); tuneChanged(AUTuneLive); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"×%.1f", value]; }));
-    ADD(sharp, AURowSlider(@"Увеличение", @"Чтобы края кадра не открывались при движении · по умолчанию 6%", 1.0, 1.3, 0.01,
-                           ^double { return AUNumber(AUKeySharpZoom, 1.06); },
-                           ^(double value) { AUSetNumber(AUKeySharpZoom, value); tuneChanged(AUTuneLive); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"+%.0f%%", (value - 1) * 100]; }));
-    SGModRow *sway = AURowSwitch(@"Само покачивание", @"Камера медленно плавает по кругу и без наклона телефона (кадры рисуются всё время, пока виден плеер)", AUKeySharpSway);
-    sway.changed = ^(BOOL on) { AUSettingsChanged(); };
-    ADD(sharp, AURowSymbol(sway, @"arrow.triangle.2.circlepath"));
-    ADD(sharp, AURowSlider(@"Период покачивания", @"по умолчанию 8 с", 3, 20, 0.5,
-                           ^double { return AUNumber(AUKeySharpSwayPeriod, 8.0); },
-                           ^(double value) { AUSetNumber(AUKeySharpSwayPeriod, value); tuneChanged(AUTuneLive); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"%.1f с", value]; }));
-    ADD(sharp, AURowSlider(@"Сила покачивания", @"Доля от полного наклона · по умолчанию 50%", 0, 1, 0.05,
-                           ^double { return AUNumber(AUKeySharpSwayAmount, 0.5); },
-                           ^(double value) { AUSetNumber(AUKeySharpSwayAmount, value); tuneChanged(AUTuneLive); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value * 100]; }));
-    ADD(sharp, AURowSlider(@"Плотность", @"Доля гауссиан (самые заметные первыми). Меньше — легче видеокарте · по умолчанию 100%", 0.2, 1.0, 0.05,
-                           ^double { return AUNumber(AUKeySharpDensity, 1.0); },
-                           ^(double value) { AUSetNumber(AUKeySharpDensity, value); tuneChanged(AUTuneScene); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value * 100]; }));
-    ADD(sharp, AURowSlider(@"Сглаживание", @"Против мерцания мелких деталей в движении · по умолчанию 0.3", 0, 1.0, 0.05,
-                           ^double { return AUNumber(AUKeySharpSmooth, 0.3); },
-                           ^(double value) { AUSetNumber(AUKeySharpSmooth, value); tuneChanged(AUTuneLive); },
-                           ^NSString *(double value) { return [NSString stringWithFormat:@"%.2f", value]; }));
-    ADD(sharp, AURowStat(@"Кадр на видеокарте", ^NSString *{ return AUStatText(@"sharp.frame"); }));
-    ADD(sharp, AURowStat(@"Загрузка сцены", ^NSString *{ return AUStatText(@"sharp.fetch"); }));
-    ADD(sharp, AURowStat(@"Сборка сцены", ^NSString *{ return AUStatText(@"sharp.build"); }));
-    ADD(sharp, AURowStatAction(@"Кеш сцен", @"Тап — очистить (скачаются снова)", ^NSString *{ return AUBytes([AUSharp.shared cacheBytes]); },
-                               ^{ [AUSharp.shared clearCache]; AUSettingsChanged(); }));
-    ADD(sections, AUSection(@"Сцена SHARP (бета)", sharp, @"Apple SHARP — модель «одно фото → 3D-сцена из гауссиан», лицензия Apple ML Research (только некоммерческое использование). "
-                                                         @"Сцена ~9 МБ на альбом. Наклон и «Сила параллакса» выше тоже действуют. На экране блокировки пока прежний облёт."));
 
     NSMutableArray *fill = [NSMutableArray array];
     SGModRow *fillOn = SGSegmentRow(@"Обложка в плеере", nil, @[@"Обычная", @"Fill"],

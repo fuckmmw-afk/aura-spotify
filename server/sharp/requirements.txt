@@ -1,9 +1,0 @@
-# torch and torchvision come from the CPU index (the workflow installs them first)
-timm
-plyfile
-imageio
-imageio-ffmpeg
-pillow-heif
-scipy
-matplotlib
-numba
