@@ -1,6 +1,7 @@
-<h1 align="center">Vitrine</h1>
+<p align="center"><img src="docs/icon.png" width="110" alt="Aura"></p>
+<h1 align="center">Aura for Spotify</h1>
 
-<p align="center">Spotify, in glass.</p>
+<p align="center">Spotify в стиле Apple Music, с живыми обложками, SoundCloud и JamesDSP. Без джейлбрейка.</p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=ios&logoColor=white" alt="iOS">
@@ -25,6 +26,17 @@
   <img src="docs/screenshots/live-activity.webp" width="16%" alt="Live Activity on the lock screen">
   <img src="docs/screenshots/home.webp" width="16%" alt="Home">
 </p>
+
+## What Aura adds to Vitrine
+
+- **Apple Music look** in the style of iOS 18, with a light theme and SF Symbols.
+- **Aura effects**: living covers and other on-device AI effects.
+- **SoundCloud**: its own search tab, playback and settings.
+- **JamesDSP** audio processing.
+
+The screenshots above and the text below come from Vitrine, the project Aura is based on.
+
+## Vitrine
 
 A no-jailbreak Theos tweak that rebuilds Spotify for iOS in Liquid Glass, injected into your own
 decrypted IPA and signed with your own certificate.
