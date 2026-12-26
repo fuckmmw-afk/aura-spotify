@@ -307,7 +307,7 @@ static void placeTitleRow(SGRLyricsLayout l) {
 BOOL SGRPlayerLyricsAvailable(void) {
     if ([SGURIString(SGPlayerState().track.URI) hasPrefix:@"spotify:media:"]) return NO;
     NSString *track = SGKaraokePlayingTrack();
-    return track != nil && SGKaraokeLinesForTrack(track) != nil;
+    return track != nil && SGKaraokeDisplayLines(track) != nil;
 }
 
 BOOL SGRPlayerLyricsOpen(void) {

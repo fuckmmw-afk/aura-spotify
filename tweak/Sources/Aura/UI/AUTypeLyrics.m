@@ -11,6 +11,7 @@
 #import "Aura/Features/AUPalette.h"
 #import "Aura/Features/AUPipeline.h"
 #import "Aura/Features/AUVoice.h"
+#import "Aura/Features/AUCaptions.h"
 #import "Aura/UI/AULockScreen.h"
 #import "Aura/Core/AUTune.h"
 #import <AVFoundation/AVFoundation.h>
@@ -183,6 +184,7 @@ static NSInteger integerOf(id object, NSString *key) {
 @end
 
 @interface AUTLine : NSObject
+@property (nonatomic) double activation; // prefix maximum, including early backing vocals
 @property (nonatomic) double start, end;
 @property (nonatomic, copy) NSArray<AUTUnit *> *units;
 @property (nonatomic, copy) NSArray<NSNumber *> *syllableStarts;   // the first unit of each syllable
@@ -350,9 +352,21 @@ static NSArray<AUTLine *> *typedLines(NSArray *lines) {
         typed.start = MIN(typed.start, units.firstObject.wordStart);
         typed.units = units;
         typed.syllableStarts = syllableStarts;
+        typed.activation = out.count ? MAX(out.lastObject.activation, typed.start) : typed.start;
         [out addObject:typed];
     }
     return out;
+}
+
+// Match the original scan up to the first future line even when word starts overlap.
+static NSInteger activeLine(NSArray<AUTLine *> *lines, double clock) {
+    NSUInteger lo = 0, hi = lines.count;
+    while (lo < hi) {
+        NSUInteger mid = lo + (hi - lo) / 2;
+        if (lines[mid].activation <= clock) lo = mid + 1;
+        else hi = mid;
+    }
+    return (NSInteger)lo - 1;
 }
 
 static NSString *lineKey(AUTLine *line) {
@@ -378,6 +392,7 @@ static NSString *lineKey(AUTLine *line) {
     NSMutableDictionary<NSString *, NSMutableDictionary<NSString *, NSArray<NSNumber *> *> *> *_memory;
     NSMutableArray<NSString *> *_order;   // tracks, the least recently heard first
     BOOL _dirty;
+    dispatch_queue_t _storage;
     NSString *_track, *_lineKey;
     AUTLine *_line;
     NSMutableArray<NSNumber *> *_hits;
@@ -404,6 +419,7 @@ static NSURL *memoryURL(void) {
 - (instancetype)init {
     self = [super init];
     if (!self) return nil;
+    _storage = dispatch_queue_create("aura.type.storage", DISPATCH_QUEUE_SERIAL);
     NSDictionary *saved = [NSDictionary dictionaryWithContentsOfURL:memoryURL()];
     _memory = [NSMutableDictionary dictionary];
     _order = [NSMutableArray array];
@@ -424,7 +440,9 @@ static NSURL *memoryURL(void) {
 - (void)forget {
     [_memory removeAllObjects];
     [_order removeAllObjects];
-    [NSFileManager.defaultManager removeItemAtURL:memoryURL() error:nil];
+    dispatch_async(_storage, ^{
+        [NSFileManager.defaultManager removeItemAtURL:memoryURL() error:nil];
+    });
     _hits = nil;
     _lineKey = nil;
     _line = nil;
@@ -439,8 +457,12 @@ static NSURL *memoryURL(void) {
             [self->_memory removeObjectForKey:self->_order.firstObject];
             [self->_order removeObjectAtIndex:0];
         }
-        NSDictionary *plist = @{@"order": [self->_order copy], @"tracks": [self->_memory copy]};
-        [plist writeToURL:memoryURL() atomically:YES];
+        // Freeze both dictionary levels before handing them to the writer.
+        NSDictionary *tracks = [[NSDictionary alloc] initWithDictionary:self->_memory copyItems:YES];
+        NSDictionary *plist = @{@"order": [self->_order copy], @"tracks": tracks};
+        dispatch_async(self->_storage, ^{
+            [plist writeToURL:memoryURL() atomically:YES];
+        });
     });
 }
 
@@ -471,7 +493,7 @@ static NSURL *memoryURL(void) {
         for (NSNumber *hit in _hits) [offsets addObject:@(round(hit.doubleValue - _line.start))];
         NSMutableDictionary *lines = _memory[_track];
         if (!lines) _memory[_track] = lines = [NSMutableDictionary dictionary];
-        lines[_lineKey] = offsets;
+        lines[_lineKey] = [offsets copy];
         [_order removeObject:_track];
         [_order addObject:_track];
         [self saveSoon];
@@ -504,8 +526,7 @@ static NSURL *memoryURL(void) {
     BOOL seeked = _lastNow > 0 && fabs((clock - _lastClock) - (now - _lastNow) * 1000) > 1500;
     _lastClock = clock;
     _lastNow = now;
-    NSInteger index = -1;
-    for (NSInteger i = 0; i < (NSInteger)lines.count && lines[(NSUInteger)i].start <= clock; i++) index = i;
+    NSInteger index = activeLine(lines, clock);
     AUTLine *line = index >= 0 ? lines[(NSUInteger)index] : nil;
     NSString *key = line ? lineKey(line) : nil;
     if (seeked || !(key == _lineKey || [key isEqualToString:_lineKey])) {
@@ -657,6 +678,7 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
     _measures = [NSMutableDictionary dictionary];
     _images = [NSCache new];
     _images.countLimit = 500;
+    _images.totalCostLimit = 32 * 1024 * 1024;
     _page = [CALayer layer];
     _cursor = [CALayer layer];
     _cursor.shadowOffset = CGSizeZero;
@@ -898,10 +920,10 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
 }
 
 // The letter's picture: its colour, the glow drawn in, room around it for the glow.
-- (CGImageRef)imageFor:(NSString *)text em:(CGFloat)em {
+- (id)imageFor:(NSString *)text em:(CGFloat)em {
     NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@", text, em, [self letterWidth], _scale, _colorKey];
     id kept = [_images objectForKey:key];
-    if (kept) return (__bridge CGImageRef)kept;
+    if (kept) return kept;
     CTFontRef font = typeFont(em, [self letterWidth]);
     if (!font) return NULL;
     NSDictionary *attributes = @{(id)kCTFontAttributeName: (__bridge id)font, (id)kCTForegroundColorFromContextAttributeName: @YES};
@@ -929,16 +951,19 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
     CGImageRef image = CGBitmapContextCreateImage(cg);
     CGContextRelease(cg);
     if (!image) return NULL;
-    [_images setObject:(__bridge_transfer id)image forKey:key];
-    return image;
+    NSUInteger bytes = CGImageGetBytesPerRow(image) * CGImageGetHeight(image);
+    id picture = CFBridgingRelease(image);
+    [_images setObject:picture forKey:key cost:bytes];
+    return picture;
 }
 
 // For the clips, where no filter is drawn: the letter blurred in a picture of its own, at one of three strengths.
-- (CGImageRef)blurredFor:(NSString *)text em:(CGFloat)em level:(int)level {
+- (id)blurredFor:(NSString *)text em:(CGFloat)em level:(int)level {
     NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@|b%d", text, em, [self letterWidth], _scale, _colorKey, level];
     id kept = [_images objectForKey:key];
-    if (kept) return (__bridge CGImageRef)kept;
-    CGImageRef sharp = [self imageFor:text em:em];
+    if (kept) return kept;
+    __attribute__((objc_precise_lifetime)) id original = [self imageFor:text em:em];
+    CGImageRef sharp = (__bridge CGImageRef)original;
     if (!sharp) return NULL;
     size_t width = CGImageGetWidth(sharp), height = CGImageGetHeight(sharp);
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -958,8 +983,10 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
     CGImageRef image = CGBitmapContextCreateImage(cg);
     CGContextRelease(cg);
     if (!image) return NULL;
-    [_images setObject:(__bridge_transfer id)image forKey:key];
-    return image;
+    NSUInteger bytes = CGImageGetBytesPerRow(image) * CGImageGetHeight(image);
+    id picture = CFBridgingRelease(image);
+    [_images setObject:picture forKey:key cost:bytes];
+    return picture;
 }
 
 static NSArray *blurFilter(CGFloat radius) {
@@ -1080,8 +1107,8 @@ static CGPoint lens(CGPoint point, CGPoint centre, double radius, double k, doub
         }
         int level = _offline && e < 1 ? (e < 0.34 ? 3 : e < 0.67 ? 2 : 1) : 0;
         if (fresh || level != glyph.level) {
-            CGImageRef image = level ? [self blurredFor:text em:glyph.imageEm level:level] : [self imageFor:text em:glyph.imageEm];
-            layer.contents = (__bridge id)image;
+            id image = level ? [self blurredFor:text em:glyph.imageEm level:level] : [self imageFor:text em:glyph.imageEm];
+            layer.contents = image;
             layer.contentsScale = _scale;
             glyph.level = level;
         }
@@ -1170,8 +1197,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     __weak NSArray *_sourceLines;
     NSArray<AUTLine *> *_lines;
     AUTypeEngine *_engine;
-    CFTimeInterval _lastTick, _readAt;
-    double _readClock, _ownClock;
+    CFTimeInterval _lastTick;
     BOOL _hidLines, _active;
     NSInteger _appliedFps;
     double _times[512];
@@ -1228,23 +1254,6 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     }
 }
 
-// The view under this one reads the song a few times a second while nothing of its own moves (a long line, a break):
-// between its readings the typing runs on by the frames, so the letters never come in steps.
-- (double)clockFrom:(double)read at:(CFTimeInterval)now dt:(double)dt sample:(BOOL)sample {
-    BOOL fresh = read != _readClock;
-    if (fresh) {
-        _readClock = read;
-        _readAt = now;
-    }
-    if (!sample && AUHostPaused()) return _ownClock = read;
-    // A reading is due every 0.2 s (0.25 at most); later than that nothing plays, whatever the player says.
-    if (now - _readAt > 0.4) return _ownClock = read;
-    double on = _ownClock + dt * 1000;
-    if (!fresh) return _ownClock = on;
-    double error = read - on;
-    return _ownClock = fabs(error) > 150 ? read : on + error * 0.2;
-}
-
 - (void)tick:(CADisplayLink *)link {
     const AUTSettings *set = settings();
     UIView *karaoke = self.karaoke;
@@ -1256,12 +1265,31 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
         !boolIvar(karaoke, "_showing", NO) || !doubleIvar(karaoke, "_clock", &clock)) {
         return [self standDown];
     }
+    BOOL live = [source.firstObject isKindOfClass:SGLiveCaption.class];
+    if (live) {
+        source = SGKaraokeDisplayLines(objectIvar(karaoke, "_track"));
+        if (![source.firstObject isKindOfClass:SGLiveCaption.class]) return [self standDown];
+    }
     if (source != _sourceLines) {
         _sourceLines = source;
+        AUTLine *prior = _lines.firstObject;
         _lines = typedLines(source);
-        [_engine clear];
-        _engine.lineIndex = -1;
-        AULog(@"type: %lu lines of %lu typed (%@)", (unsigned long)_lines.count, (unsigned long)source.count,
+        AUTLine *updated = _lines.firstObject;
+        BOOL append = live && prior && updated && prior.start == updated.start && prior.units.count < updated.units.count;
+        for (NSUInteger i = 0; append && i < prior.units.count; i++) {
+            AUTUnit *a = prior.units[i], *b = updated.units[i];
+            append = a.word == b.word && a.wordLetters == b.wordLetters && [a.text isEqualToString:b.text];
+        }
+        if (append) {
+            prior.units = updated.units;
+            prior.syllableStarts = updated.syllableStarts;
+            prior.end = updated.end;
+            _lines = @[prior];
+        } else {
+            [_engine clear];
+            _engine.lineIndex = -1;
+        }
+        if (!live) AULog(@"type: %lu lines of %lu typed (%@)", (unsigned long)_lines.count, (unsigned long)source.count,
               sample ? @"the Lyrics page's preview" : @"lyrics");
     }
     if (!_lines.count) return [self standDown];
@@ -1287,12 +1315,20 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     CFTimeInterval now = CACurrentMediaTime();
     double dt = _lastTick > 0 ? MIN(0.1, MAX(0.001, now - _lastTick)) : 1.0 / 60;
     _lastTick = now;
-    clock = [self clockFrom:clock at:now dt:dt sample:sample];
+    // Only the animation springs use capped dt. Follow the same absolute position and
+    // delay as karaoke, preserving its pending seek and unknown-position fallback.
+    double seekAt = 0;
+    if (sample && [karaoke respondsToSelector:@selector(positionMs)]) {
+        clock = ((NSInteger (*)(id, SEL))objc_msgSend)(karaoke, @selector(positionMs));
+    } else if (!sample && doubleIvar(karaoke, "_seekAt", &seekAt) && !seekAt) {
+        NSInteger raw = SGKaraokePositionMs();
+        if (raw >= 0) clock = raw - SGKaraokeDelayMs();
+    }
 
     // The ear: this view is what it hears for while it shows (the background timer stands aside).
     NSString *track = sample ? nil : objectIvar(karaoke, "_track");
     if (![track isKindOfClass:NSString.class]) track = nil;
-    BOOL ear = set->ear && track.length;
+    BOOL ear = !live && set->ear && track.length;
     AUTTracker *tracker = AUTTracker.shared;
     if (ear) {
         AUVoiceSetWanted(YES);
@@ -1301,8 +1337,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     }
 
     // The line on the page: the last one begun.
-    NSInteger index = -1;
-    for (NSInteger i = 0; i < (NSInteger)_lines.count && _lines[(NSUInteger)i].start <= clock; i++) index = i;
+    NSInteger index = activeLine(_lines, clock);
     if (index < 0) {
         [_engine clear];
         _engine.lineIndex = -1;
@@ -1373,6 +1408,7 @@ static void listenInBackground(void) {
     const AUTSettings *set = settings();
     AUTTracker *tracker = AUTTracker.shared;
     CFTimeInterval now = CACurrentMediaTime();
+    AUCaptionTick(set->on);
     BOOL viewing = now - tracker.lastViewTick < 0.3;
     // Lite mode in the background (or memory short): the ear rests.
     BOOL wanted = set->on && set->ear && (set->learn || viewing) && (viewing || !AUHoldBack());
@@ -1391,7 +1427,7 @@ static void listenInBackground(void) {
     }
     BOOL listening = typed.count > 0 && ms >= 0;
     AUVoiceSetWanted(listening);
-    if (listening) [tracker tickTrack:track lines:typed clock:(double)ms now:now];
+    if (listening) [tracker tickTrack:track lines:typed clock:(double)ms - SGKaraokeDelayMs() now:now];
 }
 
 static void startLockLyrics(void);
@@ -1452,6 +1488,16 @@ static UIViewController *typePage(void) {
     addSlider(motion, @"Держать строку", @"Сколько спетая строка стоит, если следующая не скоро", AUKeyTypeLyricsHold, 0.5, 15, 0.5, 2.5, @"%.1f с", 1, AUKeyTypeLyrics);
     addRow(sections, AUSection(@"Движение", motion, nil));
 
+    NSMutableArray *captions = [NSMutableArray array];
+    SGModRow *automatic = AURowSwitch(@"Распознавать без текста", @"Если источники не нашли текст, распознавать слова на iPhone при открытом Spotify", AUCaptionKey);
+    automatic.waitsOn = AUKeyTypeLyrics;
+    addRow(captions, automatic);
+    SGModRow *language = AURowChoice(@"Язык песни", @"Выберите язык вокала", AUCaptionLanguage,
+                                    @[@"Как на iPhone", @"Русский", @"Английский"], 0);
+    language.waitsOn = AUCaptionKey;
+    addRow(captions, language);
+    addRow(captions, AURowStat(@"Состояние", ^NSString *{ return AUCaptionStatus(); }));
+    addRow(sections, AUSection(@"Распознавание", captions, @"Без микрофона и отправки звука на сервер. Слова появляются с задержкой и могут содержать ошибки."));
     NSMutableArray *ear = [NSMutableArray array];
     SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Слоги слышатся в самом треке, каждый печатает следующий слог строки", AUKeyTypeLyricsEar);
     byEar.waitsOn = AUKeyTypeLyrics;
@@ -1488,6 +1534,7 @@ void AUTypeLyricsWriteOutSwitches(void) {
     writeOut(AUKeyTypeLock);
     writeOut(AUKeyTypeLyrics);
     writeOut(AUKeyTypeLyricsEar);
+    writeOut(AUCaptionKey);
     writeOut(AUKeyTheme);
 }
 

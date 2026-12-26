@@ -156,6 +156,11 @@ SGKaraokeTiming SGKaraokeLinesTiming(NSArray<SGKaraokeLine *> *lines);
 // it is in order already, which it nearly always is.
 NSArray<SGKaraokeLine *> *SGKaraokeInTimeOrder(NSArray<SGKaraokeLine *> *lines);
 
+// Temporary, main-thread-only captions. Never put them in the provider cache.
+@interface SGLiveCaption : SGKaraokeLine
+@end
+void SGSetLiveCaption(NSString *track, SGLiveCaption *line);
+NSArray<SGKaraokeLine *> *SGKaraokeDisplayLines(NSString *track);
 NSArray<SGKaraokeLine *> *SGKaraokeLinesForTrack(NSString *trackID);   // nil until the lyrics came
 void SGKaraokeKeepLines(NSString *trackID, NSArray<SGKaraokeLine *> *lines);
 // Posted on the main queue, object the track's id as SGKaraokePlayingTrack names it, when lines are kept

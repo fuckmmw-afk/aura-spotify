@@ -18,7 +18,7 @@ typedef struct {
 } AUVBlock;
 static AUVBlock gBlockRing[kBlocks];
 static _Atomic uint64_t gBlockCount;
-static _Atomic bool gWanted, gInstalled;
+static _Atomic bool gWanted, gInstalled, gCaptions;
 static _Atomic uint64_t gLayout;               // flags | channels << 32 | bytes << 48, 0 unusable
 static _Atomic uint64_t gRateBits;
 static _Atomic uint64_t gLastAudioHost;
@@ -44,7 +44,7 @@ static inline float sampleAt(const void *data, uint32_t index, uint32_t bytes, b
 static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *timestamp,
                          UInt32 bus, UInt32 frames, AudioBufferList *data) {
     if (!(*flags & kAudioUnitRenderAction_PostRender) || bus != 0 || !data || !data->mNumberBuffers || !frames) return noErr;
-    if (!atomic_load_explicit(&gWanted, memory_order_relaxed)) return noErr;
+    if (!atomic_load_explicit(&gWanted, memory_order_relaxed) && !atomic_load_explicit(&gCaptions, memory_order_relaxed)) return noErr;
     uint64_t layout = atomic_load_explicit(&gLayout, memory_order_relaxed);
     if (!layout) return noErr;
     uint32_t formatFlags = (uint32_t)layout, channels = (uint32_t)(layout >> 32) & 0xffff, bytes = (uint32_t)(layout >> 48);
@@ -253,4 +253,29 @@ void AUVoiceSetSensitivity(double sensitivity) {
 
 uint64_t AUVoiceOnsetCount(void) {
     return atomic_load(&gOnsetCount);
+}
+
+uint64_t AUVoiceCaptionStart(void) {
+    atomic_store(&gCaptions, true);
+    return atomic_load(&gWritten);
+}
+
+void AUVoiceCaptionStop(void) {
+    atomic_store(&gCaptions, false);
+}
+
+NSUInteger AUVoiceCaptionRead(uint64_t *cursor, float *samples, NSUInteger capacity, double *rate) {
+    uint64_t bits = atomic_load(&gRateBits);
+    memcpy(rate, &bits, sizeof bits);
+    uint64_t end = atomic_load_explicit(&gWritten, memory_order_acquire);
+    if (!atomic_load(&gLayout) || end - *cursor > kRing / 2) {
+        *cursor = end;
+        return 0;
+    }
+    NSUInteger count = MIN(capacity, end - *cursor);
+    NSUInteger offset = *cursor & kRingMask, first = MIN(count, kRing - offset);
+    memcpy(samples, gMid + offset, first * sizeof(float));
+    memcpy(samples + first, gMid, (count - first) * sizeof(float));
+    *cursor += count;
+    return count;
 }

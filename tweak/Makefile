@@ -35,7 +35,7 @@ $(foreach file,$(filter Sources/SpotCloud/%.m,$(Aura2_FILES)),$(eval $(file)_CFL
 # SG_DRIVER=1 for those, and every other build (make release, the release workflow's .deb) leaves it out.
 SG_DRIVER ?= 0
 Aura2_CFLAGS += -DSG_DRIVER=$(SG_DRIVER)
-Aura2_FRAMEWORKS := UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision Metal CoreGraphics CoreVideo CoreMedia
+Aura2_FRAMEWORKS := Speech UIKit QuartzCore UniformTypeIdentifiers MediaPlayer CoreImage AudioToolbox AVFoundation CoreHaptics Accelerate CoreMotion CoreML CoreText OSLog PhotosUI ImageIO Vision Metal CoreGraphics CoreVideo CoreMedia
 # zlib unpacks KuGou's KRC lyrics (Shared/LyricsSources/KuGou.m).
 Aura2_LIBRARIES := z sqlite3
 # Logos hooks go through the Objective-C runtime, not Substrate. The dylib still links CydiaSubstrate,

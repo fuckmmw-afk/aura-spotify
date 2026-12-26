@@ -181,8 +181,28 @@ static void completed(NSURLSessionTask *task, NSError *error) {
     if (lines) SGKaraokeKeepLines(track, lines);
 }
 
+@implementation SGLiveCaption
+@end
+static NSString *liveTrack;
+static NSArray *liveLines;
+
 NSArray<SGKaraokeLine *> *SGKaraokeLinesForTrack(NSString *trackID) {
     return trackID ? sg_lyrics[trackID] : nil;
+}
+
+void SGSetLiveCaption(NSString *track, SGLiveCaption *line) {
+    if (!line && ![liveTrack isEqualToString:track]) return;
+    if (line && (SGKaraokeLinesForTrack(track).count || ![track isEqualToString:SGKaraokePlayingTrack()])) return;
+    BOOL changed = !liveLines || !line || ![liveTrack isEqualToString:track];
+    liveTrack = line ? [track copy] : nil;
+    liveLines = line ? @[line] : nil;
+    if (changed) announce(track);
+}
+
+NSArray<SGKaraokeLine *> *SGKaraokeDisplayLines(NSString *trackID) {
+    if (!trackID) return nil;
+    if (sg_lyrics[trackID].count) return sg_lyrics[trackID];
+    return [trackID isEqualToString:liveTrack] ? liveLines : nil;
 }
 
 // Main queue only. The track stays asked for through the pause, so the readers asking on every tick

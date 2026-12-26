@@ -400,7 +400,7 @@ typedef struct {
 }
 
 - (NSArray<SGKaraokeLine *> *)linesFor:(NSString *)track {
-    return _sample ?: SGKaraokeLinesForTrack(track);
+    return _sample ?: SGKaraokeDisplayLines(track);
 }
 
 // What a tap at point (in the view) lands on: the credit, a line's explain bubble (*explains), a line to seek
@@ -1425,6 +1425,10 @@ static BOOL sweeps(SGKaraokeLine *run, BOOL sweepsEstimates) {
         [self dropLines];
     }
     NSArray<SGKaraokeLine *> *kept = _lines && track ? [self linesFor:track] : nil;
+    // The typewriter reads interim revisions directly. Rebuild only on entering
+    // or leaving live captions, including a late reply from the provider.
+    if ([_lines.firstObject isKindOfClass:SGLiveCaption.class] &&
+        ![kept.firstObject isKindOfClass:SGLiveCaption.class]) [self dropLines];
     if (kept && kept != _lines && kept != _passedOver) {
         if (!_hasTranslation && kept.count == _lines.count && SGKaraokeLinesTiming(kept) == SGKaraokeLinesTiming(_lines)
             && SGKaraokeHasTranslations(kept)) {

@@ -13,6 +13,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 // From the constructor, before Spotify starts its audio: AudioOutputUnitStart repointed in Spotify's executable.
 void AUVoiceInstall(void);
+// Independent mono reader for local captions, off the render thread.
+uint64_t AUVoiceCaptionStart(void);
+void AUVoiceCaptionStop(void);
+NSUInteger AUVoiceCaptionRead(uint64_t *cursor, float *samples, NSUInteger capacity, double *rate);
 // Whether anything wants syllables now (main thread). Off: the render notify does nothing but return.
 void AUVoiceSetWanted(BOOL wanted);
 // Sound has come through in the last second and a half (the tap works and something plays).
