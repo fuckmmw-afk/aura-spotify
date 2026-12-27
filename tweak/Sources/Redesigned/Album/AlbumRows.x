@@ -408,6 +408,7 @@ static void applyRow(UIView *cell, UIView *page) {
         if (v == cell) break;
     }
 
+    SGRMusicRow(row);
     BOOL own;
     titleViewOf(row, &own);
     UIView *subtitle = subtitleViewOf(row, own);

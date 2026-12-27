@@ -29,10 +29,10 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Search.h"
 
-static char kContainerKey, kFiltersKey, kFieldGlassKey, kCancelGlassKey;
+static char kContainerKey, kFiltersKey, kFieldGlassKey;
 
 // Room the Cancel capsule takes beside its label at most, on each side.
-static const CGFloat kCancelPadding = 12;
+
 
 // The field's own fill: a plain UIView with the text view in it, one level under the container's wrapper. Known
 // again once it is ours (its corners stay, its paint is gone).
@@ -66,14 +66,12 @@ static UIView *cancelBeside(UIView *container, UIView *fill) {
 static void glassCancel(UIView *container, UIView *fill) {
     UIView *cancel = cancelBeside(container, fill);
     if (!cancel) return;
-    CGRect fieldFrame = [fill.superview convertRect:fill.frame toView:container];
-    CGRect frame = [cancel.superview convertRect:cancel.frame toView:container];
-    CGFloat gap = MIN(fabs(CGRectGetMinX(frame) - CGRectGetMaxX(fieldFrame)), fabs(CGRectGetMinX(fieldFrame) - CGRectGetMaxX(frame)));
-    CGFloat pad = MIN(kCancelPadding, MAX(0, floor(gap / 2) - 1));
-    SGRUnclipUpTo(cancel, ^BOOL(UIView *v) { return v.superview == container.superview; });
-    SGRGlassCapsuleInside(cancel, &kCancelGlassKey, CGSizeMake(cancel.bounds.size.width + 2 * pad, fill.bounds.size.height), YES);
     SGForEachView(cancel, ^(UIView *v) {
-        if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).textColor != UIColor.whiteColor) ((UILabel *)v).textColor = UIColor.whiteColor;
+        if (![v isKindOfClass:UILabel.class]) return;
+        UILabel *label = (UILabel *)v;
+        if (![label.textColor isEqual:SGRAccent()]) label.textColor = SGRAccent();
+        UIFont *font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+        if (![label.font isEqual:font]) label.font = font;
     });
 }
 
@@ -83,7 +81,17 @@ static UIView *dressField(UIView *container) {
     UIView *fill = fieldFill(container);
     if (!fill) return nil;
     if (sgr_searchFieldFill != fill) sgr_searchFieldFill = fill;
-    SGRGlassFlatBox(fill, &kFieldGlassKey, YES);
+    UIView *pane = SGRGlassFlatBox(fill, &kFieldGlassKey, NO);
+    fill.layer.cornerRadius = 10;
+    SGShapeGlass(pane, 10, NO);
+    pane.backgroundColor = SGRMusicFill();
+    SGForEachView(fill, ^(UIView *view) {
+        if ([view isKindOfClass:UITextView.class]) {
+            UITextView *text = (UITextView *)view;
+            text.tintColor = SGRAccent();
+            text.textColor = SGRMusicInk();
+        }
+    });
     glassCancel(container, fill);
     return fill;
 }

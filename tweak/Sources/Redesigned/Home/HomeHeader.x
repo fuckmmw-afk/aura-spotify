@@ -111,7 +111,7 @@ static UILabel *titleIn(UIView *header) {
     UILabel *title = objc_getAssociatedObject(header, &kTitleKey);
     if (!title) {
         title = [UILabel new];
-        title.textColor = SGRPrimary();
+        title.textColor = SGRMusicInk();
         title.accessibilityTraits = UIAccessibilityTraitHeader;
         title.adjustsFontSizeToFitWidth = YES;
         title.minimumScaleFactor = 0.6;
@@ -569,6 +569,8 @@ static void paintTint(SGRHomeTintView *tint, BOOL animated) {
     // accent leaks onto Home or ordinary Music feeds without this banner.
     if ((liveMusic || friday) && musicFilterSelected())
         top = SGRFieldColorFor(top);
+    if (SGRMusicLight()) top = [top colorWithAlphaComponent:0.12];
+    else if (!sg_followsPlayer && !liveMusic && !friday) top = [top colorWithAlphaComponent:0.22];
     NSArray *colors = @[(id)top.CGColor, (id)[top colorWithAlphaComponent:0].CGColor];
     if ([layer.colors isEqualToArray:colors]) return;
     if (animated && tint.window) {
@@ -1531,6 +1533,7 @@ static void scheduleHomeReflowForLoadedPage(UIView *loadedView) {
     %orig;
     CFTimeInterval began = SGRHomeProbeBegin();
     layoutHeader((UIViewController *)self);
+    SGRMusicSurface(((UIViewController *)self).viewIfLoaded);
     SGRHomeProbeEnd(SGRHomeProbeHeader, began);
 }
 

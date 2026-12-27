@@ -201,10 +201,10 @@ static char kInfoGlassKey, kInfoDimKey;
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _measuredWidth = -1;
-    _title = infoLabel(self, SGRFont(UIFontTextStyleTitle2, UIFontWeightBold, UIContentSizeCategoryExtraLarge),
+    _title = infoLabel(self, SGRFont(UIFontTextStyleTitle2, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge),
                        SGRPrimary(), 2, NSTextAlignmentCenter);
     _title.accessibilityTraits = UIAccessibilityTraitHeader;
-    _creator = infoLabel(self, SGRFont(UIFontTextStyleBody, UIFontWeightRegular, UIContentSizeCategoryExtraLarge),
+    _creator = infoLabel(self, SGRFont(UIFontTextStyleTitle3, UIFontWeightRegular, UIContentSizeCategoryExtraLarge),
                          SGRSecondary(), 1, NSTextAlignmentCenter);
     _length = infoLabel(self, SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryExtraLarge),
                         SGRTertiary(), 1, NSTextAlignmentCenter);
@@ -445,7 +445,7 @@ static char kInfoGlassKey, kInfoDimKey;
     }
     if (shuffle) [_shuffle feedFrom:shuffle];
     if (play) {
-        if (playColor) _play.contentColor = playColor;
+        _play.contentColor = SGRAccent();
         [_play feedFrom:play];
     }
     // Another of Spotify's buttons in the trailing place (save becoming download once the playlist is saved) is
@@ -487,7 +487,7 @@ static char kInfoGlassKey, kInfoDimKey;
         _roundPlay.source = play;
         [self playingStateChanged];
     }
-    if (playColor) _roundPlay.glyphColor = playColor;
+    _roundPlay.glyphColor = SGRAccent();
     BOOL hide = play == nil;
     if (_roundPlay.hidden != hide) {
         _roundPlay.hidden = hide;

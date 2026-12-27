@@ -34,7 +34,8 @@ static NSNumber *weightAsked(NSDictionary *attributes) {
 // "CircularSp-Bold", "SpotifyMixUITitle-Arab-Extrabold": the weight is the last word.
 static UIFontWeight weightOf(NSString *name) {
     NSString *last = [[name componentsSeparatedByString:@"-"].lastObject lowercaseString];
-    if ([last containsString:@"black"] || [last containsString:@"extrabold"] || [last containsString:@"heavy"]) return UIFontWeightHeavy;
+    if ([last containsString:@"semibold"] || [last containsString:@"demi"]) return UIFontWeightSemibold;
+    if ([last containsString:@"black"] || [last containsString:@"extrabold"] || [last containsString:@"heavy"]) return sg_font == SGAppFontSystem ? UIFontWeightBold : UIFontWeightHeavy;
     if ([last containsString:@"bold"]) return UIFontWeightBold;
     if ([last containsString:@"medium"]) return UIFontWeightMedium;
     if ([last containsString:@"light"]) return UIFontWeightLight;
@@ -77,6 +78,7 @@ static UIFont *systemFor(NSString *name, CGFloat size) {
 // sample line for the regular and the bold face, each never above 1, so a font only as wide keeps its size.
 // Georgia: regular 432 against 440, kept; bold 498 against 449, set at 90%.
 static CGFloat fitScale(UIFontWeight weight) {
+    if (sg_font == SGAppFontSystem) return 1;
     static CGFloat regular = 1, bold = 1;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -122,6 +124,7 @@ static CGFloat fitScale(UIFontWeight weight) {
     NSString *name = attributes[UIFontDescriptorNameAttribute] ?: attributes[UIFontDescriptorFamilyAttribute];
     if (!spotifys(name)) return %orig;
     NSNumber *weight = weightAsked(attributes);
+    if (sg_font == SGAppFontSystem && weight.doubleValue > UIFontWeightBold) weight = @(UIFontWeightBold);
     CGFloat asked = size > 0 ? size : descriptor.pointSize;
     NSString *key = [NSString stringWithFormat:@"%@ %a %@", name, asked, weight];
     UIFont *font = [sg_made objectForKey:key];
@@ -172,7 +175,7 @@ NSArray<NSString *> *SGAppFontFamilies(void) {
 }
 
 %ctor {
-    sg_font = SGAppFontChosen();
+    sg_font = SGRedesignedUI() ? SGAppFontSystem : SGAppFontChosen();
     if (sg_font == SGAppFontSpotify) return;
     // A process-wide registration ends with the process, so the file is registered again before any hook
     // runs. A file that is gone (a restored backup, a reinstall) leaves Spotify's font and keeps the choice,
@@ -193,6 +196,7 @@ NSArray<NSString *> *SGAppFontFamilies(void) {
         sg_family = name;
     }
     sg_made = [NSCache new];
+    sg_made.countLimit = 384;
     %init;
     if (sg_font >= SGAppFontRounded) %init(Designs);
     SGLog(@"fonts: %@ in place of Spotify's", sg_family ?: SGAppFontNames()[sg_font]);

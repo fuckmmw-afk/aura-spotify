@@ -48,3 +48,4 @@
 #import "SGRAccent.h"
 #import "SGRDrawnText.h"
 #import "Settings/SGMarquee.h"
+#import "SGRMusic.h"

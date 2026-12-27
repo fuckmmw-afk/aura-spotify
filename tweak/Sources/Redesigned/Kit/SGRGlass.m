@@ -614,12 +614,12 @@ void SGRThickenSheetGlass(UIView *glass, CGFloat cornerRadius) {
     if ([glass isKindOfClass:SGLegacyGlassView.class]) ((SGLegacyGlassView *)glass).blurRadius = kSheetBlur;
     UIView *host = glassContent(glass);
     UIView *body = bodyLayer(host, &kSheetBodyKey);
-    UIColor *tint = SGRReduceTransparency() ? SGRSolidGlassFill() : [UIColor colorWithWhite:1 alpha:0.24];
+    UIColor *tint = SGRReduceTransparency() ? [UIColor colorWithWhite:0.11 alpha:1] : [UIColor colorWithWhite:1 alpha:0.065];
     if (![body.backgroundColor isEqual:tint]) body.backgroundColor = tint;
     UIView *rim = bodyLayer(host, &kSheetRimKey);
     if (rim.layer.borderWidth == 0) {
         rim.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        rim.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.28].CGColor;
+        rim.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
         rim.layer.cornerCurve = kCACornerCurveContinuous;
     }
     if (rim.layer.cornerRadius != cornerRadius) rim.layer.cornerRadius = cornerRadius;
@@ -706,6 +706,7 @@ UIView *SGRGlassPaneIn(UIView *host, const void *key, CGFloat radius) {
 static const CGFloat kSheetRadiusFallback = 47;
 
 CGFloat SGRSheetCornerRadius(void) {
+    if (SG_AURA_CLASSIC) return 22;
     static CGFloat radius;
     static dispatch_once_t once;
     dispatch_once(&once, ^{

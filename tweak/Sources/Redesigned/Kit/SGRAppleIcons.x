@@ -16,6 +16,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "Core/SGCore.h"
+#import "SGRMusic.h"
 #import "Core/SGUIMode.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "SGRKit.h"
@@ -275,7 +276,7 @@ static BOOL inTab(UIView *view) {
     if (known && view.window) return known.boolValue;
     BOOL tab = NO;
     for (UIView *v = view.superview; v; v = v.superview) {
-        if ([v.accessibilityIdentifier hasPrefix:@"TabBar.Item."]) { tab = YES; break; }
+        if (SGClassIs(v.class, @"_TtC23NavigationUI_TabBarImpl10TabBarView") || [v.accessibilityIdentifier hasPrefix:@"TabBar.Item."]) { tab = YES; break; }
     }
     if (view.window) objc_setAssociatedObject(view, &kInTabKey, @(tab), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return tab;
@@ -346,6 +347,7 @@ static void silence(CALayer *layer, BOOL quiet) {
 static void restyle(SPTEncoreIconView *view) {
     SGRAppleIconImage *overlay = objc_getAssociatedObject(view, &kOverlayKey);
     NSString *symbol = standsInForOther(view) ? nil : symbolFor(glyphShown(view));
+    if (inTab(view) && [symbol hasPrefix:@"square.stack"]) symbol = @"music.note.list";
     CGSize size = view.bounds.size;
     UIImage *image = symbol && size.width >= 4 ? symbolImage(symbol, MIN(size.width, size.height), inTab(view)) : nil;
     if (!image) {
@@ -373,6 +375,10 @@ static void restyle(SPTEncoreIconView *view) {
     if (overlay.image != image) overlay.image = image;
     UIColor *color = view.isActive ? (view.activeForegroundColor ?: view.foregroundColor) : view.foregroundColor;
     color = color ?: UIColor.whiteColor;
+    if (inTab(view)) {
+        color = view.isActive ? (SGFlag(SGRKeyTabAccent, YES) ? SGRAccentColor() ?: color : SGRMusicInk())
+                              : [UIColor colorWithWhite:0.55 alpha:1];
+    }
     if (![overlay.tintColor isEqual:color]) overlay.tintColor = color;
     NSString *before = objc_getAssociatedObject(view, &kShownNameKey);
     if (![before isEqualToString:symbol]) objc_setAssociatedObject(view, &kShownNameKey, symbol, OBJC_ASSOCIATION_COPY_NONATOMIC);

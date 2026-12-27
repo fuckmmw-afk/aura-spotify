@@ -115,7 +115,7 @@ SGModRow *SGRedesignedUIRow(void) {
 // The stored look's own rows, then the font and the app icon, which work under either look on any iOS.
 // Redesigned UI itself leads Mod Settings' main page.
 UIViewController *SGAppearancePage(void) {
-    NSMutableArray<SGModRow *> *everywhere = [NSMutableArray arrayWithArray:SGAppFontRows()];
+    NSMutableArray<SGModRow *> *everywhere = [NSMutableArray arrayWithArray:SGRedesignedUIStored() ? @[] : SGAppFontRows()];
     SGModRow *icon = SGAppIconRow();
     if (icon) [everywhere addObject:icon];
     NSMutableArray<SGModSection *> *sections = [@[
@@ -123,7 +123,7 @@ UIViewController *SGAppearancePage(void) {
     ] mutableCopy];
     SGModSection *glass = SGRedesignedUIStored() ? SGRGlassSection() : nil;
     if (glass) [sections addObject:glass];
-    [sections addObject:SGSection(nil, everywhere)];
+    if (everywhere.count) [sections addObject:SGSection(nil, everywhere)];
     return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:sections footer:nil];
 }
 

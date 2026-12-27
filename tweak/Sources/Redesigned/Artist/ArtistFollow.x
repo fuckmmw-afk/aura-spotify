@@ -75,12 +75,15 @@ static id currentProvider(void) {
 }
 %end
 
+%group SGRArtistMigration
 %hook _TtC23Collection_PlatformImpl27CollectionPlatformMigration
 - (id)stateProvider {
     id provider = %orig;
     keepProvider(provider);
     return provider;
 }
+%end
+
 %end
 
 %hook _TtC26AlignedCuration_CommonImpl21ACUCollectionPlatform
@@ -254,5 +257,8 @@ BOOL SGRArtistFollowing(UIView *page, NSString *moreIdentifier, BOOL *following,
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    if (objc_getClass("_TtC23Collection_PlatformImpl27CollectionPlatformMigration")) {
+        %init(SGRArtistMigration);
+    }
     SGRequireClasses(@[@"SPTCollectionPlatformState", @"_TtC23Collection_PlatformImpl35CollectionPlatformStateProviderImpl"]);
 }

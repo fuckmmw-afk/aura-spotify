@@ -13,7 +13,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
 
@@ -28,7 +28,7 @@ jobs:
           submodules: recursive
 
       - name: Install tools
-        run: brew install make dpkg ldid
+        run: command -v gmake || HOMEBREW_NO_AUTO_UPDATE=1 brew install make
 
       - name: Download Spotify IPA
         env:
@@ -46,19 +46,18 @@ jobs:
           AURA_MODELS_URL: ${{ secrets.AURA_MODELS_URL }}
         run: |
           test -n "$AURA_MODELS_URL" || { echo "::error::AURA_MODELS_URL secret is not set"; exit 1; }
-          env -u MAKELEVEL gmake -C tweak clean package SG_DRIVER=0
+          env -u MAKELEVEL gmake -C tweak clean all SG_VERSION=2.0.0-beta.10 SG_DRIVER=0 TARGET_CODESIGN=
 
-      - name: Take the dylib out of the package
+      - name: Sign the dylib
         run: |
-          DEB="$(ls -t tweak/packages/*.deb | head -1)"
-          mkdir -p out/deb && dpkg-deb -x "$DEB" out/deb
-          DYLIB="$(find out/deb -name '*.dylib' | head -1)"
-          cp "$DYLIB" out/
+          mkdir -p out
+          cp tweak/.theos/obj/Aura2.dylib out/
           # Sideloaded, not jailbroken: the substrate the IPA carries sits in its Frameworks, and the dylib goes there too.
           install_name_tool -id @rpath/Aura2.dylib \
             -change /Library/Frameworks/CydiaSubstrate.framework/CydiaSubstrate @rpath/CydiaSubstrate.framework/CydiaSubstrate \
             out/Aura2.dylib
           codesign -f -s - out/Aura2.dylib
+          codesign --verify --strict out/Aura2.dylib
           otool -L out/Aura2.dylib | head -5
           ls -la out/*.dylib
           shasum -a 256 out/*.dylib

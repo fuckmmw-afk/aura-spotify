@@ -25,6 +25,7 @@
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Kit/SGRMusic.h"
 #import "Redesigned/Home/Home.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Settings/SGPage.h"
@@ -2289,13 +2290,49 @@ static void syncBarExternalChange(UIView *stockBar) {
 // UIDesignRequiresCompatibility), which squeezed the row into a 28 pt capsule. Spotify's row already is iOS 18's
 // layout (full width slots, glyph over its name, the open tab white and filled), and keeps its own taps and Create.
 static char kClassicPaneKey, kClassicLineKey;
+// Keep the source labels intact. Spotify signals the selection through their
+// colour, and the tab editor keys its saved order by their original text.
+static char kMusicCaption;
+static void musicCaptions(UIView *bar) {
+    UIView *linked = SGRNavbarLitTab();
+    for (UIView *item in SGRowIn(bar).arrangedSubviews) {
+        UILabel *label = labelIn(item);
+        UILabel *caption = objc_getAssociatedObject(item, &kMusicCaption);
+        if (!label || label == caption || item.hidden || item.bounds.size.width < 20) {
+            caption.hidden = YES;
+            continue;
+        }
+        BOOL active = linked ? item == linked : isActive(item);
+        UIColor *ink = active ? (tintedTabs() ? SGRAccent() : SGRMusicInk()) : [UIColor colorWithWhite:0.55 alpha:1];
+        if (!caption) {
+            caption = [UILabel new];
+            caption.userInteractionEnabled = NO;
+            caption.isAccessibilityElement = NO;
+            caption.textAlignment = NSTextAlignmentCenter;
+            caption.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+            caption.adjustsFontSizeToFitWidth = YES;
+            caption.minimumScaleFactor = 0.8;
+            objc_setAssociatedObject(item, &kMusicCaption, caption, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (caption.superview != item) [item addSubview:caption];
+        caption.hidden = NO;
+        if (label.layer.opacity != 0) label.layer.opacity = 0;
+        NSString *title = SGRNavbarStockEntry(label.text)[SGRNavbarCustomTitle] ?: SGRMusicName(label.text);
+        if (![caption.text isEqual:title]) caption.text = title;
+        if (![caption.textColor isEqual:ink]) caption.textColor = ink;
+        CGRect frame = CGRectMake(2, MIN(34, MAX(0, item.bounds.size.height - 14)), item.bounds.size.width - 4, 13);
+        if (!CGRectEqualToRect(caption.frame, frame)) caption.frame = frame;
+    }
+}
+
 static void syncClassicBar(UIView *stockBar) {
+    musicCaptions(stockBar);
     UIView *oldHost = objc_getAssociatedObject(stockBar, &kHostKey);
     if (oldHost.superview) [oldHost removeFromSuperview];
     stockBar.superview.layer.backgroundColor = NULL;
     UIVisualEffectView *pane = (UIVisualEffectView *)SGLazyChild(stockBar, &kClassicPaneKey, ^UIView *{
         UIVisualEffectView *v = [[UIVisualEffectView alloc]
-            initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemChromeMaterialDark]];
+            initWithEffect:SGRMusicBlur()];
         v.accessibilityIdentifier = @"Aura.ClassicTabBarPane";
         v.userInteractionEnabled = NO;
         v.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -2305,7 +2342,7 @@ static void syncClassicBar(UIView *stockBar) {
         UIView *v = [UIView new];
         v.accessibilityIdentifier = @"Aura.ClassicTabBarHairline";
         v.userInteractionEnabled = NO;
-        v.backgroundColor = [UIColor colorWithWhite:1 alpha:0.15];
+        v.backgroundColor = [SGRMusicInk() colorWithAlphaComponent:0.15];
         return v;
     });
     CGRect bounds = stockBar.bounds;

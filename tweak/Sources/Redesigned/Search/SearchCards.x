@@ -1,14 +1,4 @@
-#import "Core/SGUIMode.h"
-// Search redesign: each category card as Liquid Glass tinted by its own color. Under the glass, the card's color runs
-// diagonally from itself at the top leading corner to a darker shade of it at the bottom trailing one; the glass is the
-// clear style with that color at 35% for its tint, so its rim catches the color and its body stays as vivid as
-// Spotify's card. The cover and the title stay Spotify's, over the glass. The card takes the card radius, continuous;
-// the title moves in with it; and the card gives a little under a press, which Spotify showed by darkening the color
-// the glass now covers. Picked on the iOS 27 simulator against plain tinted glass (flat on black), regular glass over
-// the color (muddy) and the cover under clear glass (smeared), 2026-09-17.
-//
-// Under Reduce Transparency, or before iOS 26, the card is the color alone.
-//
+// Music-style genre tiles use the artwork already loaded by each Spotify cell.
 // Tree (trees/clean/search/01.txt:332-339): Control<Box> id=Components.UI.CategoryCardBrowse 177x108 >
 // Encore.Box 177x108 clips > UIView r=4 clips (the Box's content view) > Encore.ImageView (the cover, turned 25 degrees
 // at the trailing edge) and SPTEncoreLabel {8, 8} 120x18 (the title). The color is in no view: Box's layoutSubviews sets
@@ -19,10 +9,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Search.h"
 
-// The tint the glass takes of the card's color, and how dark the far corner of the color under it gets.
-static const CGFloat kTintAlpha = 0.35;
-static const CGFloat kFarBrightness = 0.55;
-// Where the title's top leading corner moves to, clear of the larger corner.
+static const CGFloat kFarBrightness = 0.62;
 static const CGFloat kTitleInset = 12;
 static const CGFloat kPressScale = 0.96;
 
@@ -43,7 +30,10 @@ static char kPartsKey, kRoundedKey;
 
 @interface SGRSearchCardParts : NSObject
 @property (nonatomic) SGRSearchCardPlate *plate;
-@property (nonatomic) UIVisualEffectView *glass;
+@property (nonatomic) UIImageView *art;
+@property (nonatomic) SGRSearchCardPlate *shade;
+@property (nonatomic, weak) UIImageView *source;
+@property (nonatomic) UILabel *caption;
 @property (nonatomic) UIColor *color;
 @end
 
@@ -98,12 +88,6 @@ static UIColor *darker(UIColor *color) {
     return [UIColor colorWithHue:hue saturation:saturation brightness:brightness * kFarBrightness alpha:alpha];
 }
 
-static BOOL glassAllowed(void) {
-    if (SGRReduceTransparency()) return NO;
-    if (SGSystemGlass()) return YES;
-    return NO;
-}
-
 static SGRSearchCardParts *partsIn(UIView *box, UIView *content) {
     SGRSearchCardParts *parts = objc_getAssociatedObject(box, &kPartsKey);
     if (!parts) {
@@ -118,56 +102,71 @@ static SGRSearchCardParts *partsIn(UIView *box, UIView *content) {
         parts.plate = plate;
         objc_setAssociatedObject(box, &kPartsKey, parts, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    // Behind the cover and the title whatever order Spotify keeps its own views in, by depth.
-    if (parts.plate.superview != content) [content insertSubview:parts.plate atIndex:0];
-    if (glassAllowed() && !parts.glass) {
-        UIVisualEffectView *glass = [UIVisualEffectView new];
-        // Dark like every glass of the redesign's, rather than by grace of the navigation stack Spotify
-        // hosts the page in (Navbar/TabBar.x).
-        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        glass.userInteractionEnabled = NO;
-        glass.accessibilityElementsHidden = YES;
-        glass.layer.zPosition = -1;
-        parts.glass = glass;
-        parts.color = nil;
+    if (!parts.art) {
+        parts.art = [UIImageView new];
+        parts.art.contentMode = UIViewContentModeScaleAspectFill;
+        parts.art.clipsToBounds = YES;
+        parts.art.alpha = 0.60;
+        parts.shade = [SGRSearchCardPlate new];
+        CAGradientLayer *shade = (CAGradientLayer *)parts.shade.layer;
+        shade.colors = @[(id)[UIColor colorWithWhite:0 alpha:0].CGColor, (id)[UIColor colorWithWhite:0 alpha:0.56].CGColor];
+        shade.locations = @[@0.18, @1];
+        parts.caption = [UILabel new];
+        parts.caption.font = SGRFont(UIFontTextStyleBody, UIFontWeightSemibold, UIContentSizeCategoryLarge);
+        parts.caption.textColor = UIColor.whiteColor;
+        parts.caption.numberOfLines = 2;
+        parts.caption.adjustsFontSizeToFitWidth = YES;
+        parts.caption.minimumScaleFactor = 0.76;
+        parts.caption.lineBreakMode = NSLineBreakByTruncatingTail;
+        parts.art.layer.zPosition = -1;
+        parts.shade.layer.zPosition = 1;
+        parts.caption.layer.zPosition = 2;
     }
-    if (parts.glass && parts.glass.superview != content) [content insertSubview:parts.glass aboveSubview:parts.plate];
-    if (parts.glass) parts.glass.hidden = !glassAllowed();
+    for (UIView *part in @[parts.plate, parts.art, parts.shade, parts.caption]) {
+        if (part.superview == content) continue;
+        part.userInteractionEnabled = NO;
+        part.accessibilityElementsHidden = YES;
+        [content addSubview:part];
+    }
     return parts;
 }
 
 static void paint(SGRSearchCardParts *parts, UIColor *color) {
-    if (parts.color && CGColorEqualToColor(parts.color.CGColor, color.CGColor)) return;
+    if ([parts.color isEqual:color]) return;
     parts.color = color;
     ((CAGradientLayer *)parts.plate.layer).colors = @[(id)color.CGColor, (id)darker(color).CGColor];
-    if (SGSystemGlass()) {
-        if (parts.glass) {
-            UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
-            effect.tintColor = [color colorWithAlphaComponent:kTintAlpha];
-            parts.glass.effect = effect;
-        }
-    }
 }
 
-// The title's own position, before the move, is where Spotify's layout put its center.
-static void moveTitleIn(UIView *content) {
+static void composeTile(SGRSearchCardParts *parts, UIView *content) {
+    UILabel *title = nil;
+    UIView *cover = nil;
     for (UIView *sub in content.subviews) {
-        if (!SGClassNamed(sub.class, @"EncoreLabel")) continue;
-        CGPoint origin = CGPointMake(sub.center.x - sub.bounds.size.width / 2, sub.center.y - sub.bounds.size.height / 2);
-        CGAffineTransform moved = CGAffineTransformMakeTranslation(MAX(0, kTitleInset - origin.x), MAX(0, kTitleInset - origin.y));
-        if (!CGAffineTransformEqualToTransform(sub.transform, moved)) sub.transform = moved;
+        if (sub != parts.caption && [sub isKindOfClass:UILabel.class]) title = (UILabel *)sub;
+        if ([sub.accessibilityIdentifier isEqualToString:@"Encore.ImageView"]) cover = sub;
     }
-}
-
-static void roundCover(UIView *content) {
-    for (UIView *sub in content.subviews) {
-        if (![sub.accessibilityIdentifier isEqualToString:@"Encore.ImageView"]) continue;
-        for (UIView *image in sub.subviews) {
-            if (![image isKindOfClass:UIImageView.class]) continue;
-            roundCorners(image, SGRRadiusThumb);
-            if (!image.layer.masksToBounds) image.layer.masksToBounds = YES;
-        }
+    UIImageView *source = (UIImageView *)SGFirstView(cover, ^BOOL(UIView *view) {
+        return [view isKindOfClass:UIImageView.class];
+    });
+    if (parts.source != source) {
+        parts.source = source;
+        __weak SGRSearchCardParts *weak = parts;
+        if (source) SGRObserveImage(source, ^(UIImageView *changed) {
+            SGRSearchCardParts *tile = weak;
+            if (tile.source == changed) tile.art.image = changed.image;
+        });
     }
+    if (parts.art.image != source.image) parts.art.image = source.image;
+    if (source && cover.layer.opacity != 0) cover.layer.opacity = 0;
+    CGRect bounds = content.bounds;
+    for (UIView *view in @[parts.plate, parts.art, parts.shade])
+        if (!CGRectEqualToRect(view.frame, bounds)) view.frame = bounds;
+    if (![parts.caption.text isEqual:title.text]) parts.caption.text = title.text;
+    if (!title.text.length) return;
+    CGFloat width = MAX(1, bounds.size.width - 2 * kTitleInset);
+    CGFloat height = MIN(MAX(0, bounds.size.height - 14), ceil([parts.caption sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height));
+    CGRect frame = CGRectMake(kTitleInset, bounds.size.height - height - 10, width, height);
+    if (!CGRectEqualToRect(parts.caption.frame, frame)) parts.caption.frame = frame;
+    if (title.layer.opacity != 0) title.layer.opacity = 0;
 }
 
 static void style(UIView *box) {
@@ -195,15 +194,8 @@ static void style(UIView *box) {
     roundCorners(box, SGRRadiusCard);
     if (!box.layer.masksToBounds) box.layer.masksToBounds = YES;
     roundCorners(content, SGRRadiusCard);
-    CGRect bounds = content.bounds;
-    if (!CGRectEqualToRect(parts.plate.frame, bounds)) parts.plate.frame = bounds;
-    if (parts.glass && !CGRectEqualToRect(parts.glass.frame, bounds)) {
-        parts.glass.frame = bounds;
-        SGShapeGlass(parts.glass, SGRRadiusCard, NO);
-    }
-    moveTitleIn(content);
-    roundCover(content);
-    logOnce(parts.glass ? @"category cards on tinted glass" : @"category cards on their color, no glass");
+    composeTile(parts, content);
+    logOnce(@"genre artwork with a lower leading title");
 }
 
 %hook _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore3Box

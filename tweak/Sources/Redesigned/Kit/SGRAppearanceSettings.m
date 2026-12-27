@@ -4,6 +4,7 @@
 #import "SGRAccent.h"
 #import "SGRGlassLook.h"
 #import "SGRHeaderInfo.h"
+#import "SGRMusic.h"
 
 // The preset is read off the color stored, so the hooks keep the one key they read and a color set before
 // presets existed stays in effect: Apple Music's red reads as Apple Music, Spotify's own (-1) as Spotify, and
@@ -73,7 +74,17 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
         });
     });
     colour.swatch = ^UIColor *{ return SGColorRGB(SGRAccentRGB()); };
+    NSArray<NSString *> *themes = @[@"Automatic", @"Light", @"Dark"];
+    SGModRow *theme = SGMenuRow(@"Library theme", themes, ^NSString *{
+        NSInteger index = SGInt(SGRKeyMusicTheme, 0);
+        return themes[index >= 0 && index < 3 ? index : 0];
+    }, ^(NSInteger index) {
+        if (index == SGInt(SGRKeyMusicTheme, 0)) return;
+        SGSetInt(SGRKeyMusicTheme, index);
+        SGOfferRestart(@"The new appearance applies when Spotify starts again.");
+    });
     NSMutableArray<SGModRow *> *rows = [@[
+        SGWithSymbol(theme, @"circle.lefthalf.filled"),
         SGWithSymbol(menu, @"paintpalette"),
         SGWithSymbol(colour, @"eyedropper"),
         SGWithSymbol(appleIconsRow(), @"apple.logo"),
@@ -82,7 +93,7 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
                                  @"an animated cover still fills the top", SGRKeyFullBleedCovers), @"photo"),
     ] mutableCopy];
     // From iOS 26 the system draws the glass itself, so the switch gets no row.
-    if (SGBelowiOS26()) [rows addObject:legacyGlassRow()];
+    if (!SG_AURA_CLASSIC && SGBelowiOS26()) [rows addObject:legacyGlassRow()];
     return rows;
 }
 

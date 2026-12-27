@@ -311,6 +311,14 @@ void SGRComposeTabBar(UIView *tabBar) {
     } else {
         [order addObjectsFromArray:trailing];
     }
+    // Change visual slots only. Spotify still handles taps in its original stack.
+    if (SGRClassicTabBar() && (!SGEnabled(SGRKeyNavbar) || (!SGRNavbarLayout().count && !splitList.count))) {
+        UIView *search = stockViews[@"Поиск"] ?: stockViews[@"Search"];
+        if (search && [order containsObject:search] && search != order.lastObject) {
+            [order removeObjectIdenticalTo:search];
+            [order addObject:search];
+        }
+    }
     // Marked by the tab itself: a folded one is not the last.
     for (UIView *item in order) {
         objc_setAssociatedObject(item, &kApartKey, apartCount && [apartSet containsObject:item] ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

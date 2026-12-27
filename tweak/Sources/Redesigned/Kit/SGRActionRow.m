@@ -52,7 +52,7 @@ static UIFont *capsuleFont(void) {
     static UIContentSizeCategory madeFor;
     UIContentSizeCategory category = UIApplication.sharedApplication.preferredContentSizeCategory;
     if (!font || ![category isEqualToString:madeFor]) {
-        font = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge);
+        font = SGRFont(UIFontTextStyleBody, UIFontWeightSemibold, UIContentSizeCategoryLarge);
         madeFor = category;
     }
     return font;
@@ -100,10 +100,11 @@ static UIFont *capsuleFont(void) {
     CGRect bounds = self.bounds;
     if (self.fillColor) {
         if (![self.backgroundColor isEqual:self.fillColor]) self.backgroundColor = self.fillColor;
-        self.layer.cornerRadius = bounds.size.height / 2;
+        self.layer.cornerRadius = MIN(11, bounds.size.height / 2);
         self.layer.cornerCurve = kCACornerCurveContinuous;
     } else {
-        SGRGlassCapsuleInside(self, &kCapsuleGlassKey, bounds.size, YES);
+        UIView *pane = SGRGlassCapsuleInside(self, &kCapsuleGlassKey, bounds.size, YES);
+        SGShapeGlass(pane, MIN(11, bounds.size.height / 2), NO);
     }
     // Given more room than the word asks for, the glyph and the word stay together in the middle.
     CGFloat spare = MAX(0, round((bounds.size.width - [self sgr_width]) / 2));

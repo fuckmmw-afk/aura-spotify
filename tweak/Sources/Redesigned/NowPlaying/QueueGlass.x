@@ -127,7 +127,17 @@ static void chrome(UIViewController *controller) {
 %hook _TtC14Queue_ViewImpl9QueueCell
 - (void)layoutSubviews {
     %orig;
-    clearCell((UIView *)self);
+    UIView *cell = (UIView *)self;
+    clearCell(cell);
+    SGRMusicRow(cell);
+    SGForEachView(cell, ^(UIView *view) {
+        if (![view.accessibilityIdentifier isEqualToString:@"Encore.ImageView"]) return;
+        CGFloat side = view.bounds.size.width;
+        if (side < 32 || side > 64 || view.layer.cornerRadius >= side / 2) return;
+        view.layer.cornerCurve = kCACornerCurveContinuous;
+        view.layer.cornerRadius = SGRRadiusThumb;
+        view.clipsToBounds = YES;
+    });
 }
 
 - (void)didMoveToWindow {

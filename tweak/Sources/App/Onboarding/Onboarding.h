@@ -27,12 +27,12 @@ BOOL SGWhatsNewShowing(void);
 // seconds after Spotify comes up and behind the tour, What's new and the signing sheet, and kept as
 // warning rows at the top of Mod Settings while it lasts.
 // The Spotify versions Vitrine knows. Supported ones are tested as long as the one it is made for, which comes
-// first and whose flag table it reads. Likely ones ran cleanly in a short test. Neither gets the install
+// first and whose flag table it reads. Likely includes 9.1.94, checked against the client binary and beta.9 screens. Neither gets the install
 // warning, and About notes "likely works" after the second. A new version goes in one list, and the warning's
 // text and About follow.
 #define SGSpotifyMadeFor @"9.2.4"
 #define SGSpotifySupportedVersions @[SGSpotifyMadeFor, @"9.1.78", @"9.1.88", @"9.1.90"]
-#define SGSpotifyLikelyWorksVersions @[@"9.2.0", @"9.2.2", @"9.2.6"]
+#define SGSpotifyLikelyWorksVersions @[@"9.1.94", @"9.2.0", @"9.2.2", @"9.2.6"]
 @class SGModRow;
 // SGEeveeSpotifyInjected() is Shared/Lyrics/Lyrics.h's.
 NSString *SGSpotifyVersion(void);

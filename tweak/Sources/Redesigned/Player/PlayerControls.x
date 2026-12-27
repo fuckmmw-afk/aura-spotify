@@ -25,7 +25,7 @@
 #import "Shared/SponsorBlock/SGSponsorBlockOverlay.h"
 #import "Player.h"
 
-static const CGFloat kSkipGlyphSize = 32, kPlayGlyphSize = 44;
+static const CGFloat kSkipGlyphSize = 30, kPlayGlyphSize = 42;
 // A spinner that is still up this long after a state change is buffering, not a track starting.
 static const NSTimeInterval kSpinnerCheck = 0.6;
 

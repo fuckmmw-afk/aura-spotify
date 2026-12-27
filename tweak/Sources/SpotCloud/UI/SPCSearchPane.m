@@ -21,6 +21,9 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Settings/SGPageStyle.h"
 
+static BOOL musicLight(void) { return SGRedesignedUI() && SGRMusicLight(); }
+static UIColor *searchInk(void) { return musicLight() ? UIColor.blackColor : UIColor.whiteColor; }
+
 static const CGFloat kTabsHeight = 32, kRowHeight = 64, kCover = 48, kInset = 16;
 static const NSTimeInterval kLook = 0.2, kStill = 0.35, kPatience = 12;
 static const NSUInteger kPage = 40;
@@ -99,13 +102,13 @@ static NSString *countText(long long n) {
     _name.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
     _detail = [UILabel new];
     _detail.font = [UIFont systemFontOfSize:13];
-    _detail.textColor = [UIColor colorWithWhite:1 alpha:0.65];
+    _detail.textColor = [searchInk() colorWithAlphaComponent:0.62];
     _saved = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.circle.fill"]];
     _saved.contentMode = UIViewContentModeCenter;
     _saved.tintColor = [UIColor colorWithWhite:1 alpha:0.5];
     _saved.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:15];
     _busy = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
-    _busy.color = UIColor.whiteColor;
+    _busy.color = searchInk();
     for (UIView *view in @[_cover, _name, _detail, _saved, _busy]) [self.contentView addSubview:view];
     return self;
 }
@@ -145,7 +148,7 @@ static NSString *countText(long long n) {
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    self.backgroundColor = UIColor.blackColor;
+    self.backgroundColor = musicLight() ? UIColor.whiteColor : UIColor.blackColor;
     self.accessibilityIdentifier = @"Aura.SoundCloud";
     self.clipsToBounds = YES;
     _tracks = [NSMutableArray array];
@@ -166,14 +169,14 @@ static NSString *countText(long long n) {
     _messageText.numberOfLines = 0;
     _messageText.textAlignment = NSTextAlignmentCenter;
     _messageText.font = [UIFont systemFontOfSize:15];
-    _messageText.textColor = [UIColor colorWithWhite:1 alpha:0.65];
+    _messageText.textColor = [searchInk() colorWithAlphaComponent:0.62];
     _again = [UIButton buttonWithType:UIButtonTypeSystem];
     [_again setTitle:@"Повторить" forState:UIControlStateNormal];
     _again.titleLabel.font = [UIFont systemFontOfSize:16 weight:UIFontWeightSemibold];
-    _again.tintColor = UIColor.whiteColor;
+    _again.tintColor = searchInk();
     [_again addTarget:self action:@selector(searchAgain) forControlEvents:UIControlEventTouchUpInside];
     _busy = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleLarge];
-    _busy.color = UIColor.whiteColor;
+    _busy.color = searchInk();
     for (UIView *view in @[_messageText, _again, _busy]) [self addSubview:view];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(trackChanged) name:AUTrackDidChangeNotification object:nil];
     [self say:@"Введи название трека или исполнителя" retry:NO];
@@ -299,7 +302,7 @@ static NSString *countText(long long n) {
     SPCEntry *entry = [SPCLibrary.shared entryForID:cell.trackID];
     NSString *playing = AUHostTrackURI();
     BOOL plays = entry && playing && ([playing isEqualToString:entry.indexedURI] || [playing isEqualToString:entry.uri]);
-    cell.name.textColor = plays ? (SGRAccentColor() ?: SGGreen()) : UIColor.whiteColor;
+    cell.name.textColor = plays ? (SGRAccentColor() ?: SGGreen()) : searchInk();
     BOOL busy = cell.trackID == _starting;
     if (busy) [cell.busy startAnimating];
     else [cell.busy stopAnimating];
@@ -429,7 +432,11 @@ static NSString *countText(long long n) {
 - (instancetype)init {
     if (!(self = [super init])) return nil;
     _control = [[UISegmentedControl alloc] initWithItems:@[@"Spotify", @"SoundCloud"]];
-    _control.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    _control.overrideUserInterfaceStyle = musicLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    if (SGRedesignedUI()) {
+        [_control setTitleTextAttributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightMedium]} forState:UIControlStateNormal];
+        [_control setTitleTextAttributes:@{NSFontAttributeName: [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold]} forState:UIControlStateSelected];
+    }
     _control.accessibilityIdentifier = @"Aura.SearchTabs";
     NSInteger first = SGInt(SPCKeyFirstTab, 0);
     if (first == 2) first = SGInt(SPCKeyLastTab, 0);

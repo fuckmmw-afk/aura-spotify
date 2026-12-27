@@ -11,10 +11,17 @@ __attribute__((constructor(101))) static void SGRegisterAuraDefaults(void) {
         @"spotifyglass.adblock.ads": @YES,
         @"spotifyglass.adblock.upsells": @YES,
 
-        // The look: the redesigned pages, in white until the accent follows the cover.
+        // The look: the redesigned pages, Music red with artwork-driven player colours.
         @"spotifyglass.redesign": @YES,
-        @"spotifyglass.redesign.accent": @0xFFFFFF,
-        @"spotifyglass.redesign.player.followsCover": @YES,
+        @"spotifyglass.redesign.accent": @0xFA2D48,
+        @"spotifyglass.redesign.tabbar.accent": @YES,
+        @"spotifyglass.redesign.fullBleedCovers": @NO,
+        @"spotifyglass.redesign.artist.logo": @NO,
+        @"spotifyglass.redesign.home.playingColor": @NO,
+        @"spotifyglass.redesign.search.resultColor": @NO,
+        @"spotifyglass.redesign.player.hideShuffle": @YES,
+        @"spotifyglass.redesign.player.hideRepeat": @YES,
+        @"spotifyglass.redesign.player.followsCover": @NO,
         // The Canvas or Apple Music's animated cover behind the player (SGRPlayerBackgroundAnimated).
         @"spotifyglass.redesign.player.background": @3,
 
@@ -25,7 +32,7 @@ __attribute__((constructor(101))) static void SGRegisterAuraDefaults(void) {
         @"spotifyglass.redesign.home.songSuggestions": @YES,
 
         // Lyrics
-        @"spotifyglass.redesign.lyricsLook": @{@"blur": @2, @"glow": @0, @"size": @30, @"spacing": @24, @"wave": @0},
+        @"spotifyglass.redesign.lyricsLook": @{@"blur": @1, @"glow": @1, @"size": @30, @"spacing": @24, @"wave": @1},
         @"spotifyglass.redesign.lyrics.autoHide": @NO,
         @"spotifyglass.redesign.lyricsTranslation": @NO,
         @"spotifyglass.lockScreenLyrics": @NO,

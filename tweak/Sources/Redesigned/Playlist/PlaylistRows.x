@@ -93,6 +93,7 @@ static BOOL applyRow(UIView *cell) {
     UIView *row = rowIn(cell);
     if (!row) return NO;
     clearSurface(row);
+    SGRMusicRow(row);
 
     CGFloat leading = SGRSideMargin + 48 + kHairlineGap;
     UIView *art = identified(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);

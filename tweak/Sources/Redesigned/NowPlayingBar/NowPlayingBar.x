@@ -25,6 +25,7 @@
 #import "Redesigned/Kit/SGRRepaint.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Redesigned/Kit/SGRMusic.h"
 #import "Redesigned/Kit/SGRPass.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Settings/SGMarquee.h"
@@ -492,10 +493,10 @@ static char kTextKey;
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
     _title = [SGMarqueeLabel new];
-    _title.textColor = SGRPrimary();
+    _title.textColor = SGRMusicInk();
     _title.font = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge);
     _artists = [SGMarqueeLabel new];
-    _artists.textColor = SGRSecondary();
+    _artists.textColor = SGRMusicDetail();
     _artists.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryLarge);
     [self addSubview:_title];
     [self addSubview:_artists];
@@ -508,7 +509,7 @@ static char kTextKey;
     CGFloat titleHeight = ceil(_title.font.lineHeight), artistsHeight = ceil(_artists.font.lineHeight);
     BOOL two = !_inRow && _artists.text.length;
     // The lines share 2pt of their leading, set as close as the Music app sets its card's.
-    CGFloat shared = 2;
+    CGFloat shared = 1;
     CGFloat top = round((size.height - titleHeight - (two ? artistsHeight - shared : 0)) / 2);
     _title.frame = CGRectMake(0, top, size.width, titleHeight);
     _artists.frame = CGRectMake(0, top + titleHeight - shared, size.width, artistsHeight);
@@ -860,6 +861,14 @@ static void styleNowPlayingBar(UIViewController *container) {
     // Dark whatever the system is set to: the bar is outside the navigation stacks Spotify makes dark, and
     // took the system's light glass on a phone in light mode (TabBar.x).
     if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (SGRMusicLight() && [glass isKindOfClass:UIVisualEffectView.class]) {
+        static char lightPane;
+        if (!objc_getAssociatedObject(glass, &lightPane)) {
+            ((UIVisualEffectView *)glass).effect = SGRMusicBlur();
+            objc_setAssociatedObject(glass, &lightPane, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        SGRMusicSurface(card);
+    }
     sg_cardGlass = glass;
     glass.frame = frame;
     SGShapeGlass(glass, radius, compactGlass);
@@ -869,11 +878,16 @@ static void styleNowPlayingBar(UIViewController *container) {
     BOOL legacyCapsule = SGRLegacyTabBarOn() && SGUseLegacyGlass();
     // The iOS 18 fallback's mini player and tab platter should read as the
     // same glass family; leave native iOS 26 and plain-blur behavior alone.
-    SGRDarkenGlass(glass, &kCardDimKey, radius, legacyCapsule ? 0.63 : SGRBarDim);
+    SGRDarkenGlass(glass, &kCardDimKey, radius, legacyCapsule ? 0.63 : SGRMusicLight() ? 0 : 0.16);
     placeStripGlass(container.view, strip, frame, stripAbove);
 
     UIView *film = SGRGlassFilm(container.view, &kTintKey, glass, radius);
     if (SGRLegacyTabBarOn()) film.layer.cornerCurve = compactGlass ? kCACornerCurveCircular : kCACornerCurveContinuous;
+    if (SG_AURA_CLASSIC && film) {
+        film.backgroundColor = [SGRMusicBase() colorWithAlphaComponent:SGRMusicLight() ? 0.26 : 0.04];
+        film.layer.borderWidth = 1 / MAX(UIScreen.mainScreen.scale, 1);
+        film.layer.borderColor = [SGRMusicInk() colorWithAlphaComponent:0.12].CGColor;
+    }
     if (legacyCapsule && film) film.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
 
     static dispatch_once_t once;

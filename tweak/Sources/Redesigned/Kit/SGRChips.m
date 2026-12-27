@@ -2,6 +2,7 @@
 #import "SGRChips.h"
 #import "SGRGlass.h"
 #import "SGRRestyle.h"
+#import "SGRMusic.h"
 
 // Encore_ChipsKit's own classes, as the trees print them.
 static NSString *const kChipClass = @"_TtCE15Encore_ChipsKitO16EncoreFoundation6Encore8ChipView";
@@ -30,7 +31,12 @@ void SGRGlassChip(UIView *chip, UIView *fill, BOOL selected, const void *key) {
     if (size.width < 1 || size.height < 1) return;
     if (selected) SGRTintSelectedFill(fill);
     else if (fill.layer.backgroundColor) fill.layer.backgroundColor = NULL;
-    SGRGlassCapsuleInside(chip, key, size, NO);
+    UIView *pane = SGRGlassCapsuleInside(chip, key, size, NO);
+    if (SG_AURA_CLASSIC && size.width > size.height * 1.3) {
+        SGShapeGlass(pane, MIN(10, size.height / 2), NO);
+        if (fill.layer.cornerRadius != 10) fill.layer.cornerRadius = 10;
+        fill.layer.cornerCurve = kCACornerCurveContinuous;
+    }
 }
 
 static BOOL isChip(UIView *view) {

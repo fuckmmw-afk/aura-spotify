@@ -117,7 +117,7 @@ static void hairline(UIView *cell, UIView *thumb) {
     }
     if (!line) {
         line = [CALayer layer];
-        line.backgroundColor = SGRHairline().CGColor;
+        line.backgroundColor = [SGRMusicInk() colorWithAlphaComponent:0.16].CGColor;
         objc_setAssociatedObject(cell, &kLineKey, line, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (line.superlayer != cell.layer) [cell.layer addSublayer:line];
@@ -138,6 +138,8 @@ static void style(UIView *cell) {
     UIView *thumb = SGRFindByIdentifier(cell, @"Artwork.Row.Library", &kThumbKey);
     if (thumb) roundCorners(thumb, SGRRadiusThumb);
     else roundCorners(SGRFindByIdentifier(cell, @"Components.UI.CardLibrary.Artwork", &kCoverKey), SGRRadiusCover);
+    SGRMusicRow(cell);
+    SGRMusicSurface(cell);
     hairline(cell, thumb);
     glassLibraryAction(cell, thumb);
 

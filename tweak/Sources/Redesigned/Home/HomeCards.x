@@ -70,7 +70,11 @@ static void style(UIView *button) {
     if ([identifier isEqualToString:@"Components.UI.HomeCard"]) {
         settle(button);
         SGRHomeUnstyleTile(button);
-        if (!SGRHomeStyleLargeCard(button)) roundCover(button);
+        if (!SGRHomeStyleLargeCard(button)) {
+            roundCover(button);
+            SGRMusicRow(button);
+            SGRMusicSurface(button);
+        }
         return;
     }
     static Class dj;

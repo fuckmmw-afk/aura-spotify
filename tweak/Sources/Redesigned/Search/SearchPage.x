@@ -93,7 +93,7 @@ static UILabel *titleIn(UIStackView *row) {
     UILabel *title = objc_getAssociatedObject(row, &kTitleKey);
     if (!title) {
         title = [UILabel new];
-        title.textColor = SGRPrimary();
+        title.textColor = SGRMusicInk();
         title.accessibilityTraits = UIAccessibilityTraitHeader;
         title.adjustsFontSizeToFitWidth = YES;
         title.minimumScaleFactor = 0.6;
@@ -264,6 +264,7 @@ static void layoutHeader(UIStackView *row) {
 - (void)viewDidLayoutSubviews {
     %orig;
     UIView *view = ((UIViewController *)self).viewIfLoaded;
+    SGRMusicSurface(view);
     if (!view || !findParts(view)) return;
     layoutHeader(sg_row);
     if (SGBelowiOS26()) {

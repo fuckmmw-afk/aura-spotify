@@ -15,7 +15,7 @@
 static char kCrossGlassKey;
 
 // The circle round the cross: the cross is 16pt in a 48pt button, so 32pt leaves it 8pt on each side.
-static const CGFloat kCrossSide = 32;
+static const CGFloat kCrossSide = 24;
 
 static NSString *const kClearButtonIdentifier = @"Components.UI.ClearButton";
 static NSString *const kRecentRowIdentifier = @"Components.UI.RecentItemRowSearch";
@@ -31,7 +31,13 @@ static BOOL inRecentRow(UIView *button) {
 static void dressCross(UIView *button) {
     if (!button.window || button.bounds.size.width < 1 || ![button.accessibilityIdentifier isEqualToString:kClearButtonIdentifier]) return;
     if (!inRecentRow(button)) return;
-    SGRGlassCapsuleInside(button, &kCrossGlassKey, CGSizeMake(kCrossSide, kCrossSide), YES);
+    UIView *disc = SGRGlassCapsuleInside(button, &kCrossGlassKey, CGSizeMake(kCrossSide, kCrossSide), NO);
+    disc.backgroundColor = SGRMusicFill();
+    for (UIView *row = button.superview; row; row = row.superview) {
+        if (![row.accessibilityIdentifier isEqualToString:kRecentRowIdentifier]) continue;
+        SGRMusicRow(row);
+        break;
+    }
     // The press of the glass grows past the circle.
     if (button.clipsToBounds) button.clipsToBounds = NO;
 }

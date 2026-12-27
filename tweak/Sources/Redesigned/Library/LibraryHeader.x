@@ -60,7 +60,7 @@ NSString *const SGRLibraryListIdentifier = @"YourLibraryContent.collectionView";
 // margin Home gives the avatar.
 static const CGFloat kRowInset = 8;
 static char kTitleKey, kRowWatchedKey, kGroupGlassKey, kFolderGroupKey;
-static char kRecentsKey, kSearchKey, kPlusKey, kHeaderTitleKey;
+static char kDownloadsKey, kRecentsKey, kSearchKey, kPlusKey, kHeaderTitleKey;
 static char kRoundGlassKey;
 static char kBackKey, kMenuKey, kFolderPlusKey, kPlayKey, kPauseKey, kFolderTitleKey;
 static char kChipsKey, kChipGlassKey;
@@ -106,11 +106,11 @@ void SGRLibraryClearScrim(UIView *header) {
         // Reduce the heavy black cap, but let the softer darkening last
         // farther through the title. Opacity still reaches zero at the
         // actual top of the filter chips (fade.frame's bottom boundary).
-        gradient.colors = @[(id)[UIColor colorWithWhite:0 alpha:0.90].CGColor,
-                            (id)[UIColor colorWithWhite:0 alpha:0.86].CGColor,
-                            (id)[UIColor colorWithWhite:0 alpha:0.65].CGColor,
-                            (id)[UIColor colorWithWhite:0 alpha:0.28].CGColor,
-                            (id)[UIColor colorWithWhite:0 alpha:0].CGColor];
+        gradient.colors = @[(id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0.90].CGColor,
+                            (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0.86].CGColor,
+                            (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0.65].CGColor,
+                            (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0.28].CGColor,
+                            (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0].CGColor];
         gradient.locations = @[@0, @0.53, @0.75, @0.93, @1];
         gradient.startPoint = CGPointMake(0.5, 0);
         gradient.endPoint = CGPointMake(0.5, 1);
@@ -205,7 +205,7 @@ static UILabel *titleIn(UIView *header) {
     UILabel *title = objc_getAssociatedObject(header, &kTitleKey);
     if (!title) {
         title = [UILabel new];
-        title.textColor = SGRPrimary();
+        title.textColor = SGRMusicInk();
         title.accessibilityTraits = UIAccessibilityTraitHeader;
         title.adjustsFontSizeToFitWidth = YES;
         title.minimumScaleFactor = 0.6;
@@ -220,6 +220,7 @@ static UILabel *titleIn(UIView *header) {
 static void layoutTitle(UIView *header, UIView *spotifyTitle, CGFloat leading, CGFloat trailing, CGFloat middle) {
     UILabel *title = titleIn(header);
     NSString *text = textIn(spotifyTitle);
+    if ([spotifyTitle.accessibilityIdentifier isEqualToString:@"YourLibraryHeader.title"]) text = SGRMusicName(text);
     if (text.length && ![title.text isEqualToString:text]) {
         title.text = text;
         title.accessibilityLabel = text;
@@ -248,18 +249,18 @@ static NSArray<UIView *> *placeRoot(UIView *header) {
     UIView *plus = SGRFindByIdentifier(header, @"YourLibraryHeader.plus", &kPlusKey);
     SGRWatchLibraryCreateMenu(plus);
     if (SGBelowiOS26()) SGRWatchLegacyLibraryCreateDropdown(plus);
-    vanish(spotifyTitle);
-    static const void *keys[] = {&kRecentsKey, &kSearchKey, &kPlusKey};
+    static const void *keys[] = {&kDownloadsKey, &kRecentsKey, &kSearchKey, &kPlusKey};
     NSMutableArray<UIView *> *trailing = controlsIn(header, @[
-        @"YourLibraryHeader.recents", @"YourLibraryHeader.search", @"YourLibraryHeader.plus",
+        @"YourLibraryHeader.downloadCenter", @"YourLibraryHeader.recents", @"YourLibraryHeader.search", @"YourLibraryHeader.plus",
     ], keys, SGBelowiOS26());
     UIView *face = SGFirstView(header, ^BOOL(UIView *view) {
         return isFace(view) && view.bounds.size.width > 1;
     });
     if (face) [trailing addObject:face];
-    if (!trailing.count) return trailing;
+    if (!trailing.count || !textIn(spotifyTitle).length) return trailing;
 
     CGFloat leading = placeTrailing(header, trailing);
+    vanish(spotifyTitle);
     UIView *host = trailing.firstObject.superview;
     BOOL shared = YES;
     for (UIView *control in trailing) shared = shared && control.superview == host;
@@ -624,7 +625,7 @@ static void clearFilterStripe(UIView *header) {
 
 static void layoutRoot(UIView *page) {
     UIView *header = childNamed(page, @"YourLibraryHeaderView");
-    if (!header && SGSpotifyUses92Architecture()) {
+    if (!header) {
         static char kModernHeaderKey;
         static Class cls;
         static dispatch_once_t once;
@@ -633,6 +634,7 @@ static void layoutRoot(UIView *page) {
             return [view isKindOfClass:cls];
         });
     }
+    SGRMusicSurface(page);
     if (!header) return;
     [header layoutIfNeeded];
     SGRLibraryWash(page, header);
@@ -665,6 +667,7 @@ static void layoutRoot(UIView *page) {
 
 static void layoutFolder(UIView *page) {
     UIView *header = childNamed(page, @"FolderHeaderView");
+    SGRMusicSurface(page);
     if (!header) return;
     [header layoutIfNeeded];
     SGRLibraryClearScrim(header);
@@ -711,6 +714,12 @@ static void layoutFolder(UIView *page) {
     if (!SGRedesignedUI()) return;
     %init;
     if (SGBelowiOS26()) { %init(LegacyChips); }
+    // A data refresh can replace the whole toolbar without relaying out the page.
+    SGRPassView(NSClassFromString(@"_TtC28YourLibrary_YourLibraryXImpl21YourLibraryHeaderView"), ^(UIView *header) {
+        if (!header.window || header.bounds.size.width < 200) return;
+        placeRoot(header);
+        glassChips(header);
+    });
     SGRequireClasses(@[
         @"_TtC28YourLibrary_YourLibraryXImpl15YourLibraryView",
         @"_TtC22YourLibrary_FolderImpl10FolderView",

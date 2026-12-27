@@ -21,7 +21,7 @@
 - (void)setForegroundColor:(UIColor *)color;
 @end
 
-static char kStyledKey, kMainSearchDim;
+static char kStyledKey;
 static __weak UIView *sg_searchField;
 
 static BOOL isSearchField(UIView *button) {
@@ -31,10 +31,17 @@ static BOOL isSearchField(UIView *button) {
 
 static void whiten(UIView *view) {
     if ([view isKindOfClass:UILabel.class]) {
-        ((UILabel *)view).textColor = UIColor.whiteColor;
+        UILabel *label = (UILabel *)view;
+        label.textColor = SGRMusicDetail();
+        UIFont *font = [UIFont systemFontOfSize:17 weight:UIFontWeightRegular];
+        if (![label.font isEqual:font]) label.font = font;
+        if ([label.text isEqualToString:@"Что хочешь послушать?"]) label.text = @"Артисты, песни, тексты и другое";
+        else if ([label.text isEqualToString:@"What do you want to listen to?"]) label.text = @"Artists, Songs, Lyrics & More";
+        label.adjustsFontSizeToFitWidth = YES;
+        label.minimumScaleFactor = 0.80;
     } else if (SGClassNamed(view.class, @"IconView")) {
-        if ([view respondsToSelector:@selector(setForegroundColor:)]) [view setForegroundColor:UIColor.whiteColor];
-        else view.tintColor = UIColor.whiteColor;
+        if ([view respondsToSelector:@selector(setForegroundColor:)]) [view setForegroundColor:SGRMusicInk()];
+        else view.tintColor = SGRMusicInk();
     }
 }
 
@@ -103,7 +110,7 @@ static void styleSearchField(UIView *button) {
     if (sg_searchField != button) sg_searchField = button;
 
     button.layer.backgroundColor = NULL;
-    button.layer.cornerRadius = size.height / 2;
+    button.layer.cornerRadius = 11;
     button.layer.cornerCurve = kCACornerCurveContinuous;
     // The legacy glass grows and stretches under a finger (SGGlassInteractive) and the pane has the corners itself, but
     // Spotify's button clips to its bounds (r=24 clips), which cut the grown capsule off at its edges.
@@ -114,9 +121,9 @@ static void styleSearchField(UIView *button) {
     // the page in (TabBar.x).
     if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     glass.frame = button.bounds;
-    SGShapeGlass(glass, size.height / 2, YES);
+    SGShapeGlass(glass, 11, NO);
     // Match the playlist Find pill's shading only in the pre-26 fallback.
-    if (SGBelowiOS26()) SGRDarkenGlass(glass, &kMainSearchDim, size.height / 2, SGRBarDim);
+    if (SGBelowiOS26()) glass.backgroundColor = SGRMusicFill();
     SGGlassInteractive(button, glass);
 
     SGForEachView(button, ^(UIView *v) { whiten(v); });
@@ -147,13 +154,13 @@ static void styleSearchField(UIView *button) {
 
 %hook UILabel
 - (void)setTextColor:(UIColor *)color {
-    %orig(SGIsInside((UIView *)self, sg_searchField) ? UIColor.whiteColor : color);
+    %orig(SGIsInside((UIView *)self, sg_searchField) ? SGRMusicDetail() : color);
 }
 %end
 
 %hook SPTEncoreIconView
 - (void)setForegroundColor:(UIColor *)color {
-    %orig(SGIsInside((UIView *)self, sg_searchField) ? UIColor.whiteColor : color);
+    %orig(SGIsInside((UIView *)self, sg_searchField) ? SGRMusicInk() : color);
 }
 %end
 

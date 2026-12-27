@@ -5,13 +5,13 @@
 
 const CGFloat SGRSideMargin = 16;
 const CGFloat SGRGrid = 8;
-const CGFloat SGRRadiusArtwork = 12;
-const CGFloat SGRRadiusCard = 16;
+const CGFloat SGRRadiusArtwork = 14;
+const CGFloat SGRRadiusCard = 12;
 const CGFloat SGRRadiusCover = 8;
-const CGFloat SGRRadiusThumb = 6;
+const CGFloat SGRRadiusThumb = 7;
 const CGFloat SGRGlassCircleSize = 44;
-const CGFloat SGRTitlePadding = 18;
-const CGFloat SGRActionHeight = 48;
+const CGFloat SGRTitlePadding = 16;
+const CGFloat SGRActionHeight = 44;
 const CGFloat SGRActionSpacing = 12;
 const CGFloat SGRGlassSpacing = 16;
 const NSTimeInterval SGRCrossfade = 0.35;
