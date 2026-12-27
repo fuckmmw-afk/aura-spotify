@@ -51,9 +51,6 @@ static inline BOOL SGLockArtworkShowsLyrics(SGLockArtwork artwork) {
 }
 // How the lyrics are drawn, stored as the index of SGLyricsClipStyle (Still unless changed).
 #define SGKeyLockScreenLyricsStyle @"spotifyglass.lockscreen.lyricsStyle"
-// Off until switched on: the lock screen widget's star switches the choice between a choice with lyrics and
-// one without (LockScreenStar.x), and takes the place of Spotify's like and dislike buttons. StarBack is the
-// choice the star left, to go back to.
 // 0 = favorites, 1 = artwork switch, 2 = Spotify. The old Boolean used
 // the star for lyrics and must not silently take over the favorite action.
 #define SGKeyLockScreenStarAction @"spotifyglass.lockscreen.star.action"

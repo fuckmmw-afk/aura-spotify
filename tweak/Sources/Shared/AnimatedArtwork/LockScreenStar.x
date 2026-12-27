@@ -43,6 +43,7 @@ static void observeTrack(BOOL refresh, NSUInteger attempt) {
         sg_request++;
     }
     NSUInteger generation = ++sg_generation;
+    if ([sg_subscription respondsToSelector:@selector(cancel)]) [sg_subscription cancel];
     sg_subscription = nil;
     if (!uri) return;
     id<SGStarCollection> platform = SGTrackCollectionPlatform();
@@ -143,9 +144,10 @@ static void paintStar(void) {
     %orig(enabled);
 }
 - (void)removeTarget:(id)target {
-    BOOL rearm = sg_like && self == sg_like && (!target || target == sg_target);
+    id removed = sg_like && self == sg_like && (!target || target == sg_target) ? sg_target : nil;
     %orig;
-    if (rearm) dispatch_async(dispatch_get_main_queue(), ^{
+    if (removed) dispatch_async(dispatch_get_main_queue(), ^{
+        if (sg_target != removed) return;
         sg_target = nil;
         paintStar();
     });

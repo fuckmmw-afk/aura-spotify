@@ -289,7 +289,8 @@ static void placeTitleRow(SGRLyricsLayout l) {
     UIView *info = sg_info.viewIfLoaded;
     if (!info) return;
     [SGRowIn(info) layoutIfNeeded];
-    CGFloat lift = sg_open ? l.lift : 0, shift = sg_open ? l.shift : 0;
+    CGFloat inset = info.bounds.size.width >= 375 ? 8 : 4;
+    CGFloat lift = sg_open ? l.lift : 0, shift = sg_open ? l.shift : inset;
     CGAffineTransform rise = CGAffineTransformMakeTranslation(0, round(lift));
     if (!CGAffineTransformEqualToTransform(info.transform, rise)) info.transform = rise;
     UIView *title = sg_titleElement;
@@ -297,8 +298,8 @@ static void placeTitleRow(SGRLyricsLayout l) {
     CGAffineTransform slide = CGAffineTransformMakeTranslation(round(shift), 0);
     if (!CGAffineTransformEqualToTransform(title.transform, slide)) title.transform = slide;
     // Closed it reaches as far as Spotify meant it to; moved, only as far as the controls it moved toward.
-    CGFloat room = CGFLOAT_MAX;
-    if (sg_open) room = trailingEdgeIn(info) - kTitleGap - (CGRectGetMinX(untransformed(title, info)) + shift);
+    CGFloat room = trailingEdgeIn(info) - kTitleGap - (CGRectGetMinX(untransformed(title, info)) + shift);
+    if (room <= 0) room = CGFLOAT_MAX;
     clipTitle(title, room);
 }
 
@@ -841,6 +842,19 @@ static void informationUnitLaidOut(UIViewController *unit) {
     UIView *host = unit.viewIfLoaded;
     // The title and the artist are two labels of one arranged element view, which is what moves.
     UIView *label = SGRFindByIdentifier(host, @"now-playing-title-label", &kTitleKey);
+    static char kMusicArtist;
+    UIView *artist = SGRFindByIdentifier(host, @"now-playing-subtitle-label", &kMusicArtist);
+    for (NSUInteger index = 0; index < 2; index++) {
+        UIView *part = index ? artist : label;
+        if (!part) continue;
+        UIFont *font = part == label ? [UIFont systemFontOfSize:20 weight:UIFontWeightSemibold]
+                                    : [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+        SGForEachView(part, ^(UIView *v) {
+            if (![v isKindOfClass:UILabel.class]) return;
+            UILabel *line = (UILabel *)v;
+            if (line.font.pointSize >= 14 && ![line.font isEqual:font]) line.font = font;
+        });
+    }
     UIView *element = nil;
     for (UIView *v = label; v && v != host; v = v.superview) {
         if ([v.superview isKindOfClass:UIStackView.class]) { element = v; break; }

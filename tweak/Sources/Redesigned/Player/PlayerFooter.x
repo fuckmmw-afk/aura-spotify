@@ -178,7 +178,9 @@ void SGRPlayerLyricsChanged(void) {
     [glyph.glyph setSymbol:open ? kLyricsSymbolOpen : kLyricsSymbol animated:animated];
     void (^mark)(void) = ^{
         glyph.enabled = enabled;
-        glyph.glyph.tintColor = open ? SGRPrimary() : SGRSecondary();
+        glyph.layer.cornerRadius = 22;
+        glyph.backgroundColor = open ? [UIColor colorWithWhite:1 alpha:0.72] : UIColor.clearColor;
+        glyph.glyph.tintColor = open ? [UIColor colorWithWhite:0.15 alpha:1] : SGRSecondary();
         if (SGRPlayerSpotifyIcons())
             SGRPlayerEncoreGlyphIn(glyph, open ? @"quoteActive" : @"quote");
     };

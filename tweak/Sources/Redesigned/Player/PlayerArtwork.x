@@ -106,7 +106,8 @@ CGRect SGRPlayerCoverFrameIn(UIView *host) {
 }
 
 CGFloat SGRPlayerCoverScale(void) {
-    UIView *cover = coverIn(showingTilt());
+    UIView *tilt = showingTilt();
+    UIView *cover = tilt ? coverIn(tilt) : nil;
     return cover ? cover.transform.a : currentScale();
 }
 

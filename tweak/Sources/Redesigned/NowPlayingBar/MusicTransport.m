@@ -109,6 +109,16 @@ void SGRMusicTransportIn(UIView *bar) {
     // Some releases label the inner glyph rather than its wrapper. Find the
     // last button on this same horizontal line, never a button in the Jam strip.
     CGFloat width = bar.bounds.size.width;
+    if (play && (!save || !SGShownUnder(save, bar))) {
+        CGRect anchor = SGFrameIn(play, bar);
+        save = SGFirstView(bar, ^BOOL(UIView *v) {
+            if ([v isDescendantOfView:pair] || !SGShownUnder(v, bar) || v.bounds.size.width < 14 ||
+                v.bounds.size.width > 68 || !SGClassNamed(v.class, @"AddToButton")) return NO;
+            CGRect frame = SGFrameIn(v, bar);
+            CGFloat dx = CGRectGetMidX(anchor) - CGRectGetMidX(frame);
+            return dx >= 32 && dx <= 70 && fabs(CGRectGetMidY(frame) - CGRectGetMidY(anchor)) < 10;
+        });
+    }
     if (save && (!play || !SGShownUnder(play, bar) || play.bounds.size.width < 1)) {
         CGRect anchor = SGFrameIn(save, bar);
         play = SGFirstView(bar, ^BOOL(UIView *v) {

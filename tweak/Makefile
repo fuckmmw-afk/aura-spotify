@@ -24,7 +24,7 @@ TWEAK_NAME := Aura2
 
 # Every source under Sources/, so a new feature needs no Makefile edit. Shared/Flags/SGFlagList.m
 # is generated from the IPA by scripts/extract-flags.py.
-Aura2_FILES := $(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' -o -name '*.c' | sort)
+Aura2_FILES := $(filter-out Sources/Aura/Vendor/AUGagalin.c,$(shell find Sources -name '*.m' -o -name '*.x' -o -name '*.swift' -o -name '*.c' | sort))
 Aura2_CFLAGS := -fobjc-arc -ISources -DSG_VERSION=\"$(SG_VERSION)\" -DSG_AURA_CLASSIC=1 -Wno-unguarded-availability-new -Wno-unguarded-availability
 # The AI effects (Sources/Aura): where their models are, from the build environment (a secret in CI), never from the
 # repository; without it the effects that need a model stay off.

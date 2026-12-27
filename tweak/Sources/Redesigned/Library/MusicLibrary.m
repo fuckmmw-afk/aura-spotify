@@ -125,8 +125,8 @@
     for (UIView *control in controls) {
         if (control == plus) continue;
         [_parked addObject:control];
-        control.alpha = 0;
-        control.accessibilityElementsHidden = YES;
+        if (control.alpha != 0) control.alpha = 0;
+        if (!control.accessibilityElementsHidden) control.accessibilityElementsHidden = YES;
     }
     [controls removeAllObjects];
     [controls addObject:plus];
