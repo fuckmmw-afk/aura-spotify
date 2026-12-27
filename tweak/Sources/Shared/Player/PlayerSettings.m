@@ -12,7 +12,7 @@
 // own lock screen artwork stay on the All flags page: the Artwork section is the mod's.
 UIViewController *SGLockScreenWidgetPage(void) {
     SGModRow *likes = SGFlagRow(@"Like and dislike buttons", @"ios-feature-lockscreen.like_dislike_enabled");
-    likes.subtitle = @"Off and locked while Switch with the star is on: the star takes their place";
+    likes.visible = ^BOOL { if (@available(iOS 26.0, *)) return SGInt(SGKeyLockScreenStarAction, 0) == 2; return YES; };
     return [[SGModPage alloc] initWithTitle:@"Lock screen" intro:SGRestartNote sections:@[
         SGSection(@"Widget", @[SGLockScreenLyricsRow(), SGLockScreenTranslationRow(), likes]),
         SGSection(@"Artwork", SGLockScreenMotionRows()),

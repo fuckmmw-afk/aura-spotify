@@ -2302,8 +2302,7 @@ static void musicCaptions(UIView *bar) {
             caption.hidden = YES;
             continue;
         }
-        BOOL active = linked ? item == linked : isActive(item);
-        UIColor *ink = active ? (tintedTabs() ? SGRAccent() : SGRMusicInk()) : [UIColor colorWithWhite:0.55 alpha:1];
+        UIView *glyph = SGFirstView(item, ^BOOL(UIView *v) { return [v isKindOfClass:%c(SPTEncoreIconView)]; });
         if (!caption) {
             caption = [UILabel new];
             caption.userInteractionEnabled = NO;
@@ -2319,7 +2318,12 @@ static void musicCaptions(UIView *bar) {
         if (label.layer.opacity != 0) label.layer.opacity = 0;
         NSString *title = SGRNavbarStockEntry(label.text)[SGRNavbarCustomTitle] ?: SGRMusicName(label.text);
         if (![caption.text isEqual:title]) caption.text = title;
-        if (![caption.textColor isEqual:ink]) caption.textColor = ink;
+        if (glyph) SGRBindTabCaption(glyph, caption, linked ? @(item == linked) : nil);
+        else {
+            BOOL active = linked ? item == linked : isActive(item);
+            UIColor *ink = active ? (tintedTabs() ? SGRAccent() : SGRMusicInk()) : [UIColor colorWithWhite:0.55 alpha:1];
+            if (![caption.textColor isEqual:ink]) caption.textColor = ink;
+        }
         CGRect frame = CGRectMake(2, MIN(34, MAX(0, item.bounds.size.height - 14)), item.bounds.size.width - 4, 13);
         if (!CGRectEqualToRect(caption.frame, frame)) caption.frame = frame;
     }
@@ -2335,7 +2339,7 @@ static void syncClassicBar(UIView *stockBar) {
             initWithEffect:SGRMusicBlur()];
         v.accessibilityIdentifier = @"Aura.ClassicTabBarPane";
         v.userInteractionEnabled = NO;
-        v.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        v.overrideUserInterfaceStyle = SGRMusicLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
         return v;
     });
     UIView *line = SGLazyChild(stockBar, &kClassicLineKey, ^UIView *{

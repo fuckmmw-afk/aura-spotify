@@ -28,7 +28,29 @@
 @implementation SGRAppleIconImage
 @end
 
-static char kOverlayKey, kShownNameKey, kInTabKey;
+static char kOverlayKey, kShownNameKey, kInTabKey, kCaptionKey, kLinkedSelection;
+
+// A tab can change its glyph state without a layout pass or a label update.
+static UIColor *tabInk(SPTEncoreIconView *icon) {
+    NSNumber *linked = objc_getAssociatedObject(icon, &kLinkedSelection);
+    BOOL selected = linked ? linked.boolValue : icon.isActive;
+    UIColor *ink = selected ? (SGFlag(SGRKeyTabAccent, YES) ? SGRAccent() : SGRMusicInk())
+                            : [UIColor colorWithWhite:0.55 alpha:1];
+    UILabel *caption = objc_getAssociatedObject(icon, &kCaptionKey);
+    if (caption && ![caption.textColor isEqual:ink]) caption.textColor = ink;
+    return ink;
+}
+
+void SGRBindTabCaption(UIView *icon, UILabel *caption, NSNumber *selection) {
+    if (![icon isKindOfClass:NSClassFromString(@"SPTEncoreIconView")]) return;
+    if (objc_getAssociatedObject(icon, &kCaptionKey) != caption)
+        objc_setAssociatedObject(icon, &kCaptionKey, caption, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (objc_getAssociatedObject(icon, &kLinkedSelection) != selection)
+        objc_setAssociatedObject(icon, &kLinkedSelection, selection, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    UIColor *ink = tabInk((SPTEncoreIconView *)icon);
+    UIImageView *overlay = objc_getAssociatedObject(icon, &kOverlayKey);
+    if (overlay && ![overlay.tintColor isEqual:ink]) overlay.tintColor = ink;
+}
 
 // Spotify's glyph name -> the SF Symbol drawn at rest, and the filled one for the glyph's -Active variant (Spotify's
 // filled glyph, the open tab or a liked song). One name means the same symbol in both.
@@ -376,8 +398,7 @@ static void restyle(SPTEncoreIconView *view) {
     UIColor *color = view.isActive ? (view.activeForegroundColor ?: view.foregroundColor) : view.foregroundColor;
     color = color ?: UIColor.whiteColor;
     if (inTab(view)) {
-        color = view.isActive ? (SGFlag(SGRKeyTabAccent, YES) ? SGRAccentColor() ?: color : SGRMusicInk())
-                              : [UIColor colorWithWhite:0.55 alpha:1];
+        color = tabInk(view);
     }
     if (![overlay.tintColor isEqual:color]) overlay.tintColor = color;
     NSString *before = objc_getAssociatedObject(view, &kShownNameKey);

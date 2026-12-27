@@ -55,7 +55,7 @@ static const CGFloat kFootRows = 0.03;
 static const CGFloat kCanvasAspect = 1.5;
 // The blur starts at the seam, or this share of the screen down where that is higher, so it is under the
 // controls whatever the clip's shape; it is whole kBlurRamp points below its start.
-static const CGFloat kBlurByControls = 0.6, kBlurRamp = 96;
+static const CGFloat kBlurByControls = 0.51, kBlurRamp = 88;
 // Seconds a clip may be on screen in front without drawing a frame before it is given up.
 static const NSTimeInterval kGiveUp = 5;
 // Seconds the last track's clip stays on a skip for the next one's to come in over it.

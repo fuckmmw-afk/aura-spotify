@@ -25,7 +25,7 @@
 #import "Shared/SponsorBlock/SGSponsorBlockOverlay.h"
 #import "Player.h"
 
-static const CGFloat kSkipGlyphSize = 30, kPlayGlyphSize = 42;
+static const CGFloat kSkipGlyphSize = 26, kPlayGlyphSize = 40;
 // A spinner that is still up this long after a state change is buffering, not a track starting.
 static const NSTimeInterval kSpinnerCheck = 0.6;
 
@@ -206,7 +206,7 @@ static void spreadControls(UIView *host, UIStackView *row, NSArray<UIView *> *ar
     UIView *first = arranged[0], *last = arranged[4];
     // Centers and bounds are where the stack put the holders, untouched by their transforms.
     CGFloat start = first.center.x - CGRectGetWidth(first.bounds) / 2, end = last.center.x + CGRectGetWidth(last.bounds) / 2;
-    CGFloat middle = arranged[2].center.x, reach = (end - start) / 4;
+    CGFloat middle = arranged[2].center.x, reach = MIN((end - start) / 3, host.bounds.size.width * 0.27);
     // The side previous is on (the right in a right-to-left layout); next goes to the other.
     CGFloat side = before.center.x < middle ? -1 : 1;
     moveHolder(before, row, middle + side * reach);

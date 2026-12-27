@@ -1,5 +1,12 @@
-// The "ИИ-эффекты" page of Mod Settings (App/ModSettings.x): the 3D covers, Fill, the theme from the cover, the
-// typewriter's lyrics, the lock screen, the models and what they cost.
 #import <UIKit/UIKit.h>
 
-UIViewController *AUSettingsPage(void);
+UIViewController *AUTuningPage(void);
+UIViewController *AUDepthPage(void);
+UIViewController *AUUpscalePage(void);
+UIViewController *AUFillPage(void);
+UIViewController *AUThemePage(void);
+UIViewController *AUArtworkPage(void);
+UIViewController *AULockTypePage(void);
+UIViewController *AUModelsPage(void);
+UIViewController *AUCachePage(void);
+UIViewController *AUDiagnosticsPage(void);

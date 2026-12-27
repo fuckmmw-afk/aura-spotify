@@ -39,6 +39,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "Player.h"
+#import "MusicGeometry.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "Shared/Navigation/Links.h"
 #import "Shared/Player/PlayerState.h"
@@ -50,7 +51,7 @@ static const CGFloat kSpotifyQuoteVisualScale = 0.875;
 // Filled and at full strength while the lyrics are up, the way the Music app marks the control that is on.
 static NSString *const kLyricsSymbol = @"quote.bubble", *const kLyricsSymbolOpen = @"quote.bubble.fill";
 // Where the three glyphs sit, as parts of the footer's width.
-static const CGFloat kLeading = 0.2, kMiddle = 0.5, kTrailing = 0.8;
+static const CGFloat kLeading = 0.217, kMiddle = 0.5, kTrailing = 0.783;
 static const CGFloat kGlyphMaxWidth = 30;
 
 // Issue #54: Spotify ends its bottom stack 61pt above the screen's bottom (01.txt:127, 576.67 + 236 of
@@ -62,7 +63,7 @@ static const CGFloat kRowAboveSafeArea = 20, kRowMinBottom = 34;
 // and below them even out instead of all the room opening under them.
 static const CGFloat kControlsShare = 0.3;
 // The volume row's sides, the player's own margin.
-static const CGFloat kVolumeMargin = 24;
+static const CGFloat kVolumeMargin = 28;
 // And the controls go up this much over it, so the gaps above and below the volume row match.
 static const CGFloat kVolumeLift = 10;
 
@@ -663,13 +664,18 @@ UIView *SGRPlayerConnectGlyphIn(UIView *host, UIView *connect) {
 // into a view for a touch outside its bounds. This band over the part that hangs out hands such a touch
 // to the row itself, and lets every other one through.
 @interface SGRFooterReach : UIView
-@property (nonatomic, weak) UIView *row;
+@property (nonatomic, weak) UIView *row, *volume;
 @end
 
 @implementation SGRFooterReach
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *row = self.row;
     if (!row.window || row.alpha < 0.01 || row.hidden) return nil;
+    UIView *volume = self.volume;
+    if (volume && volume.alpha > 0.01 && !volume.hidden) {
+        UIView *slider = [volume hitTest:[volume convertPoint:point fromView:self] withEvent:event];
+        if (slider) return slider;
+    }
     UIView *hit = [row hitTest:[row convertPoint:point fromView:self] withEvent:event];
     return hit == row ? nil : hit;
 }
@@ -704,17 +710,42 @@ void SGRPlayerLowerRow(UIView *row) {
     UIView *stack = row.superview, *player = stack.superview;
     UIWindow *window = row.window;
     if (![stack isKindOfClass:UIStackView.class] || !player || !window) return;
-    // Where the stack put the row, the row's own transform left out, and where it belongs.
-    CGFloat middle = [stack convertPoint:row.center toView:player].y;
+    // Move the entire information + duration stack so its interactive views
+    // and the lyrics measurements stay in the same coordinate system.
     CGFloat height = player.bounds.size.height;
+    static char kRise, kMusicPlay;
+    UIView *buttons = rowAbove(row);
+    UIView *duration = buttons ? rowAbove(buttons) : nil;
+    UIView *play = SGRFindByIdentifier(buttons, @"SPTNowPlayingPlayButton", &kMusicPlay);
+    SGRMusicGeometry metric = SGRMusicPlayerGeometry(height, window.safeAreaInsets.bottom);
+    BOOL music = height >= 730 && height > player.bounds.size.width &&
+        row.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular &&
+        [stack.accessibilityIdentifier isEqual:@"npv.bottomStackView"] &&
+        SGClassNamed(unitOf(duration).class, @"DurationElementUnit") &&
+        SGClassNamed(unitOf(buttons).class, @"PlaybackControlsElementsUnit") &&
+        play.bounds.size.height > 1 && !stack.clipsToBounds;
+    CGFloat rise = 0;
+    if (music) {
+        CGFloat start = [stack convertPoint:duration.center toView:player].y - stack.transform.ty - duration.bounds.size.height / 2;
+        rise = round(metric.durationTop - start);
+        if (rise < -165 || rise > 0) music = NO;
+    }
+    if (music || objc_getAssociatedObject(stack, &kRise)) {
+        CGAffineTransform placement = CGAffineTransformMakeTranslation(0, music ? rise : 0);
+        if (!CGAffineTransformEqualToTransform(placement, stack.transform)) stack.transform = placement;
+        if (!!objc_getAssociatedObject(stack, &kRise) != music)
+            objc_setAssociatedObject(stack, &kRise, music ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    CGFloat middle = [stack convertPoint:row.center toView:player].y;
     CGFloat target = height - MAX(window.safeAreaInsets.bottom + kRowAboveSafeArea, kRowMinBottom);
     // An iPad's player is a column that scrolls on to the cards: its row stays where Spotify puts it.
+    if (music) target = metric.footer;
     CGFloat move = row.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular ? 0 : MAX(0, round(target - middle));
     CGAffineTransform down = CGAffineTransformMakeTranslation(0, move);
     if (!CGAffineTransformEqualToTransform(row.transform, down)) row.transform = down;
 
     // Only the controls, and only straight above: a volume row between them keeps its place and theirs.
-    UIView *above = rowAbove(row);
+    UIView *above = buttons;
     // The ordinary player's controls unit, or the AI DJ's head unit (DJPlayer.x), which holds the same buttons.
     Class unit = unitOf(above).class;
     BOOL controls = SGClassNamed(unit, @"PlaybackControlsElementsUnit") || SGClassNamed(unit, @"DJMHeadUnitViewController");
@@ -724,11 +755,15 @@ void SGRPlayerLowerRow(UIView *row) {
     BOOL volume = SGRPlayerVolumeOn() && controls;
     CGFloat share = volume ? 0 : kControlsShare, lift = volume ? kVolumeLift : 0;
     CGAffineTransform follow = CGAffineTransformMakeTranslation(0, controls ? round(move * share) - lift : 0);
+    if (music) {
+        CGFloat playY = CGRectGetMidY(SGFrameIn(play, player)) - above.transform.ty;
+        follow = CGAffineTransformMakeTranslation(0, round(metric.play - playY));
+    }
     if (above && controls && !CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     SGRPlayerPaintCover(stack);
     if (volume && !SGRPlayerPlaceVolume(stack, above, row, kVolumeMargin)) {
         share = kControlsShare;
-        follow = CGAffineTransformMakeTranslation(0, round(move * share));
+        if (!music) follow = CGAffineTransformMakeTranslation(0, round(move * share));
         if (!CGAffineTransformEqualToTransform(above.transform, follow)) above.transform = follow;
     } else if (!volume) {
         SGRPlayerPlaceVolume(stack, nil, row, kVolumeMargin);
@@ -740,6 +775,7 @@ void SGRPlayerLowerRow(UIView *row) {
         reach.row = row;
         objc_setAssociatedObject(row, &kReachKey, reach, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    reach.volume = music && volume ? SGRPlayerVolumeView(stack) : nil;
     if (reach.superview != player) [player addSubview:reach];
     CGRect stackFrame = [stack convertRect:stack.bounds toView:player];
     CGRect drawn = [row convertRect:row.bounds toView:player];

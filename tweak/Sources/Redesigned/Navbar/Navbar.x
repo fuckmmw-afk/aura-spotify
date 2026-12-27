@@ -189,6 +189,8 @@ static NSMutableDictionary<NSString *, SGRTabItemView *> *customItems(UIStackVie
     return items;
 }
 
+static void placeRow(UIStackView *stack);
+
 void SGRComposeTabBar(UIView *tabBar) {
     UIStackView *stack = SGRowIn(tabBar);
     if (!stack) return;
@@ -312,8 +314,17 @@ void SGRComposeTabBar(UIView *tabBar) {
         [order addObjectsFromArray:trailing];
     }
     // Change visual slots only. Spotify still handles taps in its original stack.
-    if (SGRClassicTabBar() && (!SGEnabled(SGRKeyNavbar) || (!SGRNavbarLayout().count && !splitList.count))) {
-        UIView *search = stockViews[@"Поиск"] ?: stockViews[@"Search"];
+    // The editor can persist the stock order even if only visibility changed.
+    // Keep an explicitly rearranged bar, but move Search past Library on stock rows.
+    if (SGRClassicTabBar() && (!SGEnabled(SGRKeyNavbar) || !splitList.count)) {
+        UIView *search = nil;
+        for (NSString *name in stockViews) {
+            NSString *key = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].lowercaseString;
+            if ([key isEqual:@"поиск"] || [key isEqual:@"search"]) search = stockViews[name];
+        }
+        NSMutableArray *original = [NSMutableArray array];
+        for (UIView *item in stack.arrangedSubviews) if ([order containsObject:item]) [original addObject:item];
+        if (SGEnabled(SGRKeyNavbar) && SGRNavbarLayout().count && ![order isEqualToArray:original]) search = nil;
         if (search && [order containsObject:search] && search != order.lastObject) {
             [order removeObjectIdenticalTo:search];
             [order addObject:search];
@@ -329,6 +340,8 @@ void SGRComposeTabBar(UIView *tabBar) {
         objc_setAssociatedObject(stack, &kOrderKey, order, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [stack setNeedsLayout];
     }
+    // A rebuilt item may arrive after the stack's only layout pass.
+    if (SGRClassicTabBar() && stack.bounds.size.height > 0) placeRow(stack);
 }
 
 // Spotify placed the icon and the label for the width it measured (trees/test5.txt: x 28 in a
@@ -356,12 +369,20 @@ static void placeRow(UIStackView *stack) {
     CGFloat width = (bar.bounds.size.width - gap) / order.count;
     CGFloat height = stack.bounds.size.height;
     NSUInteger firstApart = order.count - sg_apartCount;
+    if (width <= 0 || height <= 0) return;
     [order enumerateObjectsUsingBlock:^(UIView *item, NSUInteger i, BOOL *stop) {
         CGFloat left = i * width + (i >= firstApart ? gap : 0);
         CGFloat x = [bar convertPoint:CGPointMake(left, 0) toView:stack].x;
         CGRect frame = CGRectMake(x, 0, width, height);
-        if (!CGAffineTransformIsIdentity(item.transform)) item.transform = CGAffineTransformIdentity;
-        if (!CGRectEqualToRect(item.frame, frame)) item.frame = frame;
+        // The stack may reapply its constraints after its layout callback.
+        // Translate the real touch target from its untransformed center.
+        if (SGRClassicTabBar() && fabs(item.bounds.size.width - width) < 1) {
+            CGAffineTransform move = CGAffineTransformMakeTranslation(CGRectGetMidX(frame) - item.center.x, 0);
+            if (!CGAffineTransformEqualToTransform(item.transform, move)) item.transform = move;
+        } else {
+            if (!CGAffineTransformIsIdentity(item.transform)) item.transform = CGAffineTransformIdentity;
+            if (!CGRectEqualToRect(item.frame, frame)) item.frame = frame;
+        }
         centreContents(item);
     }];
 }

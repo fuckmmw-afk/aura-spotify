@@ -20,8 +20,14 @@
 #import <MediaPlayer/MediaPlayer.h>
 #endif
 
-extern const unsigned char AUGagalinOTF[];
-extern const size_t AUGagalinOTF_len;
+#define AUKeyPoster @"aura.poster.on"
+#define AUKeyPosterBuild @"aura.poster.build"
+#define AUKeyPosterInvert @"aura.poster.invert"
+#define AUKeyPosterBlack @"aura.poster.black"
+#define AUKeyPosterColor @"aura.poster.color"
+#define AUKeyPosterHeight @"aura.poster.height"
+#define AUKeyPosterWidth @"aura.poster.width"
+#define AUKeyPosterLift @"aura.poster.lift"
 
 // The look, matched frame by frame against the reference video: sizes are shares of the view's width, the line pitch
 // and the gaps in em. The rest are settings (AUTSettings).
@@ -38,6 +44,10 @@ static const NSUInteger kTogetherMost = 3;   // more letters than this at once (
 
 typedef struct {
     BOOL on, cursor, ear, earWords, learn;
+    BOOL poster, posterBuild, posterBlack, posterInvert;
+    NSInteger posterColor;
+    NSUInteger posterRevision;
+    double posterHeight, posterWidth, posterLift;
     NSInteger fps;
     double stretch, block;
     double size, glow, tint, motion, lens, snap, gaps, speed, appear, width, pitch, lift, hold, sensitivity, offset;
@@ -54,7 +64,23 @@ static const AUTSettings *settings(void) {
     CFTimeInterval now = CACurrentMediaTime();
     if (now - gSetRead < 0.5 && gSetRead > 0) return &gSet;
     gSetRead = now;
-    gSet.on = AUEnabled(AUKeyTypeLyrics);
+    gSet.poster = AUFlag(AUKeyPoster);
+    gSet.on = gSet.poster || AUEnabled(AUKeyTypeLyrics);
+    if (gSet.poster) {
+        AUTSettings old = gSet;
+        BOOL reduced = UIAccessibilityIsReduceMotionEnabled();
+        gSet.posterBuild = !reduced && AUEnabled(AUKeyPosterBuild);
+        gSet.posterInvert = !reduced && AUEnabled(AUKeyPosterInvert);
+        gSet.posterBlack = AUEnabled(AUKeyPosterBlack);
+        gSet.posterColor = AUInteger(AUKeyPosterColor, 0);
+        gSet.posterHeight = clampNumber(AUKeyPosterHeight, 0.30, 0.12, 0.50);
+        gSet.posterWidth = clampNumber(AUKeyPosterWidth, 0.24, 0.12, 0.70);
+        gSet.posterLift = clampNumber(AUKeyPosterLift, 0, -0.18, 0.18);
+        if (old.posterBuild != gSet.posterBuild || old.posterInvert != gSet.posterInvert ||
+            old.posterBlack != gSet.posterBlack || old.posterColor != gSet.posterColor ||
+            old.posterHeight != gSet.posterHeight || old.posterWidth != gSet.posterWidth ||
+            old.posterLift != gSet.posterLift) gSet.posterRevision++;
+    }
     gSet.cursor = AUEnabled(AUKeyTypeLyricsCursor);
     gSet.ear = AUEnabled(AUKeyTypeLyricsEar);
     gSet.earWords = AUFlag(AUKeyTypeLyricsEarWords);
@@ -85,20 +111,6 @@ static const AUTSettings *settings(void) {
 
 #pragma mark - the typeface
 
-static CGFontRef gagalin(void) {
-    static CGFontRef font;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, AUGagalinOTF, AUGagalinOTF_len, NULL);
-        if (provider) {
-            font = CGFontCreateWithDataProvider(provider);
-            CGDataProviderRelease(provider);
-        }
-        if (!font) AULog(@"type: Gagalin did not load (%zu bytes); the system font stands in", AUGagalinOTF_len);
-    });
-    return font;
-}
-
 // Thread safe: the lock screen's clips are drawn off the main queue.
 static CTFontRef typeFont(CGFloat size, double width) {
     static NSMutableDictionary<NSString *, id> *fonts;
@@ -115,17 +127,10 @@ static CTFontRef typeFont(CGFloat size, double width) {
         if (kept) return (__bridge CTFontRef)kept;
         if (fonts.count > 160) [fonts removeAllObjects];
         CGAffineTransform narrow = CGAffineTransformMakeScale(width, 1);
-        CGFontRef graphics = gagalin();
-        CTFontRef font = NULL;
-        if (graphics) {
-            font = CTFontCreateWithGraphicsFont(graphics, size, &narrow, NULL);
-        } else {
-            CTFontRef system = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, NULL);
-            if (system) {
-                font = CTFontCreateCopyWithAttributes(system, size, &narrow, NULL);
-                CFRelease(system);
-            }
-        }
+        CTFontRef system = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, NULL);
+        if (!system) return NULL;
+        CTFontRef font = CTFontCreateCopyWithAttributes(system, size, &narrow, NULL);
+        CFRelease(system);
         if (!font) return NULL;
         fonts[key] = (__bridge_transfer id)font;
         return font;
@@ -1176,6 +1181,86 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     }
 }
 
+// Poster lyrics. Word order and timing come from the same parsed units
+// as the typewriter, including joined syllables, the live source and seeks.
+@interface AUTPosterView : UIView
+- (void)showLine:(AUTLine *)line at:(double)clock times:(const double *)times settings:(const AUTSettings *)style;
+@end
+
+@implementation AUTPosterView {
+    UILabel *_word;
+    UIView *_band;
+    __weak AUTLine *_shown;
+    NSUInteger _start, _end;
+    CGSize _size;
+    NSUInteger _revision;
+    BOOL _inverse;
+}
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.clipsToBounds = YES;
+    self.userInteractionEnabled = NO;
+    _band = [UIView new];
+    [self addSubview:_band];
+    _word = [UILabel new];
+    _word.textAlignment = NSTextAlignmentCenter;
+    _word.lineBreakMode = NSLineBreakByClipping;
+    [self addSubview:_word];
+    return self;
+}
+
+- (void)showLine:(AUTLine *)line at:(double)clock times:(const double *)times settings:(const AUTSettings *)style {
+    NSUInteger count = MIN(line.units.count, (NSUInteger)512);
+    NSUInteger shown = 0;
+    while (shown < count && times[shown] <= clock) shown++;
+    if (!shown || clock > line.end + 600) {
+        self.hidden = YES;
+        return;
+    }
+    self.hidden = NO;
+    NSUInteger start = shown - 1, end = shown;
+    NSUInteger word = line.units[start].word;
+    while (start && line.units[start - 1].word == word) start--;
+    while (end < count && line.units[end].word == word) end++;
+    double elapsed = clock - times[start];
+    BOOL intro = !start && style->posterInvert;
+    BOOL inverse = intro && elapsed < 180;
+    BOOL wide = intro && elapsed < 350;
+    if (style->posterBuild) end = shown;
+    CGSize size = self.bounds.size;
+    NSUInteger revision = style->posterRevision * 2 + wide;
+    if (_shown == line && _start == start && _end == end && _inverse == inverse &&
+        CGSizeEqualToSize(_size, size) && _revision == revision) return;
+    _shown = line;
+    _start = start;
+    _end = end;
+    _inverse = inverse;
+    _size = size;
+    _revision = revision;
+    NSMutableString *text = [NSMutableString string];
+    for (NSUInteger i = start; i < end; i++) [text appendString:line.units[i].text];
+    UIColor *red = [UIColor colorWithRed:0.79 green:0.045 blue:0.085 alpha:1];
+    UIColor *ink = style->posterColor == 1 ? UIColor.whiteColor : style->posterColor == 2 ? UIColor.systemPinkColor : red;
+    self.backgroundColor = style->posterBlack ? UIColor.blackColor : UIColor.clearColor;
+    _band.backgroundColor = ink;
+    _band.hidden = !inverse;
+    _word.textColor = inverse ? UIColor.blackColor : ink;
+    _word.text = text;
+    CGFloat cap = MIN(size.width * style->posterHeight, size.height * 0.60);
+    CGFloat cy = size.height * (0.5 - style->posterLift);
+    _band.frame = CGRectMake(0, cy - cap * 1.1, size.width, cap * 2.2);
+    UIFont *font = [UIFont systemFontOfSize:100 weight:UIFontWeightBlack];
+    _word.font = font;
+    CGSize natural = [_word sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)];
+    CGFloat sy = cap / MAX(1, font.capHeight);
+    CGFloat sx = MIN(sy * (wide ? 0.94 : style->posterWidth), size.width * 0.97 / MAX(1, natural.width + 4));
+    _word.bounds = CGRectMake(0, 0, ceil(natural.width) + 4, ceil(font.lineHeight) + 4);
+    _word.center = CGPointMake(size.width / 2, cy);
+    _word.transform = CGAffineTransformMakeScale(sx, sy);
+}
+@end
+
 @interface AUTypeView : UIView
 @property (nonatomic, weak) UIView *karaoke;
 - (void)wake;
@@ -1197,6 +1282,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     __weak NSArray *_sourceLines;
     NSArray<AUTLine *> *_lines;
     AUTypeEngine *_engine;
+    AUTPosterView *_poster;
     CFTimeInterval _lastTick;
     BOOL _hidLines, _active;
     NSInteger _appliedFps;
@@ -1339,6 +1425,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     // The line on the page: the last one begun.
     NSInteger index = activeLine(_lines, clock);
     if (index < 0) {
+        _poster.hidden = YES;
         [_engine clear];
         _engine.lineIndex = -1;
         return;
@@ -1353,6 +1440,18 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     }
     typeTimes(line, hits, set, _times, MIN(line.units.count, (NSUInteger)512));
 
+    if (set->poster) {
+        if (!_poster) {
+            _poster = [[AUTPosterView alloc] initWithFrame:self.bounds];
+            [self addSubview:_poster];
+        }
+        if (!_engine.page.hidden) _engine.page.hidden = YES;
+        if (!CGRectEqualToRect(_poster.frame, self.bounds)) _poster.frame = self.bounds;
+        [_poster showLine:line at:clock times:_times settings:set];
+        return;
+    }
+    if (_poster && !_poster.hidden) _poster.hidden = YES;
+    if (_engine.page.hidden) _engine.page.hidden = NO;
     UIColor *text, *glow;
     NSString *colorKey;
     coverColors(set, &text, &glow, &colorKey);
@@ -1456,8 +1555,27 @@ static void addSlider(NSMutableArray *rows, NSString *title, NSString *subtitle,
     addRow(rows, slider);
 }
 
-static UIViewController *typePage(void) {
+UIViewController *AUPosterPage(void) {
+    NSMutableArray *rows = [NSMutableArray array];
+    SGModRow *on = AURowOption(@"Плакат", @"Одно слово по центру в такт вокалу. При включении заменяет печатную машинку в плеере.", AUKeyPoster);
+    on.changed = ^(BOOL value) { gSetRead = 0; AUSettingsChanged(); };
+    addRow(rows, on);
+    addRow(rows, AURowChoice(@"Цвет букв", nil, AUKeyPosterColor, @[@"Красный", @"Белый", @"Розовый"], 0));
+    addRow(rows, AURowSwitch(@"Чёрный фон", @"Если выключить, будет видна обложка.", AUKeyPosterBlack));
+    addRow(rows, AURowSwitch(@"По буквам", @"Если выключить, каждое слово появляется целиком.", AUKeyPosterBuild));
+    addRow(rows, AURowSwitch(@"Инверсия в начале строки", @"Первая часть слова на цветной полосе, затем узкие буквы.", AUKeyPosterInvert));
+    addSlider(rows, @"Высота букв", nil, AUKeyPosterHeight, 0.12, 0.50, 0.01, 0.30, @"%.0f%%", 100, nil);
+    addSlider(rows, @"Ширина букв", nil, AUKeyPosterWidth, 0.12, 0.70, 0.01, 0.24, @"%.0f%%", 100, nil);
+    addSlider(rows, @"Положение по вертикали", nil, AUKeyPosterLift, -0.18, 0.18, 0.01, 0, @"%+.0f%%", 100, nil);
+    return AUMakePage(@"Плакат", nil, @[AUSection(nil, rows, @"Требуется синхронизированный текст. При уменьшении движения слова появляются целиком без инверсии.")], nil);
+}
+
+UIViewController *AUTypePage(void) {
+    AUTypeLyricsWriteOutSwitches();
     NSMutableArray *sections = [NSMutableArray array];
+    SGModRow *on = AURowSwitch(@"Печатная машинка", @"Печать в такт голосу. Чтобы увидеть её, выключи «Плакат».", AUKeyTypeLyrics);
+    on.changed = ^(BOOL value) { gSetRead = 0; AUSettingsChanged(); };
+    addRow(sections, AUSection(nil, @[on], nil));
     NSMutableArray *where = [NSMutableArray array];
     SGModRow *cursor = AURowSwitch(@"Курсор", @"Тонкая черта за последней буквой, мигает в паузах", AUKeyTypeLyricsCursor);
     cursor.waitsOn = AUKeyTypeLyrics;
@@ -1488,9 +1606,14 @@ static UIViewController *typePage(void) {
     addSlider(motion, @"Держать строку", @"Сколько спетая строка стоит, если следующая не скоро", AUKeyTypeLyricsHold, 0.5, 15, 0.5, 2.5, @"%.1f с", 1, AUKeyTypeLyrics);
     addRow(sections, AUSection(@"Движение", motion, nil));
 
+    return AUMakePage(@"Печатная машинка", nil, sections, nil);
+}
+
+UIViewController *AUCaptionPage(void) {
+    NSMutableArray *sections = [NSMutableArray array];
     NSMutableArray *captions = [NSMutableArray array];
     SGModRow *automatic = AURowSwitch(@"Распознавать без текста", @"Если источники не нашли текст, распознавать слова на iPhone при открытом Spotify", AUCaptionKey);
-    automatic.waitsOn = AUKeyTypeLyrics;
+
     addRow(captions, automatic);
     SGModRow *language = AURowChoice(@"Язык песни", @"Выберите язык вокала", AUCaptionLanguage,
                                     @[@"Как на iPhone", @"Русский", @"Английский"], 0);
@@ -1498,9 +1621,14 @@ static UIViewController *typePage(void) {
     addRow(captions, language);
     addRow(captions, AURowStat(@"Состояние", ^NSString *{ return AUCaptionStatus(); }));
     addRow(sections, AUSection(@"Распознавание", captions, @"Без микрофона и отправки звука на сервер. Слова появляются с задержкой и могут содержать ошибки."));
+    return AUMakePage(@"Распознавание слов", nil, sections, nil);
+}
+
+UIViewController *AUEarPage(void) {
+    NSMutableArray *sections = [NSMutableArray array];
     NSMutableArray *ear = [NSMutableArray array];
     SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Слоги слышатся в самом треке, каждый печатает следующий слог строки", AUKeyTypeLyricsEar);
-    byEar.waitsOn = AUKeyTypeLyrics;
+
     addRow(ear, AURowSymbol(byEar, @"waveform"));
     SGModRow *learn = AURowSwitch(@"Учиться в фоне", @"Слушать и запоминать строки, даже когда текст не открыт", AUKeyTypeLyricsLearn);
     learn.waitsOn = AUKeyTypeLyricsEar;
@@ -1519,8 +1647,8 @@ static UIViewController *typePage(void) {
     forget.color = UIColor.systemRedColor;
     addRow(ear, forget);
     addRow(sections, AUSection(@"На слух", ear, @"Звук только читается для анализа, в нём ничего не меняется. Анализ — около 100 маленьких FFT в секунду на отдельной очереди, пока открыт текст или включено «Учиться в фоне». Строка, прослушанная целиком, запоминается для трека: в следующий раз печатается точно, и с перемоткой тоже."));
-    return AUMakePage(@"Печатная машинка", @"Текст песни как в лирик-видео.", sections,
-                      @"Шрифт Gagalin © Iordanis Passas (бесплатный), очищен от текстуры.");
+    return AUMakePage(@"Тайминг на слух", nil, sections, nil);
+
 }
 
 // Taurus dims and locks a row whose waitsOn key is unset (SGFlag reads unset as off), while Aura's switches are on
@@ -1538,17 +1666,7 @@ void AUTypeLyricsWriteOutSwitches(void) {
     writeOut(AUKeyTheme);
 }
 
-NSArray *AUTypeLyricsRows(void) {
-    AUTypeLyricsWriteOutSwitches();
-    NSMutableArray *rows = [NSMutableArray array];
-    SGModRow *on = AURowSwitch(@"Печатная машинка", @"Строка печатается по буквам в такт голосу: Gagalin, курсор, буквы из размытия, текст по ширине", AUKeyTypeLyrics);
-    on.changed = ^(BOOL value) { AUSettingsChanged(); };
-    addRow(rows, AURowSymbol(on, @"character.cursor.ibeam"));
-    SGModRow *page = AURowPage(@"Настройки машинки", ^UIViewController *{ return typePage(); });
-    page.waitsOn = AUKeyTypeLyrics;
-    addRow(rows, AURowSymbol(page, @"slider.horizontal.3"));
-    return rows;
-}
+
 
 #pragma mark - the lock screen
 

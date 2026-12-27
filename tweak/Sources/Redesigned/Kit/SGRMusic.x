@@ -36,16 +36,29 @@ NSString *SGRMusicName(NSString *text) {
 // Reused labels already at the target size need no new font or layout.
 void SGRMusicRow(UIView *root) {
     if (!root) return;
+    BOOL shelf = [root.accessibilityIdentifier isEqual:@"Components.UI.HomeCard"];
+    BOOL library = SGClassNamed(root.class, @"YourLibrarySwipeableCollectionViewCellContainer");
     SGForEachView(root, ^(UIView *view) {
         if (![view isKindOfClass:UILabel.class]) return;
         UILabel *label = (UILabel *)view;
         CGFloat size = label.font.pointSize;
         if (size < 12 || size > 19 || !label.text.length || label.bounds.size.width < 42) return;
         BOOL detail = size < 15;
-        CGFloat target = MIN(size, detail ? 13 : 17);
+        CGFloat target = shelf ? 13 : MIN(size, detail ? 13 : 17);
         UIFont *font = [UIFont systemFontOfSize:target weight:UIFontWeightRegular];
-        if (![label.font isEqual:font] && label.bounds.size.height >= floor(font.lineHeight) - 2)
-            label.font = font;
+        if (label.bounds.size.height < floor(font.lineHeight) - 2) return;
+        if (![label.font isEqual:font]) label.font = font;
+        if (!library && !shelf) return;
+        NSAttributedString *original = label.attributedText;
+        if (!original.length) return;
+        __block NSMutableAttributedString *adjusted = nil;
+        [original enumerateAttribute:NSFontAttributeName inRange:NSMakeRange(0, original.length) options:0
+                          usingBlock:^(UIFont *existing, NSRange range, BOOL *stop) {
+            if (!existing || [existing isEqual:font] || existing.pointSize < 12 || existing.pointSize > 19) return;
+            if (!adjusted) adjusted = [original mutableCopy];
+            [adjusted addAttribute:NSFontAttributeName value:font range:range];
+        }];
+        if (adjusted) label.attributedText = adjusted;
     });
 }
 

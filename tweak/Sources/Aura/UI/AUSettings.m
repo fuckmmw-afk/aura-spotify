@@ -32,7 +32,7 @@ static void tuneChanged(AUTuneEffect effect) {
     });
 }
 
-static UIViewController *tunePage(void) {
+UIViewController *AUTuningPage(void) {
     NSMutableArray *sections = [NSMutableArray array];
     for (AUTuneSection *tuneSection in AUTuneSections()) {
         NSMutableArray *rows = [NSMutableArray array];
@@ -66,7 +66,7 @@ static UIViewController *tunePage(void) {
     });
     resetRow.color = UIColor.systemRedColor;
     ADD(reset, resetRow);
-    ADD(sections, AUSection(nil, reset, @"Ползунок «Сила параллакса» на главной странице умножает размах поворота в плеере и на экране блокировки."));
+    ADD(sections, AUSection(nil, reset, @"Ползунок «Сила параллакса» в разделе «Живые обложки» умножает размах поворота в плеере и на экране блокировки."));
     return AUMakePage(@"Тонкая настройка", nil, sections, nil);
 }
 
@@ -85,11 +85,11 @@ static void setFill(BOOL on) {
     SGRPlayerBackgroundChanged();
 }
 
-UIViewController *AUSettingsPage(void) {
+static NSMutableArray *effectSections(void) {
     NSMutableArray *sections = [NSMutableArray array];
     NSMutableArray *notes = [NSMutableArray array];
     if (!AUHostRedesigned()) {
-        SGModRow *warning = AURowAction(@"Нужен новый интерфейс", @"ИИ-эффекты работают только в редизайне: включи «Redesigned UI» и перезапусти Spotify", ^{});
+        SGModRow *warning = AURowAction(@"Нужен новый интерфейс", @"Включи «Обновлённый интерфейс» и перезапусти Spotify.", ^{});
         warning.color = UIColor.systemOrangeColor;
         ADD(notes, AURowSymbol(warning, @"exclamationmark.triangle.fill"));
     }
@@ -100,6 +100,11 @@ UIViewController *AUSettingsPage(void) {
     }
     if (notes.count) ADD(sections, AUSection(nil, notes, nil));
 
+    return sections;
+}
+
+UIViewController *AUDepthPage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *cover = [NSMutableArray array];
     SGModRow *depth = AURowSwitch(@"Живые обложки", @"3D-сцена: объекты обложки целыми слоями над дорисованным фоном, движутся от гироскопа", AUKeyDepth);
     depth.changed = ^(BOOL on) { AUSettingsChanged(); };
@@ -116,12 +121,20 @@ UIViewController *AUSettingsPage(void) {
     SGModRow *people = AURowOption(@"Только люди", @"Отдельными слоями только люди, остальное остаётся фоном", AUKeyScenePeopleOnly);
     people.changed = ^(BOOL on) { AUSettingsChanged(); };
     ADD(cover, people);
+    ADD(sections, AUSection(@"Обложка", cover, @"Переключатели работают сразу."));
+    return AUMakePage(@"Живые обложки", nil, sections, nil);
+}
+
+UIViewController *AUUpscalePage(void) {
+    NSMutableArray *sections = effectSections();
     SGModRow *upscale = AURowSwitch(@"Апскейл обложек", @"Обложки меньше 600 px дотягиваются нейросетью", AUKeyUpscale);
     upscale.changed = ^(BOOL on) { AUSettingsChanged(); };
-    ADD(cover, AURowSymbol(upscale, @"arrow.up.left.and.arrow.down.right"));
-    ADD(cover, AURowSymbol(AURowPage(@"Тонкая настройка", ^UIViewController *{ return tunePage(); }), @"slider.horizontal.3"));
-    ADD(sections, AUSection(@"Обложка", cover, @"Переключатели работают сразу."));
+    ADD(sections, AUSection(nil, @[upscale], nil));
+    return AUMakePage(@"Апскейл обложек", nil, sections, nil);
+}
 
+UIViewController *AUFillPage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *fill = [NSMutableArray array];
     SGModRow *fillOn = SGSegmentRow(@"Обложка в плеере", nil, @[@"Обычная", @"Fill"],
                                     ^NSInteger { return SGRPlayerBackground() == SGRPlayerBackgroundFill ? 1 : 0; },
@@ -132,7 +145,11 @@ UIViewController *AUSettingsPage(void) {
     ADD(fill, AURowSymbol(animated, @"play.rectangle.on.rectangle"));
     ADD(sections, AUSection(@"Fill", fill, @"Fill: обложка во всю ширину экрана, вокруг неё — продолжение, дорисованное нейросетью, снизу она тает в цвет плеера. "
                                             @"Выбирается и на странице «Плеер», и в меню ⋯ плеера. Положение, размер, размытие и затемнение — в «Тонкой настройке»."));
+    return AUMakePage(@"Полноэкранная обложка", nil, sections, nil);
+}
 
+UIViewController *AUThemePage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *look = [NSMutableArray array];
     SGModRow *theme = AURowSwitch(@"Тема под трек", @"Кнопки, ползунок и стекло перетекают в цвета обложки", AUKeyTheme);
     theme.changed = ^(BOOL on) {
@@ -148,10 +165,11 @@ UIViewController *AUSettingsPage(void) {
                           ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value * 100]; }));
     ADD(sections, AUSection(@"Цвет", look, @"Кнопки красит «По обложке» на странице «Плеер»: тема включает его сама, он вступает после перезапуска. "
                                             @"Стекло — только те панели, которые iOS рисует как Liquid Glass."));
+    return AUMakePage(@"Тема под трек", nil, sections, nil);
+}
 
-    ADD(sections, AUSection(@"Текст песни", AUTypeLyricsRows(), @"Как в лирик-видео: только текущая строка, по буквам, в такт словам. Работает в тексте в плеере, в альбомной ориентации и в превью на странице «Текст». "
-                                                                 @"Текст без тайминга остаётся обычным. Шрифт Gagalin © Iordanis Passas (бесплатный)."));
-
+UIViewController *AUArtworkPage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *lock = [NSMutableArray array];
     SGModRow *lockRow = AURowChoice(@"Обложка на экране блокировки", nil, AUKeyLockScreen, @[@"3D-облёт", @"Растянуть", @"Выкл"], 0);
     lockRow.chosen = ^(NSInteger index) { AUSettingsChanged(); };
@@ -159,10 +177,19 @@ UIViewController *AUSettingsPage(void) {
     SGModRow *clipFirst = AURowSwitch(@"Сначала анимированная обложка", @"Если у трека есть Canvas или живая обложка Apple Music — она, а облёт для остальных", AUKeyLockClipFirst);
     clipFirst.changed = ^(BOOL on) { AUSettingsChanged(); };
     ADD(lock, AURowSymbol(clipFirst, @"play.rectangle.fill"));
-    for (id row in AUTypeLockRows()) ADD(lock, row);
     ADD(sections, AUSection(@"Экран блокировки", lock, @"iOS 26+. «3D-облёт» — зацикленное видео: камера медленно ходит над картой глубины, артист впереди (гироскопа на экране блокировки нет). "
                                                         @"Если на странице «Экран блокировки» выбран текст песни, он главнее."));
+    return AUMakePage(@"Обложка экрана блокировки", nil, sections, nil);
+}
 
+UIViewController *AULockTypePage(void) {
+    NSMutableArray *sections = effectSections();
+    ADD(sections, AUSection(nil, AUTypeLockRows(), nil));
+    return AUMakePage(@"Текст экрана блокировки", nil, sections, nil);
+}
+
+UIViewController *AUModelsPage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *models = [NSMutableArray array];
     ADD(models, modelRow(AUModelDepth, @"глубина"));
     ADD(models, modelRow(AUModelUpscale, @"апскейл"));
@@ -173,7 +200,11 @@ UIViewController *AUSettingsPage(void) {
     ADD(models, AURowStat(@"Vision · маска человека", ^NSString *{ return @"системная · 0 МБ"; }));
     ADD(models, AURowStat(@"Палитра · k-means (vDSP)", ^NSString *{ return @"без нейросети · 0 МБ"; }));
     ADD(sections, AUSection(@"Модели", models, @"Модели качаются с сервера при первой нужде (тап по строке — скачать сейчас), один раз компилируются на телефоне и лежат в Application Support. В памяти — только пока нужны."));
+    return AUMakePage(@"Модели", nil, sections, @"Depth Anything V2 — Apache-2.0, Real-ESRGAN — BSD-3-Clause, Big-LaMa — Apache-2.0, SAM 2.1 — Apache-2.0.");
+}
 
+UIViewController *AUCachePage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *cache = [NSMutableArray array];
     ADD(cache, AURowStat(@"Кеш обложек", ^NSString *{ return AUBytes([AUPipeline.shared cacheBytes]); }));
     ADD(cache, AURowAction(@"Очистить кеш", @"Глубина, маски, палитры и апскейлы посчитаются заново", ^{ [AUPipeline.shared clearCache]; }));
@@ -181,7 +212,11 @@ UIViewController *AUSettingsPage(void) {
     drop.color = UIColor.systemRedColor;
     ADD(cache, drop);
     ADD(sections, AUSection(@"Кеш", cache, nil));
+    return AUMakePage(@"Кеш", nil, sections, nil);
+}
 
+UIViewController *AUDiagnosticsPage(void) {
+    NSMutableArray *sections = effectSections();
     NSMutableArray *stats = [NSMutableArray array];
     SGModRow *lite = AURowOption(@"Лёгкий режим", [NSString stringWithFormat:@"Для айфонов с 4 ГБ: пока Spotify в фоне — ни моделей, ни 3D-облёта, ни машинки на экране блокировки (там обложка без движения), модели выгружаются; всё тяжёлое — когда приложение открыто. Сам включается на телефонах меньше 6 ГБ (здесь %.1f ГБ)", NSProcessInfo.processInfo.physicalMemory / 1e9], AUKeyLite);
     lite.changed = ^(BOOL on) { AUSettingsChanged(); };
@@ -203,6 +238,5 @@ UIViewController *AUSettingsPage(void) {
     ADD(stats, AURowStat(@"Свободно до лимита iOS", ^NSString *{ return AUBytes(AUAvailableMemory()); }));
     ADD(stats, AURowStat(@"Температура", ^NSString *{ return AUThermalName(); }));
     ADD(sections, AUSection(@"Нагрузка и диагностика", stats, @"Журнал эффектов идёт в общий лог Aura: он уходит вместе с отчётом (коснуться экрана тремя пальцами)."));
-
-    return AUMakePage(@"ИИ-эффекты", nil, sections, @"Depth Anything V2 — Apache-2.0, Real-ESRGAN — BSD-3-Clause, Big-LaMa — Apache-2.0, SAM 2.1 — Apache-2.0.");
+    return AUMakePage(@"Нагрузка и диагностика", nil, sections, nil);
 }

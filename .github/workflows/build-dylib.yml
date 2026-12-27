@@ -46,7 +46,7 @@ jobs:
           AURA_MODELS_URL: ${{ secrets.AURA_MODELS_URL }}
         run: |
           test -n "$AURA_MODELS_URL" || { echo "::error::AURA_MODELS_URL secret is not set"; exit 1; }
-          env -u MAKELEVEL gmake -C tweak clean all SG_VERSION=2.0.0-beta.10 SG_DRIVER=0 TARGET_CODESIGN=
+          env -u MAKELEVEL gmake -C tweak clean all SG_VERSION=2.0.0-beta.11 SG_DRIVER=0 TARGET_CODESIGN=
 
       - name: Sign the dylib
         run: |

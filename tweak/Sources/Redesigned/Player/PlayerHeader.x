@@ -120,6 +120,18 @@ static void glassHeader(UIViewController *unit, void (*watchMenu)(UIView *)) {
 - (void)viewDidLayoutSubviews {
     %orig;
     glassHeader((UIViewController *)self, SGRPlayerMenuWatch);
+    UIView *host = ((UIViewController *)self).viewIfLoaded;
+    if (!host) return;
+    static char kHandle;
+    UIView *handle = SGLazyChild(host, &kHandle, ^UIView *{
+        UIView *bar = [UIView new];
+        bar.userInteractionEnabled = NO;
+        bar.backgroundColor = [UIColor colorWithWhite:1 alpha:0.42];
+        bar.layer.cornerRadius = 2;
+        return bar;
+    });
+    if (handle.superview != host) [host addSubview:handle];
+    handle.frame = CGRectMake(round(CGRectGetMidX(host.bounds) - 30), 4, 60, 4);
 }
 %end
 

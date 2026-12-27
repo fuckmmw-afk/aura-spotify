@@ -43,6 +43,7 @@
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Pages.h"
 #import "Aura/UI/AUSettings.h"
+#import "Aura/UI/AUTypeLyrics.h"
 #import "SpotCloud/SpotCloud.h"
 
 static const CGFloat kRowHeight = 56;
@@ -83,7 +84,6 @@ static UIViewController *modSettingsPage(void) {
     [sections addObject:SGNotedSection(nil, @[
         SGRedesignedUIRow(),
         pageRow(@"Appearance", @"paintpalette.fill", UIColor.systemPurpleColor, ^UIViewController *{ return SGAppearancePage(); }),
-        pageRow(@"ИИ-эффекты", @"sparkles", UIColor.systemIndigoColor, ^UIViewController *{ return AUSettingsPage(); }),
         pageRow(@"SoundCloud", @"cloud.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SPCSettingsPage(); }),
         pageRow(@"Tab bar", @"rectangle.bottomthird.inset.filled", UIColor.systemGrayColor, ^UIViewController *{ return SGNavbarPage(); }),
     ], SGRestartNote)];
@@ -114,6 +114,29 @@ static UIViewController *modSettingsPage(void) {
         pageRow(@"Lyrics", @"quote.bubble.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGLyricsSettingsPage(); }),
         albums,
         artists,
+    ])];
+
+    [sections addObject:SGSection(@"Обложки и цвет", @[
+        pageRow(@"Живые обложки", @"cube.transparent", UIColor.systemBlueColor, ^UIViewController *{ return AUDepthPage(); }),
+        pageRow(@"Апскейл обложек", @"arrow.up.left.and.arrow.down.right", UIColor.systemTealColor, ^UIViewController *{ return AUUpscalePage(); }),
+        pageRow(@"Полноэкранная обложка", @"rectangle.portrait.fill", UIColor.systemIndigoColor, ^UIViewController *{ return AUFillPage(); }),
+        pageRow(@"Тема под трек", @"paintpalette.fill", UIColor.systemPurpleColor, ^UIViewController *{ return AUThemePage(); }),
+        pageRow(@"Тонкая настройка", @"slider.horizontal.3", UIColor.systemGrayColor, ^UIViewController *{ return AUTuningPage(); }),
+    ])];
+    [sections addObject:SGSection(@"Стили и синхронизация текста", @[
+        pageRow(@"Плакат", @"textformat.size", UIColor.systemRedColor, ^UIViewController *{ return AUPosterPage(); }),
+        pageRow(@"Печатная машинка", @"character.cursor.ibeam", UIColor.systemOrangeColor, ^UIViewController *{ return AUTypePage(); }),
+        pageRow(@"Распознавание слов", @"waveform", UIColor.systemPinkColor, ^UIViewController *{ return AUCaptionPage(); }),
+        pageRow(@"Тайминг на слух", @"ear.fill", UIColor.systemPurpleColor, ^UIViewController *{ return AUEarPage(); }),
+    ])];
+    [sections addObject:SGSection(@"Оформление экрана блокировки", @[
+        pageRow(@"Обложка экрана блокировки", @"lock.iphone", UIColor.systemBlueColor, ^UIViewController *{ return AUArtworkPage(); }),
+        pageRow(@"Текст экрана блокировки", @"text.quote", UIColor.systemPurpleColor, ^UIViewController *{ return AULockTypePage(); }),
+    ])];
+    [sections addObject:SGSection(@"Ресурсы Aura", @[
+        pageRow(@"Модели", @"cpu", UIColor.systemIndigoColor, ^UIViewController *{ return AUModelsPage(); }),
+        pageRow(@"Кеш", @"externaldrive.fill", UIColor.systemGrayColor, ^UIViewController *{ return AUCachePage(); }),
+        pageRow(@"Нагрузка и диагностика", @"gauge.with.dots.needle.67percent", UIColor.systemOrangeColor, ^UIViewController *{ return AUDiagnosticsPage(); }),
     ])];
 
     // Sing and the audio effects work on the sound, so both looks have them; Audio effects says how many are on.

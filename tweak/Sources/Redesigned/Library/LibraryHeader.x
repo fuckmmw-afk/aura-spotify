@@ -49,6 +49,7 @@
 #import "Core/SGSpotifyBuild.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Library.h"
+#import "MusicLibrary.h"
 #import "Redesigned/ContextMenu/SGRContextMenuRows.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Search/Search.h"
@@ -64,7 +65,7 @@ static char kDownloadsKey, kRecentsKey, kSearchKey, kPlusKey, kHeaderTitleKey;
 static char kRoundGlassKey;
 static char kBackKey, kMenuKey, kFolderPlusKey, kPlayKey, kPauseKey, kFolderTitleKey;
 static char kChipsKey, kChipGlassKey;
-static char kHeaderFadeKey;
+static char kHeaderFadeKey, kDirectoryKey;
 
 static void vanish(UIView *view) {
     if (!view) return;
@@ -152,7 +153,7 @@ static NSMutableArray<UIView *> *controlsIn(UIView *header, NSArray<NSString *> 
 // Puts the controls at the header's trailing edge, the last of them flush against it and each keeping the width
 // it has, and answers where the leading edge of the first of them fell.
 static CGFloat placeTrailing(UIView *header, NSArray<UIView *> *controls) {
-    CGFloat right = header.bounds.size.width - kRowInset;
+    CGFloat right = header.bounds.size.width - (objc_getAssociatedObject(header, &kDirectoryKey) ? 70 : kRowInset);
     for (UIView *control in controls.reverseObjectEnumerator) {
         CGFloat width = control.bounds.size.width;
         // The center is where Auto Layout put the control, whatever transform is on it; its frame is not.
@@ -257,6 +258,8 @@ static NSArray<UIView *> *placeRoot(UIView *header) {
         return isFace(view) && view.bounds.size.width > 1;
     });
     if (face) [trailing addObject:face];
+    SGRMusicLibrary *directory = objc_getAssociatedObject(header, &kDirectoryKey);
+    [directory prepareControls:trailing plus:plus];
     if (!trailing.count || !textIn(spotifyTitle).length) return trailing;
 
     CGFloat leading = placeTrailing(header, trailing);
@@ -274,7 +277,8 @@ static NSArray<UIView *> *placeRoot(UIView *header) {
     }
 
     CGRect row = SGFrameIn(trailing.firstObject, header);
-    layoutTitle(header, spotifyTitle, SGRSideMargin, leading, CGRectGetMidY(row));
+    layoutTitle(header, spotifyTitle, 20, leading, CGRectGetMidY(row));
+    [directory placeToggleAt:CGRectGetMidY(row)];
     for (UIView *control in trailing) watchRow(control.superview, header, placeRoot);
     return trailing;
 }
@@ -498,6 +502,11 @@ static char kUnderHeaderKey, kListKey, kReserveKey, kWrittenInsetKey, kWrittenIn
 // the header in page coordinates, not the height captured on the first page pass.
 static CGFloat libraryHeaderReserve(UIView *page, UIView *header, CGFloat fallback) {
     CGFloat reserve = 0;
+    SGRMusicLibrary *directory = objc_getAssociatedObject(header, &kDirectoryKey);
+    if (directory && !directory.expanded && directory.filters) {
+        CGFloat start = CGRectGetMinY(SGFrameIn(directory.filters, page));
+        if (start > 0 && start < 240) return start + 6 - directory.frame.origin.y;
+    }
     UIView *filters = childNamed(header, @"YourLibraryHeaderContentFiltersView");
     if (filters && filters.bounds.size.height > 1) {
         CGFloat bottom = CGRectGetMaxY([filters convertRect:filters.bounds toView:page]);
@@ -511,7 +520,7 @@ static CGFloat libraryHeaderReserve(UIView *page, UIView *header, CGFloat fallba
 }
 
 static void reconcileLibraryHeaderInset(UIScrollView *list, CGFloat reserve) {
-    if (reserve < 1 || reserve >= 260) return;
+    if (reserve < 1 || reserve >= 480) return;
     NSNumber *saved = objc_getAssociatedObject(list, &kReserveKey);
     NSNumber *written = objc_getAssociatedObject(list, &kWrittenInsetKey);
     UIEdgeInsets inset = list.contentInset;
@@ -524,7 +533,7 @@ static void reconcileLibraryHeaderInset(UIScrollView *list, CGFloat reserve) {
     // Spotify may write an absolute top inset again after our page pass. In
     // that case restore the missing space, not another full header height.
     CGFloat target = MAX(inset.top, minimumTop);
-    if (ownsInset && atRest)
+    if (ownsInset && (atRest || reserve < saved.doubleValue))
         target = MAX(minimumTop, inset.top + reserve - saved.doubleValue);
     if (fabs(target - inset.top) > 0.5) {
         inset.top = target;
@@ -558,8 +567,18 @@ static void showListBehindHeader(UIView *page, UIView *header) {
     NSNumber *raised = objc_getAssociatedObject(list, &kUnderHeaderKey);
     CGFloat shift = content.frame.origin.y;
     if (shift < -0.5 || shift > 200) return;
+    if (SGClassEndsWith(header.class, @"YourLibraryHeaderView") && header.bounds.size.width > 250) {
+        UIView *filters = childNamed(header, @"YourLibraryHeaderContentFiltersView");
+        SGRMusicLibrary *directory = (SGRMusicLibrary *)SGLazyChild(header, &kDirectoryKey, ^UIView *{
+            return [SGRMusicLibrary new];
+        });
+        directory.page = page;
+        directory.header = header;
+        directory.filters = filters;
+        [directory placeIn:list];
+    }
     CGFloat reserve = libraryHeaderReserve(page, header, raised ? raised.doubleValue : shift);
-    if (reserve < 1 || reserve >= 260) return;
+    if (reserve < 1 || reserve >= 480) return;
 
     if (!raised) objc_setAssociatedObject(list, &kUnderHeaderKey, @(shift), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (shift > 0.5) {
@@ -708,6 +727,15 @@ static void layoutFolder(UIView *page) {
               childNamed(header, @"YourLibraryHeaderContentFiltersView") ? @"Spotify's" : @"not found");
     }
 }
+
+// Let the first category receive taps through the empty filters band.
+%hook _TtC28YourLibrary_YourLibraryXImpl21YourLibraryHeaderView
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    SGRMusicLibrary *directory = objc_getAssociatedObject(self, &kDirectoryKey);
+    if (directory && !directory.expanded && directory.filters && point.y >= CGRectGetMinY(directory.filters.frame)) return NO;
+    return %orig;
+}
+%end
 
 %hook _TtC28YourLibrary_YourLibraryXImpl15YourLibraryView
 - (void)layoutSubviews {

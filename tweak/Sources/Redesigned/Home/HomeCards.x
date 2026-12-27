@@ -29,7 +29,7 @@ static void roundCover(UIView *card) {
     if (holder.bounds.size.width < kCoverMinWidth) return;
     for (UIView *sub in holder.subviews) {
         if (![sub isKindOfClass:UIImageView.class]) continue;
-        roundCorners(sub, SGRRadiusCover);
+        roundCorners(sub, 7);
         if (!sub.layer.masksToBounds) sub.layer.masksToBounds = YES;
     }
 }

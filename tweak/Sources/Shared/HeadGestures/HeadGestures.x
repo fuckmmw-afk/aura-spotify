@@ -59,6 +59,8 @@ static NSMutableDictionary<NSString *, void (^)(CMDeviceMotion *)> *sg_listeners
 static NSArray<void (^)(CMDeviceMotion *)> *sg_queueListeners;                     // their handlers, on sg_queue
 static __weak id sg_platform;
 
+id SGTrackCollectionPlatform(void) { return sg_platform; }
+
 #pragma mark - the collection platform
 
 // Spotify's platforms wrap one another, so the one kept can change often: logged once per class.

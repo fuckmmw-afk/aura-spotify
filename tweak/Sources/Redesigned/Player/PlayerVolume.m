@@ -21,6 +21,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Player.h"
+#import "MusicGeometry.h"
 
 // The row's height (the touch area) and the glyphs' point size and gap to the track.
 static const CGFloat kRowHeight = 32, kGlyphSize = 13, kGlyphGap = 10;
@@ -853,6 +854,10 @@ static void settle(UIView *stack, UIView *row, BOOL moved, CGRect frame) {
     });
 }
 
+UIView *SGRPlayerVolumeView(UIView *stack) {
+    return objc_getAssociatedObject(stack, &kVolumeKey);
+}
+
 BOOL SGRPlayerPlaceVolume(UIView *stack, UIView *controls, UIView *row, CGFloat margin) {
     SGRVolumeRow *volume = objc_getAssociatedObject(stack, &kVolumeKey);
     if (!SGRPlayerVolumeOn() || !controls) {
@@ -887,6 +892,11 @@ BOOL SGRPlayerPlaceVolume(UIView *stack, UIView *controls, UIView *row, CGFloat 
     CGFloat below = [row convertPoint:CGPointMake(CGRectGetMidX(row.bounds), CGRectGetMidY(row.bounds)) toView:stack].y - kGlyphsHalf;
     CGFloat height = kRowHeight, room = below - above;
     CGRect frame = CGRectMake(margin, round((above + below - height) / 2), MAX(0, stack.bounds.size.width - 2 * margin), height);
+    if (stack.transform.ty < -1 && [stack.accessibilityIdentifier isEqual:@"npv.bottomStackView"]) {
+        SGRMusicGeometry metric = SGRMusicPlayerGeometry(stack.superview.bounds.size.height, stack.window.safeAreaInsets.bottom);
+        CGFloat y = [stack convertPoint:CGPointMake(0, metric.volume) fromView:stack.superview].y;
+        frame.origin.y = round(MIN(below - height, MAX(above, y - height / 2)));
+    }
     BOOL moved = !CGRectEqualToRect(volume.frame, frame);
     if (moved) volume.frame = frame;
     settle(stack, row, moved, frame);

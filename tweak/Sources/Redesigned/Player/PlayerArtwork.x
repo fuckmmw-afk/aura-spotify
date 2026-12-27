@@ -59,7 +59,18 @@ static void scaleCover(UIView *tilt, CGFloat scale) {
     UIView *cover = coverIn(tilt);
     if (!cover) return;
     SGRShadowPlate *plate = SGRShadowPlateIn(tilt, &kPlateKey);
-    CGAffineTransform transform = CGAffineTransformMakeScale(scale, scale);
+    // Leave the full-screen Canvas and Fill layers untouched. A square
+    // fallback cover fits between the header and the raised track title.
+    CGFloat dy = 0;
+    UIWindow *window = tilt.window;
+    CGSize screen = window.bounds.size;
+    if (screen.height >= 730 && screen.height > screen.width &&
+        tilt.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular && tilt.bounds.size.width > 200) {
+        CGFloat side = MIN(screen.width * 0.73, screen.height * 0.335);
+        scale *= MIN(1, side / tilt.bounds.size.width);
+        dy = -round(screen.height * 0.055);
+    }
+    CGAffineTransform transform = CGAffineTransformMake(scale, 0, 0, scale, 0, dy);
     cover.transform = transform;
     plate.transform = transform;
 }
@@ -95,7 +106,8 @@ CGRect SGRPlayerCoverFrameIn(UIView *host) {
 }
 
 CGFloat SGRPlayerCoverScale(void) {
-    return currentScale();
+    UIView *cover = coverIn(showingTilt());
+    return cover ? cover.transform.a : currentScale();
 }
 
 CGRect SGRPlayerArtworkAreaIn(UIView *host) {

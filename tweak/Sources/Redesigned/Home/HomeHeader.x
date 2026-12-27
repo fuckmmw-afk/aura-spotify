@@ -1404,7 +1404,7 @@ static void layoutHeader(UIViewController *page) {
 
     CGFloat trailing = pillLeading - SGRGrid;
     CGFloat height = ceil(font.lineHeight);
-    CGRect frame = CGRectMake(SGRSideMargin, round(CGRectGetMidY(untransformed(stack)) - height / 2), MAX(0, trailing - SGRSideMargin), height);
+    CGRect frame = CGRectMake(20, round(CGRectGetMidY(untransformed(stack)) - height / 2), MAX(0, trailing - 20), height);
     place(title, frame);
     follow(view);
 

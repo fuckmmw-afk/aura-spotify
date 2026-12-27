@@ -494,7 +494,7 @@ static char kTextKey;
     self.accessibilityElementsHidden = YES;
     _title = [SGMarqueeLabel new];
     _title.textColor = SGRMusicInk();
-    _title.font = SGRFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, UIContentSizeCategoryLarge);
+    _title.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     _artists = [SGMarqueeLabel new];
     _artists.textColor = SGRMusicDetail();
     _artists.font = SGRFont(UIFontTextStyleFootnote, UIFontWeightRegular, UIContentSizeCategoryLarge);

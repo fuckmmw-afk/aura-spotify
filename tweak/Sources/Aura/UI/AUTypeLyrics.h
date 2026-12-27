@@ -1,4 +1,4 @@
-// «Печатная машинка»: Taurus's lyrics as a lyric video types them. Only the line being sung, in Gagalin (narrowed,
+// «Печатная машинка»: Taurus's lyrics as a lyric video types them. Only the line being sung, in SF Pro (narrowed,
 // near white, tinted and glowing in the cover's colour), typed letter by letter in time with the voice behind a thin
 // cursor; each new letter comes in blurred and smeared and settles. The text is justified across the width and set as
 // big as fits a box: as it grows it wraps and shrinks, the letters snap to their new places with a little overshoot,
@@ -61,7 +61,10 @@ BOOL AUTypeLockTestClip(NSURL *file, NSURL *_Nullable background, NSArray *sourc
 void AUTypeLyricsStart(void);
 // A SGRKaraokeView laid out or moved to a window (Hooks/AUHooks.x).
 void AUTypeLyricsKaraokeLaidOut(UIView *karaoke);
-NSArray *AUTypeLyricsRows(void);   // SGModRow, for Aura's page
+UIViewController *AUTypePage(void);
+UIViewController *AUCaptionPage(void);
+UIViewController *AUEarPage(void);
+UIViewController *AUPosterPage(void);
 
 // The typeface itself, at a size, narrowed as the lyrics set it.
 CTFontRef _Nullable AUTypeFont(CGFloat size) CF_RETURNS_NOT_RETAINED;
