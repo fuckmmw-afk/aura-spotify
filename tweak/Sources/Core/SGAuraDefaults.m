@@ -15,6 +15,7 @@ __attribute__((constructor(101))) static void SGRegisterAuraDefaults(void) {
         @"spotifyglass.redesign": @YES,
         @"spotifyglass.redesign.accent": @0xFA2D48,
         @"spotifyglass.redesign.tabbar.accent": @YES,
+        @"spotifyglass.redesign.hide.barConnect": @YES,
         @"spotifyglass.redesign.fullBleedCovers": @NO,
         @"spotifyglass.redesign.artist.logo": @NO,
         @"spotifyglass.redesign.home.playingColor": @NO,

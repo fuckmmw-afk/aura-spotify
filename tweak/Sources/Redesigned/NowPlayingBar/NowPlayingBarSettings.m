@@ -6,6 +6,13 @@
 #import "NowPlayingBar.h"
 
 NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
+    if (SGRClassicTabBar()) {
+        return @[
+            SGSwitchRow(@"Music controls", @"Play and Next on the mini player. Hold Next to save.", SGRKeyMusicTransport),
+            SGHideRow(@"Hide the device button", @"On the full now playing bar", SGRHideBarConnect),
+            SGKillRow(@"Hide the like button", @"ios-feature-nowplayingbar.add_button"),
+        ];
+    }
     // The tab bar reads the switch as each scroll goes; a bar minimized when it goes off grows back at once.
     SGModRow *minimize = SGSwitchRow(@"Apple Music style", @"Between two tabs as a page scrolls down", SGRKeyNavbarMinimize);
     minimize.changed = ^(BOOL on) {

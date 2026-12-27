@@ -6,6 +6,8 @@
 #import <UIKit/UIKit.h>
 
 @class SGModRow;
+#define SGRKeyMusicTransport @"spotifyglass.redesign.nowPlayingBar.musicTransport"
+void SGRMusicTransportIn(UIView *bar);
 
 #define SGRHideBarConnect @"spotifyglass.redesign.hide.barConnect"   // the device button on the card
 // The device button kept on the card in the minimized tab bar's row (NowPlayingBar.x), off unless set: by

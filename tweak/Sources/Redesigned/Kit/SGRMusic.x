@@ -59,7 +59,18 @@ static BOOL neutral(UIColor *color, CGFloat *value, CGFloat *alpha) {
 }
 
 static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
-    if (!v || depth > 30 || v.hidden || [v isKindOfClass:UIVisualEffectView.class]) return;
+    if (!v || depth > 30 || v.hidden) return;
+    if ([v isKindOfClass:UIVisualEffectView.class]) {
+        // Only the small blur panes created by Aura. Never enter UIKit's effect tree.
+        static char adapted;
+        UIVisualEffectView *pane = (UIVisualEffectView *)v;
+        if (SGRMusicLight() && !pane.userInteractionEnabled && pane.bounds.size.height <= 52 &&
+            [pane.effect isKindOfClass:UIBlurEffect.class] && !objc_getAssociatedObject(pane, &adapted)) {
+            objc_setAssociatedObject(pane, &adapted, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            pane.effect = SGRMusicBlur();
+        }
+        return;
+    }
     if ([v.accessibilityIdentifier isEqualToString:@"Components.UI.CategoryCardBrowse"] ||
         [v isKindOfClass:UISegmentedControl.class] || SGClassNamed(v.class, @"ChipView")) return;
     BOOL light = SGRMusicLight();

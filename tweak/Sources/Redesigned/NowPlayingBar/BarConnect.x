@@ -20,7 +20,7 @@ static void hideConnectButton(UIView *bar) {
         if (insideClass(v, @"InformationContainer")) return;
         UIView *item = v;
         while (item.superview && ![item.superview isKindOfClass:UIStackView.class]) item = item.superview;
-        if (item.superview && !item.hidden) item.hidden = YES;
+        if ([item.superview isMemberOfClass:UIStackView.class] && !item.hidden) item.hidden = YES;
     });
 }
 

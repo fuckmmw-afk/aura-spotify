@@ -275,7 +275,7 @@ typedef struct {
     if (!self) return nil;
     self.hidden = YES;
     _focus = _openBreak = -1;
-    _margin = SGKaraokeMargin;
+    _margin = SG_AURA_CLASSIC ? 28 : SGKaraokeMargin;
     [self takeLook];
     _shown = [NSMutableDictionary dictionary];
     _sightArrangement = NSUIntegerMax;

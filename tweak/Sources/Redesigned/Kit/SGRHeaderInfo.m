@@ -6,6 +6,7 @@
 #import "SGRGlass.h"
 #import "SGRRestyle.h"
 #import "SGRTokens.h"
+#import "SGRAccent.h"
 
 const CGFloat SGRHeaderInfoBottom = 14;
 const CGFloat SGRHeaderInfoTitleRise = 56;
@@ -445,7 +446,7 @@ static char kInfoGlassKey, kInfoDimKey;
     }
     if (shuffle) [_shuffle feedFrom:shuffle];
     if (play) {
-        _play.contentColor = SGRAccent();
+        _play.contentColor = SGRAccentRGB() == SGAppleMusicRed ? SGRAccent() : (playColor ?: UIColor.blackColor);
         [_play feedFrom:play];
     }
     // Another of Spotify's buttons in the trailing place (save becoming download once the playlist is saved) is
@@ -487,7 +488,7 @@ static char kInfoGlassKey, kInfoDimKey;
         _roundPlay.source = play;
         [self playingStateChanged];
     }
-    _roundPlay.glyphColor = SGRAccent();
+    _roundPlay.glyphColor = SGRAccentRGB() == SGAppleMusicRed ? SGRAccent() : (playColor ?: UIColor.blackColor);
     BOOL hide = play == nil;
     if (_roundPlay.hidden != hide) {
         _roundPlay.hidden = hide;

@@ -39,6 +39,8 @@
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Search/Search.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Kit/SGRMusic.h"
+#import "Redesigned/Kit/SGRTokens.h"
 #import "Pages.h"
 #import "Aura/UI/AUSettings.h"
 #import "SpotCloud/SpotCloud.h"
@@ -204,12 +206,18 @@ static UIViewController *modSettingsPage(void) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    _title.font = SGSpotifyListFont(self.drawer);
+    if (SGRedesignedUI()) {
+        _title.font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
+        _title.textColor = SGRMusicInk();
+        _icon.tintColor = SGRAccent();
+        _chevron.tintColor = SGRMusicDetail();
+        _chevron.hidden = NO;
+    } else _title.font = SGSpotifyListFont(self.drawer);
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height, lead = self.drawer ? 4 : 0;
     _icon.frame = CGRectMake(12 + lead, (height - 24) / 2, 24, 24);
     _title.frame = CGRectMake(48 + lead, 0, width - 96, height);
     _chevron.frame = CGRectMake(width - 24, (height - 12) / 2, 12, 12);
-    _chevron.hidden = self.drawer;
+    _chevron.hidden = self.drawer && !SGRedesignedUI();
 }
 
 - (void)setHighlighted:(BOOL)highlighted {

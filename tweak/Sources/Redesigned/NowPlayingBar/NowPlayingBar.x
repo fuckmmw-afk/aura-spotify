@@ -831,6 +831,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     sg_trackFrame = card || strip ? trackFrame(bar, card, strip, stripFrame, container.view, &stripAbove) : CGRectNull;
     placeInline(container);
     SGRPlayerAppleMiniConnectIn(bar);
+    SGRMusicTransportIn(bar);
     CGRect frame = trackFrame(bar, card, strip, stripFrame, container.view, &stripAbove);
     if (CGRectIsNull(frame)) return;
 

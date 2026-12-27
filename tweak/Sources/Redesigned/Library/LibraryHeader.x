@@ -364,7 +364,20 @@ static void unclipChip(UIView *chip) {
 static void glassChip(UIView *chip) {
     unclipChip(chip);
     UIView *fill = chipFill(chip, objc_getAssociatedObject(chip, &kChipGlassKey));
-    SGRGlassChip(chip, fill, fill && !isClearChip(chip) && chipIsSelected(fill), &kChipGlassKey);
+    BOOL selected = fill && !isClearChip(chip) && chipIsSelected(fill);
+    SGRGlassChip(chip, fill, selected, &kChipGlassKey);
+    UIView *plate = objc_getAssociatedObject(chip, &kChipGlassKey);
+    if (!selected && plate && ![plate.backgroundColor isEqual:SGRMusicFill()])
+        plate.backgroundColor = SGRMusicFill();
+    CGColorRef paint = fill.layer.backgroundColor;
+    UIColor *ink = selected && paint ? SGRInkOnAccent([UIColor colorWithCGColor:paint]) : SGRMusicInk();
+    SGForEachView(chip, ^(UIView *view) {
+        if (![view isKindOfClass:UILabel.class]) return;
+        UILabel *label = (UILabel *)view;
+        if (![label.textColor isEqual:ink]) label.textColor = ink;
+        UIFont *font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+        if (![label.font isEqual:font]) label.font = font;
+    });
 }
 
 // Picking a filter makes the chips' collection lay them out again at new widths (the selected one grows, the
