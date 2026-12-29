@@ -279,3 +279,7 @@ NSUInteger AUVoiceCaptionRead(uint64_t *cursor, float *samples, NSUInteger capac
     *cursor += count;
     return count;
 }
+
+uint64_t AUVoiceAlignmentCursor(void) {
+    return atomic_load_explicit(&gWritten, memory_order_acquire);
+}

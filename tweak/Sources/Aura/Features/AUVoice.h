@@ -31,3 +31,6 @@ void AUVoiceSetSensitivity(double sensitivity);
 uint64_t AUVoiceOnsetCount(void);   // since launch, for the settings' stat
 
 NS_ASSUME_NONNULL_END
+
+// A second reader of the active ear, without acquiring the caption switch.
+uint64_t AUVoiceAlignmentCursor(void);

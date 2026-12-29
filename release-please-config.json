@@ -4,7 +4,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "package-name": "vitrine",
+      "package-name": "aura-spotify",
       "include-component-in-tag": false,
       "bump-minor-pre-major": true,
       "changelog-sections": [
@@ -39,10 +39,7 @@
           "section": "Docs",
           "hidden": true
         }
-      ],
-      "versioning": "prerelease",
-      "prerelease": true,
-      "prerelease-type": "beta"
+      ]
     }
   }
 }

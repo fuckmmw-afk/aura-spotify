@@ -13,6 +13,7 @@
 #import "Aura/Features/AUPipeline.h"
 #import "Aura/Features/AUVoice.h"
 #import "Aura/Features/AUCaptions.h"
+#import "Aura/Features/AUWordAlign.h"
 #import "Aura/UI/AULockScreen.h"
 #import "Aura/Core/AUTune.h"
 #import <AVFoundation/AVFoundation.h>
@@ -627,7 +628,9 @@ static const CGFloat kMeasureEm = 100;
 
 // When each letter of a line is typed, song ms: by the syllables heard (or remembered) where `hits` is given, else by
 // the source's words at no slower than the typing speed. Letters not yet due are INFINITY.
-static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSettings *set, double *times, NSUInteger count) {
+static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, const AUTSettings *set, double *times, NSUInteger count) {
+    double end = next ? MIN(next.start, line.end) : line.end;
+    double onset = 0, perLetter = 0;
     for (NSUInteger u = 0; u < count; u++) {
         AUTUnit *unit = line.units[u];
         if (hits) {
@@ -637,11 +640,21 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
                 continue;
             }
             NSUInteger first = line.syllableStarts[s].unsignedIntegerValue;
-            NSUInteger last = s + 1 < line.syllableStarts.count ? line.syllableStarts[s + 1].unsignedIntegerValue : count;
-            double per = MIN(set->speed, 220.0 / MAX(1, last - first));
-            if (s + 1 < hits.count)
-                per = MIN(per, (hits[s + 1].doubleValue - hits[s].doubleValue) / MAX(1, last - first));
-            times[u] = MAX(line.start, hits[s].doubleValue + set->offset + per * (u - first));
+            if (u == first) {
+                NSUInteger n = line.syllableStarts.count;
+                NSUInteger last = s + 1 < n ? line.syllableStarts[s + 1].unsignedIntegerValue : count;
+                onset = hits[s].doubleValue;
+                BOOL estimated = line.timing == SGKaraokeTimingLine;
+                if (estimated) onset = AUSyllableDisplay(line.start, end, n, s, onset);
+                double duration = 220;
+                if (s + 1 < hits.count) {
+                    double following = hits[s + 1].doubleValue;
+                    if (estimated) following = AUSyllableDisplay(line.start, end, n, s + 1, following);
+                    duration = MIN(duration, MAX(0, following - onset));
+                }
+                perLetter = MIN(set->speed, duration / MAX(1, last - first));
+            }
+            times[u] = MAX(line.start, onset + set->offset + perLetter * (u - first));
         } else {
             double per = MIN((unit.wordEnd - unit.wordStart) / MAX(1, unit.wordLetters), set->speed);
             times[u] = unit.wordStart + per * unit.inWord;
@@ -1290,7 +1303,9 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
 
 @implementation AUTypeView {
     CADisplayLink *_link;
-    __weak NSArray *_sourceLines;
+    NSArray *_sourceLines;
+    __weak NSArray *_rawLines;
+    double _lastSongTime;
     NSArray<AUTLine *> *_lines;
     AUTypeEngine *_engine;
     AUTPosterView *_poster;
@@ -1367,6 +1382,19 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
         source = SGKaraokeDisplayLines(objectIvar(karaoke, "_track"));
         if (![source.firstObject isKindOfClass:SGLiveCaption.class]) return [self standDown];
     }
+    // A partial transcription must not roll the currently displayed word back.
+    // Adopt a revised timeline at a line boundary, on a seek or on first display.
+    NSArray *rawLines = source;
+    if (!live && !sample && set->ear) {
+        source = AUAlignedLines(objectIvar(karaoke, "_track"), source);
+        if (_active && rawLines == _rawLines && _lines.count && source != _sourceLines &&
+            clock >= _lastSongTime - 50 && clock - _lastSongTime < 500 &&
+            activeLine(_lines, clock) == activeLine(_lines, _lastSongTime) && source != rawLines) {
+            source = _sourceLines;
+        }
+    }
+    _rawLines = rawLines;
+    _lastSongTime = clock;
     if (source != _sourceLines) {
         _sourceLines = source;
         AUTLine *prior = _lines.firstObject;
@@ -1449,7 +1477,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
         ([tracker remembers:track line:line] || AUVoiceHearing() || [tracker heardInTrack:track line:line] > 0)) {
         hits = [tracker hitsForTrack:track line:line];
     }
-    typeTimes(line, hits, set, _times, MIN(line.units.count, (NSUInteger)512));
+    typeTimes(line, next, hits, set, _times, MIN(line.units.count, (NSUInteger)512));
 
     if (set->poster) {
         if (!_poster) {
@@ -1522,12 +1550,13 @@ static void listenInBackground(void) {
     BOOL viewing = now - tracker.lastViewTick < 0.3;
     // Lite mode in the background (or memory short): the ear rests.
     BOOL wanted = set->on && set->ear && (set->learn || viewing) && (viewing || !AUHoldBack());
+    AUAlignTick(wanted);
     if (!wanted || viewing) {
         if (!viewing) AUVoiceSetWanted(NO);
         return;
     }
     NSString *track = SGKaraokePlayingTrack();
-    NSArray *lines = track ? SGKaraokeLinesForTrack(track) : nil;
+    NSArray *lines = track ? AUAlignedLines(track, SGKaraokeLinesForTrack(track)) : nil;
     NSInteger ms = SGKaraokePositionMs();
     static __weak NSArray *typedFrom;
     static NSArray<AUTLine *> *typed;
@@ -1641,6 +1670,10 @@ UIViewController *AUEarPage(void) {
     SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Подстраивать печать слогов под звук в пределах строки", AUKeyTypeLyricsEar);
 
     addRow(ear, AURowSymbol(byEar, @"waveform"));
+    SGModRow *align = AURowSwitch(@"Синхронизация по словам", @"Сопоставлять текст с вокалом на iPhone и запоминать время строк и слов. Для потоков точнее со второго прослушивания.", AUAlignKey);
+    align.waitsOn = AUKeyTypeLyricsEar;
+    addRow(ear, align);
+    addRow(ear, AURowStat(@"Слова с таймингами", ^NSString *{ return AUAlignStatus(); }));
     SGModRow *learn = AURowSwitch(@"Учиться в фоне", @"Слушать и запоминать строки, даже когда текст не открыт", AUKeyTypeLyricsLearn);
     learn.waitsOn = AUKeyTypeLyricsEar;
     addRow(ear, learn);
@@ -1654,10 +1687,10 @@ UIViewController *AUEarPage(void) {
                 AUVoiceHearing() ? @"слушает" : AUVoiceInstalled() ? @"тишина" : @"звук не подключён",
                 (unsigned long)AUTTracker.shared.rememberedTracks];
     }));
-    SGModRow *forget = AURowAction(@"Забыть тайминги", @"Все запомненные строки услышатся заново", ^{ [AUTTracker.shared forget]; });
+    SGModRow *forget = AURowAction(@"Забыть тайминги", @"Все запомненные строки услышатся заново", ^{ [AUTTracker.shared forget]; AUAlignForget(); });
     forget.color = UIColor.systemRedColor;
     addRow(ear, forget);
-    addRow(sections, AUSection(@"На слух", ear, @"Звук только читается для анализа, в нём ничего не меняется. Анализ — около 100 маленьких FFT в секунду на отдельной очереди, пока открыт текст или включено «Учиться в фоне». Строка запоминается, если удалось услышать не менее 80 % слогов."));
+    addRow(sections, AUSection(@"На слух", ear, @"Распознавание работает локально при открытом Spotify. Проверенный файл Lossless анализируется заранее, поток — по ходу песни. Сохраняются только тайминги. Без разрешения iOS или при нехватке совпадений остаётся прежний режим."));
     return AUMakePage(@"Тайминг на слух", nil, sections, nil);
 
 }
@@ -1673,6 +1706,7 @@ void AUTypeLyricsWriteOutSwitches(void) {
     writeOut(AUKeyTypeLock);
     writeOut(AUKeyTypeLyrics);
     writeOut(AUKeyTypeLyricsEar);
+    writeOut(AUAlignKey);
     writeOut(AUCaptionKey);
     writeOut(AUKeyTheme);
 }
@@ -1853,7 +1887,7 @@ static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
     double times[512];
     AUTSettings set = plan.set;
     NSUInteger count = MIN(plan.line.units.count, (NSUInteger)512);
-    typeTimes(plan.line, plan.hits, &set, times, count);
+    typeTimes(plan.line, plan.next, plan.hits, &set, times, count);
     double step = 1000 / fps;
     for (double ms = plan.pageStart; ms < plan.clipStart - step / 2; ms += step) stepTo(engine, plan, times, ms, 1 / fps);   // a later stretch: typed up to it
 
@@ -1934,7 +1968,7 @@ static UIImage *lockPreview(AUTLockPlan *plan) {
     AUTSettings set = plan.set;
     double times[512];
     NSUInteger count = MIN(plan.line.units.count, (NSUInteger)512);
-    typeTimes(plan.line, plan.hits, &set, times, count);
+    typeTimes(plan.line, plan.next, plan.hits, &set, times, count);
     for (double ms = plan.pageStart; ms <= plan.clipStart; ms += 1000.0 / 24) stepTo(engine, plan, times, ms, 1.0 / 24);
     CGImageRef background = NULL;
     if (plan.background) {
@@ -2044,6 +2078,7 @@ static void lockTick(void) {
             });
         }
         NSArray *source = SGKaraokeLinesForTrack(track);
+        if (settings()->ear) source = AUAlignedLines(track, source);
         static __weak NSArray *typedFrom;
         static NSArray<AUTLine *> *typed;
         if (source != typedFrom) {

@@ -35,3 +35,12 @@ static inline AUSyllableWindow AUSyllableSlot(double start, double end, size_t c
     double deadline = fmin(limit, fmax(floorTime, target + late));
     return (AUSyllableWindow){fmax(floorTime, target - early), deadline};
 }
+
+// Detection can follow an early cluster of peaks. Presentation must not inherit
+// their cumulative lead. Apply the same guard to live and replayed detections.
+static inline double AUSyllableDisplay(double start, double end, size_t count,
+                                       size_t index, double hit) {
+    if (!count || end <= start || !index) return hit;
+    double period = (end - start) / count;
+    return fmax(hit, start + period * index - fmin(90, period * .35));
+}
