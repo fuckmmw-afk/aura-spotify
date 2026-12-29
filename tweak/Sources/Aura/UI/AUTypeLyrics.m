@@ -1,5 +1,6 @@
 #import "Aura/Core/AULite.h"
 #import "AUTypeLyrics.h"
+#import "AUSyllableClock.h"
 #import <CoreText/CoreText.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -375,7 +376,7 @@ static NSInteger activeLine(NSArray<AUTLine *> *lines, double clock) {
 }
 
 static NSString *lineKey(AUTLine *line) {
-    return [NSString stringWithFormat:@"%.0f", line.start];
+    return [NSString stringWithFormat:@"%.0f:%.0f:%ld", line.start, line.end, (long)line.timing];
 }
 
 #pragma mark - the ear's memory: when each syllable was sung
@@ -429,6 +430,7 @@ static NSURL *memoryURL(void) {
     _memory = [NSMutableDictionary dictionary];
     _order = [NSMutableArray array];
     NSDictionary *tracks = [saved[@"tracks"] isKindOfClass:NSDictionary.class] ? saved[@"tracks"] : nil;
+    if (![saved[@"version"] isEqual:@2]) return self;
     for (NSString *track in saved[@"order"]) {
         NSDictionary *lines = tracks[track];
         if (![lines isKindOfClass:NSDictionary.class]) continue;
@@ -464,7 +466,7 @@ static NSURL *memoryURL(void) {
         }
         // Freeze both dictionary levels before handing them to the writer.
         NSDictionary *tracks = [[NSDictionary alloc] initWithDictionary:self->_memory copyItems:YES];
-        NSDictionary *plist = @{@"order": [self->_order copy], @"tracks": tracks};
+        NSDictionary *plist = @{@"version": @2, @"order": [self->_order copy], @"tracks": tracks};
         dispatch_async(self->_storage, ^{
             [plist writeToURL:memoryURL() atomically:YES];
         });
@@ -493,7 +495,7 @@ static NSURL *memoryURL(void) {
 
 - (void)finishLine {
     NSUInteger n = _line.syllableStarts.count;
-    if (_line && !_late && n >= 2 && _hits.count == n && _heard * 10 >= n * 6 && _track.length) {
+    if (_line && !_late && n >= 2 && _hits.count == n && _heard * 5 >= n * 4 && _track.length) {
         NSMutableArray *offsets = [NSMutableArray arrayWithCapacity:n];
         for (NSNumber *hit in _hits) [offsets addObject:@(round(hit.doubleValue - _line.start))];
         NSMutableDictionary *lines = _memory[_track];
@@ -508,15 +510,6 @@ static NSURL *memoryURL(void) {
     _hits = nil;
     _heard = 0;
     _late = NO;
-}
-
-- (void)hit:(NSUInteger)count at:(double)ms heard:(BOOL)heard {
-    NSUInteger n = _line.syllableStarts.count;
-    for (NSUInteger i = 0; i < count && _hits.count < n; i++) {
-        double last = _hits.lastObject ? _hits.lastObject.doubleValue : -INFINITY;
-        [_hits addObject:@(MAX(ms, last))];
-        if (heard) _heard++;
-    }
 }
 
 - (void)tickTrack:(NSString *)track lines:(NSArray<AUTLine *> *)lines clock:(double)clock now:(CFTimeInterval)now {
@@ -547,23 +540,39 @@ static NSURL *memoryURL(void) {
     const AUTSettings *set = settings();
     if (!set->earWords && _line.timing == 0) return;   // the source times every word
     AUTLine *next = index + 1 < (NSInteger)lines.count ? lines[(NSUInteger)index + 1] : nil;
-    double until = next ? next.start : MAX(_line.end, _line.start + 2000) + 500;
-    double span = MAX(800, until - _line.start - 500);
+    double end = _line.end;
+    if (end <= _line.start) end = next ? next.start : _line.start + 2000;
+    if (next) end = MIN(end, next.start);
+    if (end <= _line.start) return;
     NSUInteger n = _line.syllableStarts.count;
-    for (NSUInteger i = 0; i < count; i++) {
-        double ms = clock - (now - heard[i]) * 1000 + set->offset;
-        if (ms < _line.start - 250 || ms >= until - 250 || _hits.count >= n) continue;
-        double expected = n * (ms - _line.start) / span;
-        if (_hits.count + 1 > expected * 1.5 + 2) continue;   // far ahead of the line: an instrument
-        NSUInteger step = _hits.count + 1 < expected - 1.5 ? 2 : 1;   // behind: two syllables sung as one rise
-        [self hit:step at:MAX(ms, _line.start) heard:YES];
+    NSUInteger i = 0;
+    while (_hits.count < n) {
+        NSUInteger slot = _hits.count;
+        double anchor = NAN;
+        if (_line.timing == 0) {
+            AUTUnit *unit = _line.units[_line.syllableStarts[slot].unsignedIntegerValue];
+            if (unit.wordStart >= _line.start && unit.wordStart < end) {
+                // Keep later syllables inside their source word even after a long pause.
+                double fraction = (double)unit.inWord / MAX(1, unit.wordLetters);
+                anchor = unit.wordStart + fraction * (MIN(unit.wordEnd, end) - unit.wordStart);
+            }
+        }
+        double last = _hits.lastObject.doubleValue;
+        AUSyllableWindow window = AUSyllableSlot(_line.start, end, n, slot, last, anchor);
+        // Process a batch in timestamp order. A late rise belongs to a later slot.
+        double ms = i < count ? clock - (now - heard[i]) * 1000 : INFINITY;
+        if (ms < window.earliest) {
+            i++;
+            continue;
+        }
+        if (ms <= window.deadline) {
+            [_hits addObject:@(ms)];
+            _heard++;
+            i++;
+        } else if (clock >= window.deadline) {
+            [_hits addObject:@(window.deadline)];
+        } else break;
     }
-    // Never far behind: two and a half syllables at most, the first one in a third of a second, all by the next line.
-    double expected = n * (clock - _line.start) / span;
-    NSInteger behind = (NSInteger)floor(expected - 2.5) - (NSInteger)_hits.count;
-    if (behind > 0) [self hit:(NSUInteger)behind at:clock heard:NO];
-    if (!_hits.count && clock >= _line.start + 350) [self hit:1 at:clock heard:NO];
-    if (clock >= until - 250) [self hit:n at:clock heard:NO];
 }
 
 @end
@@ -630,7 +639,9 @@ static void typeTimes(AUTLine *line, NSArray<NSNumber *> *hits, const AUTSetting
             NSUInteger first = line.syllableStarts[s].unsignedIntegerValue;
             NSUInteger last = s + 1 < line.syllableStarts.count ? line.syllableStarts[s + 1].unsignedIntegerValue : count;
             double per = MIN(set->speed, 220.0 / MAX(1, last - first));
-            times[u] = hits[s].doubleValue + per * (u - first);
+            if (s + 1 < hits.count)
+                per = MIN(per, (hits[s + 1].doubleValue - hits[s].doubleValue) / MAX(1, last - first));
+            times[u] = MAX(line.start, hits[s].doubleValue + set->offset + per * (u - first));
         } else {
             double per = MIN((unit.wordEnd - unit.wordStart) / MAX(1, unit.wordLetters), set->speed);
             times[u] = unit.wordStart + per * unit.inWord;
@@ -1627,7 +1638,7 @@ UIViewController *AUCaptionPage(void) {
 UIViewController *AUEarPage(void) {
     NSMutableArray *sections = [NSMutableArray array];
     NSMutableArray *ear = [NSMutableArray array];
-    SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Слоги слышатся в самом треке, каждый печатает следующий слог строки", AUKeyTypeLyricsEar);
+    SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Подстраивать печать слогов под звук в пределах строки", AUKeyTypeLyricsEar);
 
     addRow(ear, AURowSymbol(byEar, @"waveform"));
     SGModRow *learn = AURowSwitch(@"Учиться в фоне", @"Слушать и запоминать строки, даже когда текст не открыт", AUKeyTypeLyricsLearn);
@@ -1637,7 +1648,7 @@ UIViewController *AUEarPage(void) {
     words.waitsOn = AUKeyTypeLyricsEar;
     addRow(ear, words);
     addSlider(ear, @"Чувствительность", @"Больше — слышит больше слогов (и шума)", AUKeyTypeLyricsSensitivity, 0.5, 2, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLyricsEar);
-    addSlider(ear, @"Сдвиг", @"Если буквы стабильно спешат (минус) или опаздывают", AUKeyTypeLyricsOffset, -400, 400, 10, 0, @"%+.0f мс", 1, AUKeyTypeLyricsEar);
+    addSlider(ear, @"Сдвиг", @"Если буквы спешат, ставьте плюс. Если опаздывают, минус", AUKeyTypeLyricsOffset, -400, 400, 10, 0, @"%+.0f мс", 1, AUKeyTypeLyricsEar);
     addRow(ear, AURowStat(@"Услышано", ^NSString *{
         return [NSString stringWithFormat:@"%llu слогов · %@ · запомнено треков: %lu", AUVoiceOnsetCount(),
                 AUVoiceHearing() ? @"слушает" : AUVoiceInstalled() ? @"тишина" : @"звук не подключён",
@@ -1646,7 +1657,7 @@ UIViewController *AUEarPage(void) {
     SGModRow *forget = AURowAction(@"Забыть тайминги", @"Все запомненные строки услышатся заново", ^{ [AUTTracker.shared forget]; });
     forget.color = UIColor.systemRedColor;
     addRow(ear, forget);
-    addRow(sections, AUSection(@"На слух", ear, @"Звук только читается для анализа, в нём ничего не меняется. Анализ — около 100 маленьких FFT в секунду на отдельной очереди, пока открыт текст или включено «Учиться в фоне». Строка, прослушанная целиком, запоминается для трека: в следующий раз печатается точно, и с перемоткой тоже."));
+    addRow(sections, AUSection(@"На слух", ear, @"Звук только читается для анализа, в нём ничего не меняется. Анализ — около 100 маленьких FFT в секунду на отдельной очереди, пока открыт текст или включено «Учиться в фоне». Строка запоминается, если удалось услышать не менее 80 % слогов."));
     return AUMakePage(@"Тайминг на слух", nil, sections, nil);
 
 }
@@ -2061,7 +2072,7 @@ static void lockTick(void) {
             p.line = l;
             p.next = n;
             p.index = i;
-            p.hits = set->ear && [AUTTracker.shared remembers:track line:l] ? [AUTTracker.shared hitsForTrack:track line:l] : nil;
+            p.hits = set->ear && (set->earWords || l.timing != 0) && [AUTTracker.shared remembers:track line:l] ? [AUTTracker.shared hitsForTrack:track line:l] : nil;
             p.pageStart = l.start - lead;
             p.clipStart = p.pageStart + seg * kLockSegmentMs;
             double end = n ? n.start - lead : l.end + set->hold * 1000;
