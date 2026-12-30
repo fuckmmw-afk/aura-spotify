@@ -33,7 +33,7 @@ jobs:
       - name: Check release version and lyric alignment
         run: |
           grep -Ex '[0-9]+[.][0-9]+[.][0-9]+' version.txt
-          for test in timing lead word-fit; do
+          for test in timing lead pace word-fit; do
             clang -std=c11 -Wall -Werror "harness/ear/$test.c" tweak/Sources/Aura/Features/AUWordFit.c -lm -o "$RUNNER_TEMP/$test"
             "$RUNNER_TEMP/$test"
           done

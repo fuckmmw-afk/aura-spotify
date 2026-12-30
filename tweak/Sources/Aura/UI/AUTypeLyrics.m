@@ -1,6 +1,7 @@
 #import "Aura/Core/AULite.h"
 #import "AUTypeLyrics.h"
 #import "AUSyllableClock.h"
+#import "AUWordPace.h"
 #import <CoreText/CoreText.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
@@ -191,6 +192,7 @@ static NSInteger integerOf(id object, NSString *key) {
 @end
 
 @interface AUTLine : NSObject
+@property (nonatomic) BOOL repaired;
 @property (nonatomic) double activation; // prefix maximum, including early backing vocals
 @property (nonatomic) double start, end;
 @property (nonatomic, copy) NSArray<AUTUnit *> *units;
@@ -262,6 +264,46 @@ static NSArray<NSNumber *> *syllablesOfWord(NSArray<NSString *> *w) {
         if (cut > starts.lastObject.unsignedIntegerValue) [starts addObject:@(cut)];
     }
     return starts;
+}
+
+// Estimate a replacement schedule only once, before the tracker starts.
+// A dash stays with the preceding word and never gets its own poster frame.
+static void repairPace(AUTLine *line, double next) {
+    if (line.timing == SGKaraokeTimingNone || line.units.count > 512 || !line.units.count) return;
+    double starts[512];
+    unsigned lengths[512];
+    NSUInteger first[513], n = 0;
+    for (NSUInteger i = 0; i < line.units.count;) {
+        AUTUnit *unit = line.units[i];
+        NSUInteger j = i;
+        unsigned length = 0;
+        while (j < line.units.count && line.units[j].word == unit.word) {
+            if ([line.units[j].text rangeOfCharacterFromSet:NSCharacterSet.alphanumericCharacterSet].location != NSNotFound)
+                length++;
+            j++;
+        }
+        if (length) {
+            starts[n] = unit.wordStart + (unit.wordEnd - unit.wordStart) * unit.inWord / MAX(1, unit.wordLetters);
+            lengths[n] = length;
+            first[n] = n ? i : 0;
+            n++;
+        }
+        i = j;
+    }
+    if (!AUWordPace(starts, lengths, n, line.end, next)) return;
+    first[n] = line.units.count;
+    for (NSUInteger w = 0; w < n; w++) {
+        for (NSUInteger j = first[w]; j < first[w+1]; j++) {
+            AUTUnit *unit = line.units[j];
+            unit.word = w;
+            unit.wordStart = starts[w];
+            unit.wordEnd = w+1 < n ? starts[w+1] : next;
+            unit.inWord = j - first[w];
+            unit.wordLetters = first[w+1] - first[w];
+        }
+    }
+    line.end = next;
+    line.repaired = YES;
 }
 
 // Taurus's SGKaraokeLine objects, read once per array.
@@ -360,6 +402,7 @@ static NSArray<AUTLine *> *typedLines(NSArray *lines) {
         typed.units = units;
         typed.syllableStarts = syllableStarts;
         typed.activation = out.count ? MAX(out.lastObject.activation, typed.start) : typed.start;
+        if (out.count) repairPace(out.lastObject, typed.start);
         [out addObject:typed];
     }
     return out;
@@ -537,7 +580,7 @@ static NSURL *memoryURL(void) {
         _hits = [NSMutableArray array];
         _late = seeked || clock > line.start + 600;
     }
-    if (!_line || [self remembers:track line:_line]) return;   // remembered: nothing to hear
+    if (!_line || _line.repaired || [self remembers:track line:_line]) return;   // remembered: nothing to hear
     const AUTSettings *set = settings();
     if (!set->earWords && _line.timing == 0) return;   // the source times every word
     AUTLine *next = index + 1 < (NSInteger)lines.count ? lines[(NSUInteger)index + 1] : nil;
@@ -629,6 +672,7 @@ static const CGFloat kMeasureEm = 100;
 // When each letter of a line is typed, song ms: by the syllables heard (or remembered) where `hits` is given, else by
 // the source's words at no slower than the typing speed. Letters not yet due are INFINITY.
 static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, const AUTSettings *set, double *times, NSUInteger count) {
+    if (line.repaired) hits = nil;
     double end = next ? MIN(next.start, line.end) : line.end;
     double onset = 0, perLetter = 0;
     for (NSUInteger u = 0; u < count; u++) {
@@ -1473,7 +1517,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     AUTLine *next = index + 1 < (NSInteger)_lines.count ? _lines[(NSUInteger)index + 1] : nil;
     NSArray<NSNumber *> *hits = nil;
     // By ear where the line is remembered, or the voice is heard now, or was heard in this line (a pause keeps it).
-    if (ear && (set->earWords || line.timing != 0) &&
+    if (ear && !line.repaired && (set->earWords || line.timing != 0) &&
         ([tracker remembers:track line:line] || AUVoiceHearing() || [tracker heardInTrack:track line:line] > 0)) {
         hits = [tracker hitsForTrack:track line:line];
     }

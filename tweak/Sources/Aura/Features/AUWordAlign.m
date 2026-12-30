@@ -35,7 +35,7 @@ static NSString *normalize(NSString *s) {
 
 static NSURL *folder(void) {
     return [[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject
-            URLByAppendingPathComponent:@"AuraWordTimes-v1" isDirectory:YES];
+            URLByAppendingPathComponent:@"AuraWordTimes-v2" isDirectory:YES];
 }
 
 static void save(void) {
@@ -68,29 +68,39 @@ static void rebuild(void) {
         if (line.timing==SGKaraokeTimingNone || !line.words.count) continue;
         NSUInteger base=cursor;
         cursor+=line.words.count;
-        NSMutableArray *offsets=[NSMutableArray array];
+        // A nearby line can have a very different error. Only use direct
+        // matches in this line as anchors, independent of recognition batches.
+        NSMutableArray<NSNumber *> *anchors=[NSMutableArray array];
         for (NSUInteger j=base;j<cursor;j++) {
             NSArray *point=points[@(j).stringValue];
-            if (point) [offsets addObject:point[0]];
+            if ([point[1] intValue]>=1000) [anchors addObject:@(j)];
         }
-        if (!offsets.count) continue;
-        [offsets sortUsingSelector:@selector(compare:)];
-        NSInteger shift=[offsets[offsets.count/2] integerValue];
+        if (anchors.count<MIN(2u,line.words.count)) continue;
         NSMutableArray<SGKaraokeWord *> *copy=[NSMutableArray array];
+        NSUInteger k=0;
         for (NSUInteger j=base;j<cursor;j++) {
             SGKaraokeWord *item=words[j], *w=[SGKaraokeWord new];
-            NSArray *point=points[@(j).stringValue];
-            NSInteger d=point ? [point[0] integerValue] : shift;
+            while (k+1<anchors.count && anchors[k+1].unsignedIntegerValue<=j) k++;
+            NSUInteger left=anchors[k].unsignedIntegerValue;
+            NSUInteger right=anchors[MIN(k+1,anchors.count-1)].unsignedIntegerValue;
+            NSInteger d=[points[@(left).stringValue][0] integerValue];
+            if (j>left && right>left && words[right].start>words[left].start) {
+                double fraction=(double)(item.start-words[left].start)/(words[right].start-words[left].start);
+                d+=lrint(MAX(0,MIN(1,fraction))*([points[@(right).stringValue][0] integerValue]-d));
+            }
             w.text=item.text;
             w.joined=item.joined;
             w.start=MAX(0,item.start+d);
             if (copy.count) {
-                w.start=MAX(w.start,copy.lastObject.start+1);
+                // Reject conflicting anchors instead of stacking words 1 ms apart.
+                NSInteger spacing=item.start-words[j-1].start;
+                if (w.start-copy.lastObject.start<MAX(1,MIN(85,spacing/2))) break;
                 copy.lastObject.end=MIN(copy.lastObject.end,w.start);
             }
             w.end=MAX(w.start+1,item.end+d);
             [copy addObject:w];
         }
+        if (copy.count!=line.words.count) continue;
         SGKaraokeLine *updated=line.copy;
         updated.words=copy;
         updated.start=copy.firstObject.start;
@@ -108,13 +118,16 @@ static void rebuild(void) {
         if (i>1) i-=2;
     }
     matched=0;
+    cursor=0;
     for (NSUInteger i=0;i<original.count;i++) {
-        if (out[i]!=original[i]) matched+=original[i].words.count;
+        if (original[i].timing==SGKaraokeTimingNone) continue;
+        for (NSUInteger j=0;j<original[i].words.count;j++,cursor++)
+            if (out[i]!=original[i] && [points[@(cursor).stringValue][1] intValue]>=1000) matched++;
     }
     prepared=matched ? out.copy : nil;
     complete=matched && matched==words.count && points.count==words.count;
     if (complete) for (NSArray *pair in points.allValues) {
-        if ([pair[1] intValue]<100) { complete=NO; break; }
+        if ([pair[1] intValue]<1100) { complete=NO; break; }
     }
 }
 
@@ -225,7 +238,11 @@ static void loadSong(NSString *track, NSArray *source) {
 
 void AUAlignForget(void) {
     loadSong(nil,nil);
-    if (storage) dispatch_async(storage, ^{ [NSFileManager.defaultManager removeItemAtURL:folder() error:nil]; });
+    if (storage) dispatch_async(storage, ^{
+        NSURL *dir=folder();
+        [NSFileManager.defaultManager removeItemAtURL:dir error:nil];
+        [NSFileManager.defaultManager removeItemAtURL:[dir.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"AuraWordTimes-v1"] error:nil];
+    });
 }
 
 NSString *AUAlignStatus(void) {
