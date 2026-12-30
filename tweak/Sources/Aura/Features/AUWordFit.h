@@ -3,5 +3,8 @@
 // IDs are interned normalized words. Zero marks punctuation or unknown tokens.
 // All timestamps are in song milliseconds. A zero score means no reliable fit.
 typedef struct { int id, ms, length; float confidence; } AUFitWord;
-typedef struct { int offset, score; } AUFitPoint;
+// heardIndex is one-based and zero for estimates.
+typedef struct { int offset, score, heardIndex; } AUFitPoint;
 int AUWordFit(const AUFitWord *ref, int n, const AUFitWord *heard, int m, AUFitPoint *result);
+// Shift estimated words after a sustained vocal, reserving room before the next anchor.
+int AUAfterHold(int estimate, int begin, int duration, int next, int remaining);

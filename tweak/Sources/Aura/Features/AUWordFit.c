@@ -74,7 +74,7 @@ int AUWordFit(const AUFitWord *r,int n,const AUFitWord *h,int m,AUFitPoint *out)
         if (support<3) continue;
         int d=match[i]>=0?h[match[i]].ms-r[i].ms:0;
         int direct=match[i]>=0 && abs(d-mid)<=420;
-        out[i]=(AUFitPoint){direct?d:mid,(direct?1000:0)+support};
+        out[i]=(AUFitPoint){direct?d:mid,(direct?1000:0)+support,direct?match[i]+1:0};
         used++;
     }
     // Interpolate between actual word matches, never through an instrumental gap.
@@ -91,4 +91,15 @@ int AUWordFit(const AUFitWord *r,int n,const AUFitWord *h,int m,AUFitPoint *out)
 done:
     free(back); free(row); free(delta); free(match);
     return used;
+}
+
+int AUAfterHold(int estimate, int begin, int duration, int next, int remaining) {
+    if (duration<=0 || duration>6000 || remaining<1 || estimate<begin) return estimate;
+    int delay=begin+duration-estimate;
+    if (next>0 && next<=estimate) return estimate;
+    if (next>begin) {
+        int room=next-estimate-remaining*90;
+        if (room<delay) delay=room;
+    }
+    return estimate+(delay>0?delay:0);
 }

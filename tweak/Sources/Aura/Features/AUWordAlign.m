@@ -8,16 +8,18 @@
 #import "Shared/Lossless/SGLosslessStore.h"
 #import "Shared/Player/SpeedPitch.h"
 #import <Speech/Speech.h>
+#import <objc/runtime.h>
 #import <AVFoundation/AVFoundation.h>
 
 // All state except PCM reads and cache I/O lives on the main queue.
+static char vocalTimingKey;
 static NSString *song, *key, *message, *localPath;
 static NSArray<SGKaraokeLine *> *original, *prepared;
 static NSArray<SGKaraokeWord *> *words;
 static NSArray<NSString *> *tokens;
 static NSMutableDictionary *points;
 static dispatch_queue_t storage, reader;
-static NSUInteger epoch, generation, matched;
+static NSUInteger epoch, generation, matched, heldWords;
 static BOOL complete;
 static NSInteger language, lastPosition;
 static double nextPoll, retry, began, lastPoll, lastFit, fileOffset, pendingOffset, streamSpeed;
@@ -35,7 +37,7 @@ static NSString *normalize(NSString *s) {
 
 static NSURL *folder(void) {
     return [[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject
-            URLByAppendingPathComponent:@"AuraWordTimes-v2" isDirectory:YES];
+            URLByAppendingPathComponent:@"AuraWordTimes-v3" isDirectory:YES];
 }
 
 static void save(void) {
@@ -61,6 +63,7 @@ static void save(void) {
 // Never mutate Spotify's lyrics or reuse the syllable estimates on a corrected line.
 static void rebuild(void) {
     NSMutableArray *out = original.mutableCopy;
+    heldWords=0;
     NSUInteger cursor=0;
     matched=0;
     for (NSUInteger i=0;i<original.count;i++) {
@@ -78,6 +81,7 @@ static void rebuild(void) {
         if (anchors.count<MIN(2u,line.words.count)) continue;
         NSMutableArray<SGKaraokeWord *> *copy=[NSMutableArray array];
         NSUInteger k=0;
+        NSInteger carry=0;
         for (NSUInteger j=base;j<cursor;j++) {
             SGKaraokeWord *item=words[j], *w=[SGKaraokeWord new];
             while (k+1<anchors.count && anchors[k+1].unsignedIntegerValue<=j) k++;
@@ -91,13 +95,24 @@ static void rebuild(void) {
             w.text=item.text;
             w.joined=item.joined;
             w.start=MAX(0,item.start+d);
+            if (j==left) carry=0;
+            if (j==left+1) {
+                NSInteger next=right>left ? words[right].start+[points[@(right).stringValue][0] integerValue]
+                    : (i+1<original.count ? original[i+1].start : 0);
+                NSInteger remaining=(right>left ? right : cursor)-j;
+                NSInteger onset=AUAfterHold((int)w.start,(int)copy.lastObject.start,
+                                     [points[@(left).stringValue][2] intValue],(int)next,(int)remaining);
+                carry=onset-w.start;
+            }
+            w.start+=carry;
             if (copy.count) {
                 // Reject conflicting anchors instead of stacking words 1 ms apart.
                 NSInteger spacing=item.start-words[j-1].start;
                 if (w.start-copy.lastObject.start<MAX(1,MIN(85,spacing/2))) break;
                 copy.lastObject.end=MIN(copy.lastObject.end,w.start);
             }
-            w.end=MAX(w.start+1,item.end+d);
+            NSInteger duration=j==left ? [points[@(j).stringValue][2] integerValue] : 0;
+            w.end=duration>0 ? w.start+duration : MAX(w.start+1,item.end+d+carry);
             [copy addObject:w];
         }
         if (copy.count!=line.words.count) continue;
@@ -106,6 +121,7 @@ static void rebuild(void) {
         updated.start=copy.firstObject.start;
         updated.end=copy.lastObject.end;
         updated.timing=SGKaraokeTimingWords;
+        objc_setAssociatedObject(updated,&vocalTimingKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         out[i]=updated;
 
     }
@@ -122,13 +138,20 @@ static void rebuild(void) {
     for (NSUInteger i=0;i<original.count;i++) {
         if (original[i].timing==SGKaraokeTimingNone) continue;
         for (NSUInteger j=0;j<original[i].words.count;j++,cursor++)
-            if (out[i]!=original[i] && [points[@(cursor).stringValue][1] intValue]>=1000) matched++;
+            if (out[i]!=original[i] && [points[@(cursor).stringValue][1] intValue]>=1000) {
+                matched++;
+                if ([points[@(cursor).stringValue][2] intValue]>=500) heldWords++;
+            }
     }
     prepared=matched ? out.copy : nil;
     complete=matched && matched==words.count && points.count==words.count;
     if (complete) for (NSArray *pair in points.allValues) {
         if ([pair[1] intValue]<1100) { complete=NO; break; }
     }
+}
+
+BOOL AUHasVocalTiming(id line) {
+    return objc_getAssociatedObject(line,&vocalTimingKey)!=nil;
 }
 
 NSArray *AUAlignedLines(NSString *track, NSArray *source) {
@@ -151,10 +174,11 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
             ref[i]=(AUFitWord){[ids[w] intValue],(int)words[i].start,(int)w.length,1};
         }
         NSUInteger count=0;
+        int durations[1024]={0};
         NSMutableDictionary *seen=[NSMutableDictionary dictionary];
         for (NSUInteger i=0;i<m;i++) {
             SFTranscriptionSegment *segment=text.segments[i];
-            if (segment.duration<=0 || !isfinite(segment.timestamp) || segment.timestamp<0) continue;
+            if (!isfinite(segment.duration) || segment.duration<=0 || !isfinite(segment.timestamp) || segment.timestamp<0) continue;
             NSString *w=normalize(segment.substring);
             int ms=(int)lrint(origin+segment.timestamp*1000*speed);
             NSString *identifier=[NSString stringWithFormat:@"%lu-%@",(unsigned long)i,w];
@@ -164,6 +188,8 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
             // such a word after two stable observations in the same request.
             NSNumber *prior=previousSegments[identifier];
             if (!final && confidence==0 && prior && abs(prior.intValue-ms)<80) confidence=.35f;
+            double duration=segment.duration*1000*speed;
+            if (duration>0 && duration<=6000) durations[count]=(int)lrint(duration);
             heard[count++]=(AUFitWord){[ids[w] intValue],ms,(int)w.length,confidence};
         }
         previousSegments=seen;
@@ -181,7 +207,8 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
                 int score=result[i].score+(final?100:0);
                 NSArray *old=points[idx];
                 if (old && [old[1] intValue]>=score) continue;
-                points[idx]=@[@(result[i].offset),@(score)];
+                int duration=result[i].heardIndex ? durations[result[i].heardIndex-1] : 0;
+                points[idx]=@[@(result[i].offset),@(score),@(duration)];
                 changed=YES;
             }
         }
@@ -200,7 +227,7 @@ static void loadSong(NSString *track, NSArray *source) {
     stop();
     NSUInteger ticket=++epoch;
     song=track; original=source; prepared=nil; words=nil; tokens=nil;
-    points=[NSMutableDictionary dictionary]; matched=0; complete=NO;
+    points=[NSMutableDictionary dictionary]; matched=heldWords=0; complete=NO;
     lastPosition=-1; retry=0; loading=NO; localPath=nil; localDone=NO; fileOffset=0;
     if (!source.count) return;
     NSMutableArray *list=[NSMutableArray array], *strings=[NSMutableArray array];
@@ -228,7 +255,7 @@ static void loadSong(NSString *track, NSArray *source) {
             loading=NO; localPath=file;
             for (NSString *idx in stored) {
                 NSArray *p=stored[idx];
-                if ([p isKindOfClass:NSArray.class] && p.count==2 && [p[0] isKindOfClass:NSNumber.class] &&
+                if ([p isKindOfClass:NSArray.class] && p.count==3 && [p[2] isKindOfClass:NSNumber.class] && [p[2] doubleValue]>=0 && [p[2] doubleValue]<=6000 && [p[0] isKindOfClass:NSNumber.class] &&
                     [p[1] isKindOfClass:NSNumber.class] && fabs([p[0] doubleValue])<=2600) points[idx]=p;
             }
             rebuild();
@@ -242,11 +269,12 @@ void AUAlignForget(void) {
         NSURL *dir=folder();
         [NSFileManager.defaultManager removeItemAtURL:dir error:nil];
         [NSFileManager.defaultManager removeItemAtURL:[dir.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"AuraWordTimes-v1"] error:nil];
+        [NSFileManager.defaultManager removeItemAtURL:[dir.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"AuraWordTimes-v2"] error:nil];
     });
 }
 
 NSString *AUAlignStatus(void) {
-    return [NSString stringWithFormat:@"%@ · %lu/%lu",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count];
+    return [NSString stringWithFormat:@"%@ · %lu/%lu · ≥0,5 с — %lu",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count,(unsigned long)heldWords];
 }
 
 // Feed a verified file in bounded chunks. Audio stays in RAM and only offsets

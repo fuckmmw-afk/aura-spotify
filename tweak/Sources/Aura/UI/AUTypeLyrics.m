@@ -192,7 +192,7 @@ static NSInteger integerOf(id object, NSString *key) {
 @end
 
 @interface AUTLine : NSObject
-@property (nonatomic) BOOL repaired;
+@property (nonatomic) BOOL repaired, vocalTiming;
 @property (nonatomic) double activation; // prefix maximum, including early backing vocals
 @property (nonatomic) double start, end;
 @property (nonatomic, copy) NSArray<AUTUnit *> *units;
@@ -269,7 +269,7 @@ static NSArray<NSNumber *> *syllablesOfWord(NSArray<NSString *> *w) {
 // Estimate a replacement schedule only once, before the tracker starts.
 // A dash stays with the preceding word and never gets its own poster frame.
 static void repairPace(AUTLine *line, double next) {
-    if (line.timing == SGKaraokeTimingNone || line.units.count > 512 || !line.units.count) return;
+    if (line.vocalTiming || line.timing == SGKaraokeTimingNone || line.units.count > 512 || !line.units.count) return;
     double starts[512];
     unsigned lengths[512];
     NSUInteger first[513], n = 0;
@@ -313,6 +313,7 @@ static NSArray<AUTLine *> *typedLines(NSArray *lines) {
     NSMutableArray<AUTLine *> *out = [NSMutableArray arrayWithCapacity:lines.count];
     for (id line in lines) {
         AUTLine *typed = [AUTLine new];
+        typed.vocalTiming = AUHasVocalTiming(line);
         typed.start = integerOf(line, @"start");
         typed.end = integerOf(line, @"end");
         typed.timing = integerOf(line, @"timing");
@@ -580,7 +581,7 @@ static NSURL *memoryURL(void) {
         _hits = [NSMutableArray array];
         _late = seeked || clock > line.start + 600;
     }
-    if (!_line || _line.repaired || [self remembers:track line:_line]) return;   // remembered: nothing to hear
+    if (!_line || _line.vocalTiming || _line.repaired || [self remembers:track line:_line]) return;   // remembered: nothing to hear
     const AUTSettings *set = settings();
     if (!set->earWords && _line.timing == 0) return;   // the source times every word
     AUTLine *next = index + 1 < (NSInteger)lines.count ? lines[(NSUInteger)index + 1] : nil;
@@ -672,7 +673,7 @@ static const CGFloat kMeasureEm = 100;
 // When each letter of a line is typed, song ms: by the syllables heard (or remembered) where `hits` is given, else by
 // the source's words at no slower than the typing speed. Letters not yet due are INFINITY.
 static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, const AUTSettings *set, double *times, NSUInteger count) {
-    if (line.repaired) hits = nil;
+    if (line.repaired || line.vocalTiming) hits = nil;
     double end = next ? MIN(next.start, line.end) : line.end;
     double onset = 0, perLetter = 0;
     for (NSUInteger u = 0; u < count; u++) {

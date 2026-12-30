@@ -5,3 +5,4 @@ void AUAlignTick(BOOL wanted);
 NSArray *AUAlignedLines(NSString *track, NSArray *source);
 NSString *AUAlignStatus(void);
 void AUAlignForget(void);
+BOOL AUHasVocalTiming(id line);

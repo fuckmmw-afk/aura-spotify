@@ -16,6 +16,7 @@ int main(void) {
         heard[4].id=0; heard[5].confidence=0; heard[8].id=99;
         assert(AUWordFit(ref,16,heard,16,out)==16);
         for (int i=0;i<16;i++) assert(out[i].offset==shift);
+        assert(out[4].heardIndex==0 && out[5].heardIndex==0);
         assert(out[4].score<1000 && out[5].score<1000 && out[6].score>=1000);
     }
     assert(!AUWordFit(ref,16,heard,2,out));
@@ -38,5 +39,14 @@ int main(void) {
     }
     assert(AUWordFit(ref,16,heard,16,out)==16);
     for (int i=0;i<16;i++) assert(out[i].offset==800+i*25);
-    puts("word alignment OK");
+    for (int i=0;i<16;i++) assert(out[i].heardIndex==i+1);
+    // A held vowel delays only an estimated successor. Preserve pauses,
+    // a known following onset, and a short gap to the next line.
+    assert(AUAfterHold(20820,20520,460,22160,1)==20980);
+    assert(AUAfterHold(34910,34850,460,36470,3)==35310);
+    assert(AUAfterHold(21100,20520,460,22160,1)==21100);
+    assert(AUAfterHold(700,300,1200,1200,2)==1020);
+    assert(AUAfterHold(700,300,1200,650,2)==700);
+    assert(AUAfterHold(700,300,0,1200,2)==700);
+    puts("word alignment and vocal holds OK");
 }
