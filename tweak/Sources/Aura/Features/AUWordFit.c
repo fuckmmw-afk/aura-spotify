@@ -103,3 +103,42 @@ int AUAfterHold(int estimate, int begin, int duration, int next, int remaining) 
     }
     return estimate+(delay>0?delay:0);
 }
+
+void AULiveObserve(AULiveFit *fit,const AUFitWord *ref,const AUFitPoint *points,int n,double now) {
+    int offsets[7], times[7], ids[7], count=0;
+    for (int i=n-1;i>=0 && count<7;i--) {
+        if (!points[i].heardIndex || !ref[i].id) continue;
+        int time=ref[i].ms+points[i].offset;
+        if (time>now || now-time>6500 || (count && time>=times[count-1])) continue;
+        times[count]=time;
+        ids[count]=ref[i].id;
+        offsets[count++]=points[i].offset;
+    }
+    if (count<3 || times[0]<=fit->newest || now-times[0]>3000) return;
+    int sorted[7];
+    memcpy(sorted,offsets,count*sizeof(int));
+    qsort(sorted,count,sizeof(int),compareInt);
+    int median=sorted[count/2], support=0, distinct=0, oldest=times[0];
+    if (abs(offsets[0]-median)>260) return;
+    for (int i=0;i<count;i++) {
+        if (abs(offsets[i]-median)>260) continue;
+        if (ids[i]!=ids[0]) distinct=1;
+        oldest=times[i];
+        support++;
+    }
+    if (support<3 || !distinct || times[0]-oldest<900 || 2*support<=count) return;
+    fit->newest=times[0];
+    fit->target=abs(median)<90 ? 0 : fmax(-1200,fmin(1600,median));
+}
+
+// Slew instead of jumping to a new line or replaying a word. Media time
+// stands still on pause. A discontinuity must drop the old song's estimate.
+double AULiveAdvance(AULiveFit *fit,double now) {
+    double elapsed=now-fit->last;
+    if (elapsed<0 || elapsed>500) *fit=(AULiveFit){0};
+    fit->last=now;
+    if (now-fit->newest>6000) fit->target=0;
+    double step=fmax(0,fmin(80,elapsed));
+    fit->delay+=fmax(-.26*step,fmin(.50*step,fit->target-fit->delay));
+    return now-fit->delay;
+}

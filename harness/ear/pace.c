@@ -17,6 +17,11 @@ int main(void) {
           (unsigned[]){9,5,4,5,2,4,2,4},8,15900,18770,true);
     check((double[]){36470,36500,36530,36630,37030,37200,37400,37730,38100,38330},
           (unsigned[]){3,2,4,8,3,3,5,3,3,5},10,38570,39930,true);
+    double crowded[]={18767,18833,19333,19833,20000,20300};
+    unsigned phrase[]={1,4,6,4,5,11};
+    check(crowded,phrase,6,21970,21970,true);
+    assert(crowded[5]>20800 && crowded[5]<21200);
+    check((double[]){0,80,400,750,1100,1450},phrase,6,3200,3200,false);
     unsigned lengths[]={3,4,4,5,6};
     check((double[]){0,240,510,900,1150},lengths,5,1600,1800,false);
     check((double[]){0,100,200,300,400},lengths,5,550,650,false);

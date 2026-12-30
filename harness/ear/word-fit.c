@@ -48,5 +48,32 @@ int main(void) {
     assert(AUAfterHold(700,300,1200,1200,2)==1020);
     assert(AUAfterHold(700,300,1200,650,2)==700);
     assert(AUAfterHold(700,300,0,1200,2)==700);
+    // Replay a cold start, using a prefix only. Future and inferred words
+    // cannot affect playback, and an isolated false match cannot drive it.
+    AULiveFit live={0};
+    for (int i=0;i<16;i++) out[i]=(AUFitPoint){600,1004,i+1};
+    AULiveObserve(&live,ref,out,16,11400);
+    assert(!live.target);
+    AULiveAdvance(&live,11790);
+    AULiveObserve(&live,ref,out,16,11800);
+    assert(live.target==600);
+    double previous=11790;
+    for (int ms=11800;ms<=13500;ms+=10) {
+        double clock=AULiveAdvance(&live,ms);
+        assert(clock>=previous && clock<=ms);
+        previous=clock;
+    }
+    assert(live.delay==600);
+    assert(AULiveAdvance(&live,13500)==previous);
+    assert(AULiveAdvance(&live,800)==800 && !live.target);
+    for (int i=0;i<16;i++) out[i].heardIndex=0;
+    AULiveObserve(&live,ref,out,16,17000);
+    assert(!live.target);
+    for (int i=0;i<16;i++) out[i]=(AUFitPoint){-350,1004,i+1};
+    AULiveAdvance(&live,17000);
+    AULiveObserve(&live,ref,out,16,17000);
+    assert(live.target==-350);
+    for (int ms=17010;ms<=25000;ms+=10) AULiveAdvance(&live,ms);
+    assert(!live.target && !live.delay);
     puts("word alignment and vocal holds OK");
 }

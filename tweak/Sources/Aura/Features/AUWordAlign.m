@@ -13,13 +13,16 @@
 
 // All state except PCM reads and cache I/O lives on the main queue.
 static char vocalTimingKey;
+static AULiveFit liveFit;
+static double lastSnapshot;
+static BOOL snapshotDirty;
 static NSString *song, *key, *message, *localPath;
 static NSArray<SGKaraokeLine *> *original, *prepared;
 static NSArray<SGKaraokeWord *> *words;
 static NSArray<NSString *> *tokens;
 static NSMutableDictionary *points;
 static dispatch_queue_t storage, reader;
-static NSUInteger epoch, generation, matched, heldWords;
+static NSUInteger epoch, generation, matched;
 static BOOL complete;
 static NSInteger language, lastPosition;
 static double nextPoll, retry, began, lastPoll, lastFit, fileOffset, pendingOffset, streamSpeed;
@@ -63,7 +66,6 @@ static void save(void) {
 // Never mutate Spotify's lyrics or reuse the syllable estimates on a corrected line.
 static void rebuild(void) {
     NSMutableArray *out = original.mutableCopy;
-    heldWords=0;
     NSUInteger cursor=0;
     matched=0;
     for (NSUInteger i=0;i<original.count;i++) {
@@ -140,7 +142,6 @@ static void rebuild(void) {
         for (NSUInteger j=0;j<original[i].words.count;j++,cursor++)
             if (out[i]!=original[i] && [points[@(cursor).stringValue][1] intValue]>=1000) {
                 matched++;
-                if ([points[@(cursor).stringValue][2] intValue]>=500) heldWords++;
             }
     }
     prepared=matched ? out.copy : nil;
@@ -158,10 +159,10 @@ NSArray *AUAlignedLines(NSString *track, NSArray *source) {
     return prepared && source==original && [song isEqualToString:track] ? prepared : source;
 }
 
-static void align(SFTranscription *text, double origin, double speed, BOOL final) {
+static void align(SFTranscription *text, double origin, double speed, BOOL final, BOOL local) {
     if (text.segments.count<3 || !words.count) return;
     double now=CACurrentMediaTime();
-    if (!final && now-lastFit<1.2) return;
+    if (!final && now-lastFit<.12) return;
     lastFit=now;
     NSUInteger n=words.count, m=MIN(text.segments.count,1024u);
     AUFitWord *ref=calloc(n,sizeof(*ref)), *heard=calloc(m,sizeof(*heard));
@@ -201,6 +202,10 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
             while (hi>lo && ref[hi-1].ms>heard[count-1].ms+7800) hi--;
         }
         if (count && hi>lo && AUWordFit(ref+lo,(int)(hi-lo),heard,(int)count,result+lo)) {
+            if (!local && [song isEqualToString:SGKaraokePlayingTrack()]) {
+                NSInteger position=SGKaraokePositionMs();
+                if (position>=0) AULiveObserve(&liveFit,ref+lo,result+lo,(int)(hi-lo),position);
+            }
             for (NSUInteger i=0;i<n;i++) {
                 if (!result[i].score) continue;
                 NSString *idx=@(i).stringValue;
@@ -212,7 +217,7 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
                 changed=YES;
             }
         }
-        if (changed) { rebuild(); save(); }
+        if (changed) snapshotDirty=YES;
     }
     free(ref); free(heard); free(result);
 }
@@ -225,9 +230,11 @@ static void stop(void) {
 
 static void loadSong(NSString *track, NSArray *source) {
     stop();
+    if (snapshotDirty) { save(); snapshotDirty=NO; }
+    liveFit=(AULiveFit){0};
     NSUInteger ticket=++epoch;
     song=track; original=source; prepared=nil; words=nil; tokens=nil;
-    points=[NSMutableDictionary dictionary]; matched=heldWords=0; complete=NO;
+    points=[NSMutableDictionary dictionary]; matched=0; complete=NO;
     lastPosition=-1; retry=0; loading=NO; localPath=nil; localDone=NO; fileOffset=0;
     if (!source.count) return;
     NSMutableArray *list=[NSMutableArray array], *strings=[NSMutableArray array];
@@ -263,6 +270,18 @@ static void loadSong(NSString *track, NSArray *source) {
     });
 }
 
+// The live phase is independent of cached per-word corrections. Only
+// advance the visible clock, never move the PCM reader or the saved hits.
+double AUAlignPlaybackTime(NSString *track, double ms, BOOL absolute) {
+    if (![song isEqualToString:track]) return ms;
+    if (absolute) {
+        liveFit.delay=0;
+        liveFit.last=ms;
+        return ms;
+    }
+    return AULiveAdvance(&liveFit,ms);
+}
+
 void AUAlignForget(void) {
     loadSong(nil,nil);
     if (storage) dispatch_async(storage, ^{
@@ -274,7 +293,7 @@ void AUAlignForget(void) {
 }
 
 NSString *AUAlignStatus(void) {
-    return [NSString stringWithFormat:@"%@ · %lu/%lu · ≥0,5 с — %lu",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count,(unsigned long)heldWords];
+    return [NSString stringWithFormat:@"%@ · %lu/%lu · %+.0f мс",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count,liveFit.delay];
 }
 
 // Feed a verified file in bounded chunks. Audio stays in RAM and only offsets
@@ -332,10 +351,20 @@ static void begin(double now, double ms, double speed) {
     }
     double origin=local ? fileOffset : ms;
     NSMutableOrderedSet *hints=[NSMutableOrderedSet orderedSet];
-    for (NSUInteger i=0;i<words.count && hints.count<95;i++) {
-        if (words[i].start>=origin-2600 && words[i].start<origin+48000 &&
-            tokens[i].length>=3 && tokens[i].length<=40) [hints addObject:tokens[i]];
+    // Keep short function words and their neighbours together. Do not lose
+    // the order of a phrase by passing a bag of unique long words to Speech.
+    NSMutableArray<NSString *> *phrase=[NSMutableArray array];
+    double lastEnd=-INFINITY;
+    for (NSUInteger i=0;i<words.count && hints.count<90;i++) {
+        if (words[i].start<origin-2600 || words[i].start>=origin+48000 || !tokens[i].length) continue;
+        if (phrase.count && (words[i].start-lastEnd>600 || phrase.count>=4)) {
+            [hints addObject:[phrase componentsJoinedByString:@" "]];
+            [phrase removeAllObjects];
+        }
+        if (tokens[i].length<=40) [phrase addObject:tokens[i]];
+        lastEnd=words[i].end;
     }
+    if (phrase.count) [hints addObject:[phrase componentsJoinedByString:@" "]];
     request=[SFSpeechAudioBufferRecognitionRequest new];
     request.contextualStrings=hints.array;
     request.requiresOnDeviceRecognition=YES;
@@ -346,7 +375,7 @@ static void begin(double now, double ms, double speed) {
     task=[engine recognitionTaskWithRequest:request resultHandler:^(SFSpeechRecognitionResult *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (ticket!=generation) return;
-            if (response) align(response.bestTranscription,origin,local?1:speed,response.isFinal);
+            if (response) align(response.bestTranscription,origin,local?1:speed,response.isFinal,local);
             if (error || response.isFinal) {
                 stop();
                 if (local && error) localPath=nil;
@@ -366,7 +395,7 @@ static void begin(double now, double ms, double speed) {
     __block uint64_t cursor=AUVoiceAlignmentCursor();
     __block AVAudioFormat *format;
     pump=dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0,0,reader);
-    dispatch_source_set_timer(pump,DISPATCH_TIME_NOW,60*NSEC_PER_MSEC,5*NSEC_PER_MSEC);
+    dispatch_source_set_timer(pump,DISPATCH_TIME_NOW,30*NSEC_PER_MSEC,3*NSEC_PER_MSEC);
     dispatch_source_set_event_handler(pump, ^{
         @autoreleasepool {
             float samples[16384];
@@ -394,8 +423,12 @@ static void begin(double now, double ms, double speed) {
 void AUAlignTick(BOOL wanted) {
     double now=CACurrentMediaTime();
     if (now<nextPoll) return;
-    nextPoll=now+.25;
+    nextPoll=now+.10;
+    if (snapshotDirty && (!task || now-lastSnapshot>=1.2)) {
+        rebuild(); save(); lastSnapshot=now; snapshotDirty=NO;
+    }
     if (!wanted) {
+        liveFit=(AULiveFit){0};
         if (task) stop();
         if (song && !AUEnabled(AUAlignKey)) loadSong(nil,nil);
         return;
@@ -416,7 +449,11 @@ void AUAlignTick(BOOL wanted) {
     BOOL local=localPath.length && !localDone;
     NSInteger ms=SGKaraokePositionMs();
     double speed=SGPlayerSpeed();
-    if (!local && task && (fabs(speed-streamSpeed)>.001 || (lastPosition>=0 && fabs(ms-lastPosition-(now-lastPoll)*1000*speed)>500))) stop();
+    if (!local && ((task && fabs(speed-streamSpeed)>.001) ||
+        (lastPosition>=0 && fabs(ms-lastPosition-(now-lastPoll)*1000*speed)>500))) {
+        liveFit=(AULiveFit){0};
+        if (task) stop();
+    }
     lastPosition=ms; lastPoll=now;
     if (loading || !words.count || (!local && (ms<0 || AUHostPaused() || !AUVoiceHearing())) ||
         UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) {
@@ -425,7 +462,7 @@ void AUAlignTick(BOOL wanted) {
         return;
     }
     if (task && now-began>55) { stop(); if (local) localPath=nil; return; }
-    if (task && !local && now-began>=18 && pump) {
+    if (task && !local && now-began>=45 && pump) {
         dispatch_source_cancel(pump); pump=nil;
         SFSpeechAudioBufferRecognitionRequest *sink=request;
         dispatch_async(reader, ^{ [sink endAudio]; });

@@ -1506,8 +1506,19 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
         [tracker tickTrack:track lines:_lines clock:clock now:now];
     }
 
-    // The line on the page: the last one begun.
+    // Keep tracking PCM in the original player time. Apply a current-pass
+    // estimate only where no measured word timeline is already in effect.
     NSInteger index = activeLine(_lines, clock);
+    if (ear && index >= 0 && !seekAt) {
+        AUTLine *rawLine = _lines[(NSUInteger)index];
+        BOOL absolute = rawLine.vocalTiming || rawLine.repaired;
+        double adjusted = AUAlignPlaybackTime(track, clock, absolute);
+        NSInteger candidate = activeLine(_lines, adjusted);
+        if (candidate >= 0 && !_lines[(NSUInteger)candidate].vocalTiming && !_lines[(NSUInteger)candidate].repaired) {
+            index = candidate;
+            clock = adjusted;
+        }
+    }
     if (index < 0) {
         _poster.hidden = YES;
         [_engine clear];
