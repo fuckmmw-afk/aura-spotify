@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The three model stages, each a plain function run on the pipeline's queue.
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>

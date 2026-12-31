@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The lock screen's full-screen artwork (iOS 26: a local 3:4 video through MPMediaItemAnimatedArtwork): the cover's scene
 // there too, its painted background with the objects on their layers, either still, or as a looping "3D flight" with the
 // camera circling, since the lock screen gives no gyroscope. It rides on Spotify's now playing info under the "motion"

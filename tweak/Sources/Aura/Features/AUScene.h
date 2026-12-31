@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // A cover taken apart for a 3D scene, the way the lock screen's spatial photos are: the objects on it (people, a
 // logo, things — Vision's foreground subjects) each lifted whole onto a layer of its own, and the background under
 // them painted in by an inpainting model (Big-LaMa). The layers then slide over the background by their depth, and the

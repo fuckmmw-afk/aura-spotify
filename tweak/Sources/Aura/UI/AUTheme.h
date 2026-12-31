@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The theme from the cover: every Liquid Glass pane Spotify and Taurus draw takes the cover's accent as its tint,
 // moving to the next track's over 0.6 s, and the player's lit controls (Taurus's Follow the cover paints the shuffle,
 // repeat, like and progress bar) slide to it over 0.45 s. Glass that already has a tint of its own is left alone.

@@ -27,6 +27,16 @@
   <img src="docs/screenshots/home.webp" width="16%" alt="Home">
 </p>
 
+## License & Attribution
+
+[Aura for Spotify](https://github.com/fuckmmw-afk/aura-spotify) © 2026 **fuckmmw** · [GNU GPL v3](LICENSE)
+
+When distributing Aura or a fork, preserve the author and original source
+link as specified in [NOTICE](NOTICE) under GPL §7(b). Provide the corresponding
+source for binaries under GPL §6.
+
+[Authors and redistribution](COPYRIGHT.md) · [Source by version](SOURCES.md)
+
 ## What Aura adds to Vitrine
 
 - **Apple Music look** in the style of iOS 18, with a light theme and SF Symbols.

@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // AUVoice's listening, in plain C so it can be run on a recording off the phone (Tests/voice_dsp_test.c): sung
 // syllable starts in the centre of a mix. One 2048-point frame every 10 ms over mid and side; the rise in the log
 // spectrum of the centre (mid less side) between 180 Hz and 4 kHz, weighted by how tonal it is (1 − spectral

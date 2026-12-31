@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Apple icons (Appearance): every one of Spotify's glyphs that has an SF Symbol of the same meaning is drawn as that
 // symbol, in the color Spotify gives the glyph, all over the app: the tab bar, the rows' buttons, the pages' headers,
 // menus and the player. A glyph without a counterpart in the table below (brand logos, playback speeds) stays Spotify's.

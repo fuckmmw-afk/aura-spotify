@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Russian: the English text of a settings page and its translation, one pair to a line (Core/SGLanguage.h).
 // Aura ships Russian only. scripts/check-languages.py reads this file.
 const char *const SGLanguage_ru[] = {

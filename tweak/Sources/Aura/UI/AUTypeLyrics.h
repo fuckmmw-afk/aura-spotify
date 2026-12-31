@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // «Печатная машинка»: Taurus's lyrics as a lyric video types them. Only the line being sung, in Gagalin (narrowed,
 // near white, tinted and glowing in the cover's colour), typed letter by letter in time with the voice behind a thin
 // cursor; each new letter comes in blurred and smeared and settles. The text is justified across the width and set as

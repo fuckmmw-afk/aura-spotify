@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 #import "SPCDedup.h"
 
 static NSString *replacing(NSString *text, NSString *pattern, NSString *with) {

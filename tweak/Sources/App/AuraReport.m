@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Reports for the developer, sent straight to the server: a tap with three fingers anywhere in Spotify, or the row
 // on the Mod page. A report is the screen as it is (a picture and its view tree), the diagnostics text, this launch's
 // log and the two launches before it, and the settings. The server (fuckmmw.space/aura/api/report, aura-logs.service)

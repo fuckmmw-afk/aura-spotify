@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The scene (AUScene3D) on Metal: the background and every object a mesh lifted by its depth, seen by the swinging
 // perspective camera, into a CAMetalLayer the size of the (zoomed) picture.
 #import <CoreGraphics/CoreGraphics.h>

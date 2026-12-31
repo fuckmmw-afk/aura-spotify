@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The AI effects' hooks (Sources/Aura), installed on the first main queue turn, after every %ctor of the mod has run:
 // the player's cover, the glass panes, the lyrics' lines. The Fill background brings itself (UI/AUPlayerFill.m).
 #import "Core/SGCore.h"

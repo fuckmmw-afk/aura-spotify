@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // What the AI effects (Sources/Aura) take from the rest of the mod, in one place: the now playing artwork, the player's
 // track and accent, the lock screen's extras and the settings rows. Aura was an add-on of its own before and looked all
 // of this up at run time; here it is called directly.

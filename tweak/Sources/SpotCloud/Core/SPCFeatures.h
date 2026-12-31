@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 #import <Foundation/Foundation.h>
 
 // SoundCloud's parts, each behind a flag (NSUserDefaults "spotcloud.feature.<name>") and a crash guard: one that was

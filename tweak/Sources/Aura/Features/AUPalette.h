@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The cover's colors by k-means over its pixels (vDSP), no network: the theme's source.
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>

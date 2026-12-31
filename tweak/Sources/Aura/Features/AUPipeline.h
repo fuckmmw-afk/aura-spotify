@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // What Aura works out for a cover, keyed by the picture's own id, computed off the main queue when the track
 // changes, kept on disk (Caches/Aura/Artwork) and the last few in memory. Nothing is worked out twice.
 #import <UIKit/UIKit.h>

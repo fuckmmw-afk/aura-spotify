@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The redesigned player's artwork with the AI effects, in either of the two places the player draws it:
 //
 // - The cover (any background but Fill; PlayerArtwork.x): CoverArtCellImpl > ... > CoverArtTiltView (354 x 354) > an

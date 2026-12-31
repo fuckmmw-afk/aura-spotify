@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // «Лёгкий режим»: for phones with little memory (an iPhone 12 has 4 GB). iOS kills a backgrounded Spotify the
 // moment the system runs short, and Aura's work (models, LaMa, the lock screen's clips) is what tipped it over: with
 // Aura removed, Spotify on such a phone played on. In the lite mode nothing heavy is done while Spotify is in the

@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 #import "SPCStream.h"
 #import <AudioToolbox/AudioToolbox.h>
 #import <fcntl.h>
