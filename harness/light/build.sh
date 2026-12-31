@@ -67,7 +67,8 @@ shot LightLibrary library-dark dark
 
 theme() {   # a harness that knows nothing of the theme: told before its defaults run
   cat > "$WORK/theme.m" <<'M'
-#import <Foundation/Foundation.h>
+#import <UIKit/UIKit.h>
+__weak UIView *sgHarnessLitTab = nil;   // harness/tabbar's
 __attribute__((constructor(102))) static void theme(void) {
     BOOL dark = [NSProcessInfo.processInfo.arguments containsObject:@"dark"];
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"spotifyglass.redesign"];
@@ -77,11 +78,13 @@ M
 }
 theme
 if make_app LightPlaylist "$ROOT/harness/playlist/main.m" "$SCENE" "$WORK/theme.m"; then
+  shot LightPlaylist playlist-warm other
   shot LightPlaylist liked-light liked
   shot LightPlaylist playlist-light other
   shot LightPlaylist liked-dark liked dark
 fi
 if make_app LightTabBar "$ROOT/harness/tabbar/main.m" "$ROOT/harness/tabbar/touch.m" "$SCENE" "$WORK/theme.m"; then
+  shot LightTabBar tabbar-warm
   shot LightTabBar tabbar-light
 fi
 xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "harness" OR eventMessage CONTAINS "light:" OR eventMessage CONTAINS "redesign"' > "$OUT/log.txt" 2>/dev/null || true

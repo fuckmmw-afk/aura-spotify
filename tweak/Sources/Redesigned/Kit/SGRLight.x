@@ -180,6 +180,12 @@ static void inkLabel(UILabel *label) {
 }
 %end
 
+%hook UIImageView
+- (void)setTintColor:(UIColor *)color {
+    %orig(sg_pages.count && ((UIView *)self).window ? SGRLightInk(color, (UIView *)self) : color);
+}
+%end
+
 #pragma mark - grounds
 
 // Core Graphics alone: read for every colour any layer is given.
@@ -193,12 +199,24 @@ static BOOL darkNeutral(CGColorRef color, CGFloat *shade) {
     return c[1] <= 0.24 && fabs(c[0] - c[1]) < 0.03 && fabs(c[1] - c[2]) < 0.03;
 }
 
+// The thin white film Spotify lays a pill or a card out with: nothing at all on white, so it is the same film in black.
+static BOOL faintWhite(CGColorRef color, CGFloat *alpha) {
+    if (!color || CFGetTypeID(color) != CGColorGetTypeID()) return NO;
+    *alpha = CGColorGetAlpha(color);
+    return *alpha >= 0.04 && SGIsFaintWhite(color);
+}
+
+static BOOL onGlass(UIView *view) {
+    for (int i = 0; view && i < 3; i++, view = view.superview) if ([view isKindOfClass:UIVisualEffectView.class]) return YES;
+    return NO;
+}
+
 static UIColor *groundFor(CGFloat shade) { return shade < 0.105 ? SGRMusicBase() : SGRMusicFill(); }
 
 %hook CALayer
 - (void)setBackgroundColor:(CGColorRef)color {
-    CGFloat shade;
-    if (!sg_pages.count || !darkNeutral(color, &shade) || !NSThread.isMainThread) {
+    CGFloat shade = 0, film = 0;
+    if (!sg_pages.count || (!darkNeutral(color, &shade) && !faintWhite(color, &film)) || !NSThread.isMainThread) {
         %orig;
         return;
     }
@@ -207,7 +225,11 @@ static UIColor *groundFor(CGFloat shade) { return shade < 0.105 ? SGRMusicBase()
         %orig;
         return;
     }
-    UIColor *ground = groundFor(shade);
+    if (film > 0 && (onGlass(view) || onPicture(view))) {
+        %orig;
+        return;
+    }
+    UIColor *ground = film > 0 ? [UIColor colorWithWhite:0 alpha:MIN(0.12, film * 0.6)] : groundFor(shade);
     %orig(ground.CGColor);
 }
 %end
@@ -241,7 +263,9 @@ static void turnPainted(UIView *view, int depth) {
     if ([view isKindOfClass:UILabel.class]) inkLabel((UILabel *)view);
     CGFloat shade;
     CGColorRef paint = view.layer.backgroundColor;
-    if (darkNeutral(paint, &shade) && ![view isKindOfClass:UIImageView.class]) view.backgroundColor = groundFor(shade);
+    CGFloat film;
+    if (faintWhite(paint, &film) && !onGlass(view)) view.layer.backgroundColor = paint;   // through the hook
+    else if (darkNeutral(paint, &shade) && ![view isKindOfClass:UIImageView.class]) view.backgroundColor = groundFor(shade);
     for (UIView *sub in view.subviews) turnPainted(sub, depth + 1);
 }
 

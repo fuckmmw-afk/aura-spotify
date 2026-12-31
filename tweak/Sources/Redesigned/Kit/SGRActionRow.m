@@ -4,6 +4,7 @@
 // of its own, and taken for the glyph it put a soft green ring in the capsule (device, 2026-09-17) -- and
 // it is watched afterward, because Spotify swaps play for pause without laying the header out again.
 #import "Core/SGCore.h"
+#import "SGRMusic.h"
 #import "SGRActionRow.h"
 #import "SGRGlass.h"
 #import "SGRPass.h"
@@ -420,6 +421,8 @@ static BOOL indicatorOn(UIView *button, BOOL *found) {
     BOOL on = self.onGlyphColor && indicatorOn(source, &hasDot);
     UIColor *ownColor = !self.onGlyphColor ? self.glyphColor
                       : hasDot ? (on ? self.onGlyphColor : self.glyphColor ?: SGRPrimary()) : nil;
+    // Spotify's white glyph as it is would be lost in a light page.
+    if (!ownColor && !self.onGlyphColor && SGRLightIn(self)) ownColor = SGRPrimary();
     if (glyph.image && (_takenGlyph != glyph.image || (ownColor != nil) != (_glyph.image.renderingMode == UIImageRenderingModeAlwaysTemplate))) {
         _takenGlyph = glyph.image;
         _glyph.image = ownColor ? [glyph.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] : glyph.image;

@@ -114,6 +114,13 @@ void SGRLibraryClearScrim(UIView *header) {
                             (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0.28].CGColor,
                             (id)[UIColor colorWithWhite:SGRMusicLight() ? 1 : 0 alpha:0].CGColor];
         gradient.locations = @[@0, @0.53, @0.75, @0.93, @1];
+        // Black titles running under a black title cannot be told apart as white ones over a cover can: near solid.
+        if (SGRMusicLight()) {
+            gradient.colors = @[(id)[UIColor colorWithWhite:1 alpha:0.98].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.97].CGColor,
+                                (id)[UIColor colorWithWhite:1 alpha:0.95].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.80].CGColor,
+                                (id)[UIColor colorWithWhite:1 alpha:0].CGColor];
+            gradient.locations = @[@0, @0.5, @0.75, @0.90, @1];
+        }
         gradient.startPoint = CGPointMake(0.5, 0);
         gradient.endPoint = CGPointMake(0.5, 1);
         [fade.layer addSublayer:gradient];
