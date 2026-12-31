@@ -1,31 +1,27 @@
-<p align="center"><img src="docs/icon.png" width="110" alt="Aura"></p>
+<p align="center">
+  <img src="docs/aura.svg" width="112" alt="Aura">
+</p>
+
 <h1 align="center">Aura for Spotify</h1>
 
-<p align="center">Spotify в стиле Apple Music, с живыми обложками, SoundCloud и JamesDSP. Без джейлбрейка.</p>
-
 <p align="center">
-  <img src="https://img.shields.io/badge/iOS-000000?style=for-the-badge&logo=ios&logoColor=white" alt="iOS">
-  <img src="https://img.shields.io/badge/Spotify-9.2.4-1ED760?style=for-the-badge&logo=spotify&logoColor=white" alt="Spotify 9.2.4">
-  <img src="https://img.shields.io/badge/9.1.78%20%7C%209.1.88%20%7C%209.1.90-supported-555555?style=for-the-badge&logo=spotify&logoColor=white" alt="Spotify 9.1.78, 9.1.88 and 9.1.90 supported">
-  <img src="https://img.shields.io/badge/9.2.0%20%7C%209.2.2%20%7C%209.2.6-likely%20works-555555?style=for-the-badge&logo=spotify&logoColor=white" alt="Spotify 9.2.0, 9.2.2 and 9.2.6 likely work">
-  <img src="https://img.shields.io/badge/Objective--C-3A95E3?style=for-the-badge&logo=apple&logoColor=white" alt="Objective-C">
-  <img src="https://img.shields.io/badge/GitHub_Actions-2671E5?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
-  <img src="https://img.shields.io/badge/License-GPL_v3-blue?style=for-the-badge" alt="GPL-3.0">
+  Твик для Spotify на iOS от <a href="https://github.com/fuckmmw-afk"><strong>fuckmmw</strong></a><br>
+  Интерфейс в стиле Apple Music, живые обложки и настройка звука без джейлбрейка.
 </p>
 
 <p align="center">
-  <a href="#build-it">Build it</a> ·
-  <a href="docs/tweaks.md">Hack on it</a>
+  <a href="https://fuckmmw.space/repo/source.json">Каталог твиков</a> ·
+  <a href="SOURCES.md">Исходники по версиям</a> ·
+  <a href="#build-it">Сборка</a> ·
+  <a href="NOTICE">Авторство</a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/now-playing.webp" width="16%" alt="Full screen player with lyrics">
-  <img src="docs/screenshots/album.webp" width="16%" alt="Album">
-  <img src="docs/screenshots/playlist.webp" width="16%" alt="Playlist">
-  <img src="docs/screenshots/queue.webp" width="16%" alt="Queue">
-  <img src="docs/screenshots/live-activity.webp" width="16%" alt="Live Activity on the lock screen">
-  <img src="docs/screenshots/home.webp" width="16%" alt="Home">
-</p>
+## Возможности Aura
+
+- **Плеер** подбирает цвета под обложку альбома и подсвечивает слова в такт музыке.
+- **Живые обложки** используют модели, которые обрабатывают изображение прямо на iPhone.
+- **SoundCloud** позволяет искать и слушать треки внутри Spotify.
+- **JamesDSP** добавляет эквалайзер и звуковые эффекты.
 
 ## License & Attribution
 
@@ -36,36 +32,6 @@ link as specified in [NOTICE](NOTICE) under GPL §7(b). Provide the correspondin
 source for binaries under GPL §6.
 
 [Authors and redistribution](COPYRIGHT.md) · [Source by version](SOURCES.md)
-
-## What Aura adds to Vitrine
-
-- **Apple Music look** in the style of iOS 18, with a light theme and SF Symbols.
-- **Aura effects**: living covers and other on-device AI effects.
-- **SoundCloud**: its own search tab, playback and settings.
-- **JamesDSP** audio processing.
-
-The screenshots above and the text below come from Vitrine, the project Aura is based on.
-
-## Vitrine
-
-A no-jailbreak Theos tweak that rebuilds Spotify for iOS in Liquid Glass, injected into your own
-decrypted IPA and signed with your own certificate.
-
-Vitrine is a fork of [spoti.pw](https://github.com/skopevoj/spoti.pw) by Vojtěch Škopek, taken from
-0.21.1 (commit `c790445`, 2026-09-23), the last version released under GPL-3.0, and modified since.
-
-Vitrine is made for Spotify **9.2.4** and also supports **9.1.78**, **9.1.88** and **9.1.90**. **9.2.0**, **9.2.2** and **9.2.6** likely work.
-The mod hooks Spotify's own classes, which change between releases, so any other version may build and then break.
-
-| | |
-|---|---|
-| The redesign | **iOS 26+** |
-| Legacy look | iOS 16.1+ |
-| Live Activity | iOS 17+ |
-
-The redesign is `UIGlassEffect`, which only exists from iOS 26. Below that the Redesigned UI switch
-turns it on only after a warning that it is untested there, and a launch with it that hangs goes back
-to Spotify's own screens with everything else the mod adds on top. Both live in Settings → Mod Settings.
 
 ## Build it
 
@@ -125,7 +91,7 @@ Before the first launch, turn on Developer Mode (Settings → Privacy & Security
 install) and trust your Apple ID under Settings → General → VPN & Device Management. With a free Apple ID the app
 expires after 7 days; run `xtool install` again. A free Apple ID also allows only one App Group, so xtool may refuse
 the IPA, or the Live Activity and widgets may stop updating. A paid Apple Developer Program account avoids both
-limits. Tell us how it went in [the issues](https://github.com/My-Name-Is-Jeff/vitrine/issues).
+limits. Tell us how it went in [the issues](https://github.com/fuckmmw-afk/aura-spotify/issues).
 
 ### Signing
 
@@ -137,6 +103,10 @@ SideStore and Sideloadly get this right on their own.
 The app keeps Spotify's bundle id, so it installs over the real Spotify.
 
 ## Credits
+
+Aura is based on [Vitrine](https://github.com/My-Name-Is-Jeff/vitrine) by My-Name-Is-Jeff and contributors.
+Vitrine is a fork of [spoti.pw](https://github.com/skopevoj/spoti.pw) by Vojtěch Škopek, taken from
+0.21.1 (commit `c790445`, 2026-09-23), the last version released under GPL-3.0, and modified since.
 
 - SoundCloud search and playback (`tweak/Sources/SpotCloud`): the mod's own code, once the separate SpotCloud tweak. Not affiliated with SoundCloud.
 - AI effects (`tweak/Sources/Aura`): Aura's own code, once a separate add-on. Models, downloaded at run time: Depth Anything V2 Small (Apache-2.0), Real-ESRGAN general-x4v3 (BSD-3-Clause), Big-LaMa (Apache-2.0), SAM 2.1 (Apache-2.0). Typeface: Gagalin © Iordanis Passas.
