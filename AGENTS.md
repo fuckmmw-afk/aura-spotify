@@ -72,9 +72,10 @@ Rules:
 - Look at Spotify's views through recorded trees (`make session` records clean ones into
   `trees/clean/`) before hooking anything. Prove every class and selector against the tree or the binary.
 - Device log: `make log` (`[spotifyglass]` lines).
-- Releases: Release Please (`.github/workflows/release.yml`). Commit as `feat:` / `fix:` (they bump
-  `version.txt` and fill `CHANGELOG.md`; `chore:`, `refactor:` and `docs:` stay out). Merging its
-  release PR tags `vX.Y.Z` and builds the tweak to check it compiles; nothing is attached. Never edit `version.txt` by hand.
+- Releases: push a tag matching version.txt (vX.Y.Z or vX.Y.Z-beta.N) on the intended
+  release commit with a matching CHANGELOG.md entry. Build Aura dylib publishes the signed
+  Aura2.dylib and notes on GitHub after a successful tag build. Alpha, beta and rc tags are
+  prereleases. Branch builds and manual runs only produce artifacts. Never edit version.txt by hand.
 - A hook, timer or audio callback does no work while its feature is off, or while its setting has the value that
   changes nothing (speed at 1x, an equalizer band at 0 dB). Make that test the first line, before any string, lookup,
   lock or view walk. Hooks on `SPTPlayerState -position`, `SPTPlayerTrack -metadata`, `UISlider`, `UILabel`, layout
