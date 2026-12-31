@@ -17,9 +17,21 @@
 </p>
 
 <p align="center">
-  <img src="docs/gallery/lyrics.gif" width="31%" alt="Подсветка слов в такт музыке">
-  <img src="docs/gallery/artwork.gif" width="31%" alt="Живые обложки в плеере">
-  <img src="docs/gallery/interface.gif" width="31%" alt="Главная и поиск в Spotify">
+  <strong>Печатная машинка · Слова · Живая обложка Radik</strong>
+</p>
+
+<p align="center">
+  <img src="docs/gallery/lyrics.gif" width="31%" alt="Печатная машинка — текст появляется по буквам">
+  <img src="docs/gallery/words.gif" width="31%" alt="Текст песни по одному слову">
+  <img src="docs/gallery/radik.gif" width="31%" alt="Живая обложка Wassup — Radik">
+</p>
+
+<p align="center"><strong>Интерфейс Spotify</strong></p>
+
+<p align="center">
+  <img src="docs/gallery/home.webp" width="31%" alt="Главная">
+  <img src="docs/gallery/library.webp" width="31%" alt="Медиатека">
+  <img src="docs/gallery/search.webp" width="31%" alt="Поиск">
 </p>
 
 <p align="center">
