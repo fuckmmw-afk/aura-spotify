@@ -17,10 +17,6 @@
 </p>
 
 <p align="center">
-  <strong>Печатная машинка · Слова · Живая обложка Radik</strong>
-</p>
-
-<p align="center">
   <img src="docs/gallery/lyrics.gif" width="31%" alt="Печатная машинка — текст появляется по буквам">
   <img src="docs/gallery/words.gif" width="31%" alt="Текст песни по одному слову">
   <img src="docs/gallery/radik.gif" width="31%" alt="Живая обложка Wassup — Radik">
