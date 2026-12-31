@@ -3,15 +3,15 @@
   <defs>
     <linearGradient id="bg" x2="0" y2="1">
       <stop stop-color="#050505"/>
-      <stop offset="1" stop-color="#1f1f1f"/>
+      <stop offset=".65" stop-color="#100c2c"/>
+      <stop offset="1" stop-color="#1d1446"/>
     </linearGradient>
     <linearGradient id="edge" x2="0" y2="1">
-      <stop stop-color="#c4c4c4"/>
-      <stop offset=".55" stop-color="#6e6e6e"/>
-      <stop offset="1" stop-color="#393939"/>
+      <stop stop-color="#ffffff" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#a596ff" stop-opacity=".56"/>
     </linearGradient>
   </defs>
-  <rect x=".5" y=".5" width="153" height="39" rx="13" fill="url(#bg)" stroke="url(#edge)"/>
-  <path transform="translate(15 9) scale(.9)" d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="91" y="25" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="15" font-weight="600">Aura 2.2.0</text>
+  <rect x=".5" y=".5" width="153" height="39" rx="5" fill="url(#bg)" stroke="url(#edge)"/>
+  <path transform="translate(26 10) scale(.83)" d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="55" y="25" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="600">Aura 2.2.0</text>
 </svg>
