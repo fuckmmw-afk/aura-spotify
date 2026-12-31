@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://fuckmmw.space/repo/tweaks/aura-unified/Aura2-2.2.0.dylib"><img src="docs/gallery/download.svg" height="40" alt="Скачать Aura 2.2.0 (.dylib)"></a>
-  <a href="https://github.com/fuckmmw-afk/aura-spotify/actions"><img src="docs/gallery/actions.svg" height="40" alt="Actions"></a>
-  <a href="SOURCES.md"><img src="docs/gallery/sources.svg" height="40" alt="Исходники"></a>
-  <a href="https://github.com/fuckmmw-afk/aura-spotify/issues"><img src="docs/gallery/issues.svg" height="40" alt="Обсуждение"></a>
+  <a href="https://fuckmmw.space/repo/tweaks/aura-unified/Aura2-2.2.0.dylib"><img src="docs/gallery/aura-flat-download.svg" height="40" alt="Скачать Aura 2.2.0 (.dylib)"></a>
+  <a href="https://github.com/fuckmmw-afk/aura-spotify/actions"><img src="docs/gallery/aura-flat-actions.svg" height="40" alt="Actions"></a>
+  <a href="SOURCES.md"><img src="docs/gallery/aura-flat-sources.svg" height="40" alt="Исходники"></a>
+  <a href="https://github.com/fuckmmw-afk/aura-spotify/issues"><img src="docs/gallery/aura-flat-issues.svg" height="40" alt="Обсуждение"></a>
 </p>
 
 <p align="center">
