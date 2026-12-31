@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="40" viewBox="0 0 154 40">
+  <title>Исходники</title>
+  <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#414565"/><stop offset="1" stop-color="#25263b"/></linearGradient></defs>
+  <rect x=".5" y=".5" width="153" height="39" rx="13" fill="url(#bg)" stroke="#ffffff" stroke-opacity=".22"/>
+  <path transform="translate(15 9) scale(.9)" d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="91" y="25" text-anchor="middle" fill="white" font-family="Arial, sans-serif" font-size="15" font-weight="600">Исходники</text>
+</svg>
