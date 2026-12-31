@@ -47,6 +47,9 @@ jobs:
             "$RUNNER_TEMP/$test"
           done
 
+      - name: Check the rooms around the cover
+        run: bash harness/rooms/run.sh
+
       - name: Download Spotify IPA
         env:
           IPA_URL: ${{ secrets.SPOTIFY_IPA_URL }}

@@ -2,7 +2,7 @@
 #import "AUImage.h"
 #import "Aura/Core/AUTune.h"
 
-static NSString *const kVersion = @"scene-v7";
+static NSString *const kVersion = @"scene-v8";
 
 @implementation AUSceneLayer
 - (instancetype)init {

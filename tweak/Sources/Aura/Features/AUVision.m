@@ -725,61 +725,67 @@ static CGImageRef lamaFill(MLModel *model, CGImageRef cover, const uint8_t *hole
     return rgba8(filled, filled.extent);
 }
 
-// The room below the cover, painted by LaMa so Fill and the lock screen run on down the screen with the cover's own
-// floor, grass or wall: the model sees the cover's lower part and a band under it, the band is taken from its answer.
-static CGImageRef outpaintBelow(MLModel *model, CGImageRef background, size_t side, double extra, NSString **error) {
-    MLImageConstraint *imageC = model.modelDescription.inputDescriptionsByName[@"image"].imageConstraint;
-    double W = imageC.pixelsWide, H = imageC.pixelsHigh;
-    if (!W || !H) return NULL;
-    // The cover drawn so its lower part fills the frame down to the band.
-    double drawn = W;              // the cover across the frame's width
-    double band = MIN(H * 0.5, drawn * extra);
-    double coverRows = H - band;   // the frame's rows the cover still shows
-    CGRect squareIn = CGRectMake(0, coverRows - drawn, drawn, drawn);
-    uint8_t *none = calloc(side * side, 1);
-    CGImageRef filled = lamaFill(model, background, none, side, side, squareIn, error);
-    free(none);
-    if (!filled) return NULL;
-    // The band (and a few rows above it to blend the seam), at the cover's scale.
-    size_t bandHigh = (size_t)lround(side * extra);
+// The cover with a room above and below it (`above` and `below` rows; Fill and the lock screen run on into them): its
+// own picture folded over at the edge, so every line and colour goes on across it without a seam, and softer the
+// further it is from the cover, so the fold is not read as a mirror. (LaMa painted these before: with nothing on the
+// hole's far side to go by it answers with a gray wash and a dark rim.)
+static CGImageRef coverWithRooms(CGImageRef cover, size_t side, size_t above, size_t below) {
+    above = MIN(above, side);
+    below = MIN(below, side);
+    const size_t high = above + side + below, row = side * 4;
+    // The blur is made small: its softest step is a tenth of the side.
+    const size_t sw = MIN(side, (size_t)256), sh = MAX((size_t)1, (size_t)lround(high * sw / (double)side));
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef c = CGBitmapContextCreate(NULL, side, bandHigh, 8, 0, space, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
+    CGBitmapInfo info = kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big;
+    CGContextRef full = CGBitmapContextCreate(NULL, side, high, 8, row, space, info);
+    CGContextRef soft = CGBitmapContextCreate(NULL, side, high, 8, row, space, info);
+    CGContextRef small = CGBitmapContextCreate(NULL, sw, sh, 8, sw * 4, space, info);
     CGColorSpaceRelease(space);
-    CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
-    double scale = side / drawn;
-    // The model's frame scaled to the cover's size, placed so its band lands on this context.
-    CGRect frame = CGRectMake(0, 0, W * scale, H * scale);
-    CGContextDrawImage(c, frame, filled);
-    CGImageRelease(filled);
-    CGImageRef out = CGBitmapContextCreateImage(c);
-    CGContextRelease(c);
-    return out;
-}
-
-// The room above the cover, the same way: the model sees the cover's upper part and a band over it.
-static CGImageRef outpaintAbove(MLModel *model, CGImageRef background, size_t side, double extra, NSString **error) {
-    MLImageConstraint *imageC = model.modelDescription.inputDescriptionsByName[@"image"].imageConstraint;
-    double W = imageC.pixelsWide, H = imageC.pixelsHigh;
-    if (!W || !H) return NULL;
-    double drawn = W;
-    double band = MIN(H * 0.5, drawn * extra);
-    // Top-down: the band from the frame's top, the cover after it (its lower part beyond the frame).
-    CGRect squareIn = CGRectMake(0, band, drawn, drawn);
-    uint8_t *none = calloc(side * side, 1);
-    CGImageRef filled = lamaFill(model, background, none, side, side, squareIn, error);
-    free(none);
-    if (!filled) return NULL;
-    size_t bandHigh = (size_t)lround(side * extra);
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CGContextRef c = CGBitmapContextCreate(NULL, side, bandHigh, 8, 0, space, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
-    CGColorSpaceRelease(space);
-    CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
-    double scale = side / drawn;
-    // The model's frame at the cover's scale, its top rows landing on this context (which counts from the bottom).
-    CGContextDrawImage(c, CGRectMake(0, bandHigh - H * scale, W * scale, H * scale), filled);
-    CGImageRelease(filled);
-    CGImageRef out = CGBitmapContextCreateImage(c);
-    CGContextRelease(c);
+    CGImageRef out = NULL;
+    if (full && soft && small) {
+        CGContextSetInterpolationQuality(full, kCGInterpolationHigh);
+        CGContextSetInterpolationQuality(soft, kCGInterpolationHigh);
+        CGContextSetInterpolationQuality(small, kCGInterpolationHigh);
+        CGContextSetBlendMode(soft, kCGBlendModeCopy);
+        CGContextDrawImage(full, CGRectMake(0, below, side, side), cover);
+        uint8_t *o = CGBitmapContextGetData(full);
+        for (size_t y = 0; y < above; y++) memcpy(o + (above - 1 - y) * row, o + (above + y) * row, row);
+        for (size_t y = 0; y < below; y++) memcpy(o + (above + side + y) * row, o + (above + side - 1 - y) * row, row);
+        CGImageRef sharp = CGBitmapContextCreateImage(full);
+        CGContextDrawImage(small, CGRectMake(0, 0, sw, sh), sharp);
+        CGImageRelease(sharp);
+        o = CGBitmapContextGetData(full);
+        // Each step blurs the one before it further (shares of the side) and is all there is by its distance.
+        static const double kSigma[4] = {0.006, 0.017, 0.041, 0.078}, kAt[4] = {0.02, 0.07, 0.15, 0.32};
+        NSMutableData *scratch = [NSMutableData dataWithLength:sw * sh * 4];
+        double from = 0;
+        for (int step = 0; step < 4; step++) {
+            uint8_t *d = CGBitmapContextGetData(small);
+            uint32_t k = (uint32_t)lround(kSigma[step] * sw * 4.9) | 1;   // a tent this wide spreads as that sigma
+            vImage_Buffer A = {d, sh, sw, sw * 4}, B = {scratch.mutableBytes, sh, sw, sw * 4};
+            vImageTentConvolve_ARGB8888(&A, &B, NULL, 0, 0, k, k, NULL, kvImageEdgeExtend);
+            memcpy(d, scratch.bytes, scratch.length);
+            CGImageRef blurred = CGBitmapContextCreateImage(small);
+            CGContextDrawImage(soft, CGRectMake(0, 0, side, high), blurred);
+            CGImageRelease(blurred);
+            const uint8_t *b = CGBitmapContextGetData(soft);
+            for (size_t y = 0; y < high; y++) {
+                if (y >= above && y < above + side) continue;
+                double away = (y < above ? above - y : y - above - side + 1) / (double)side;
+                double t = MAX(0.0, MIN(1.0, (away - from) / (kAt[step] - from)));
+                uint32_t w = (uint32_t)lround(t * t * (3 - 2 * t) * 256);
+                if (!w) continue;
+                uint8_t *to = o + y * row;
+                const uint8_t *by = b + y * row;
+                for (size_t i = 0; i < row; i++) to[i] = (uint8_t)((to[i] * (256 - w) + by[i] * w + 128) >> 8);
+            }
+            from = kAt[step];
+        }
+        out = CGBitmapContextCreateImage(full);
+    }
+    if (full) CGContextRelease(full);
+    if (soft) CGContextRelease(soft);
+    if (small) CGContextRelease(small);
     return out;
 }
 
@@ -1019,8 +1025,8 @@ static void solidDepths(const uint8_t *in, size_t side, NSMutableData *front, NS
     free(mn); free(mx); free(t); free(edges); free(behind);
 }
 
-// The depth carried into the rooms painted around the cover (`above` rows over it, the rest below): each column's
-// first rows going up (a ceiling, as it is) and its last rows going down, coming a little nearer (a floor).
+// The depth carried into the rooms around the cover (`above` rows over it, the rest below): each column's
+// first row going up (a ceiling, as it is) and its last row going down, coming a little nearer (a floor).
 static NSData *depthAround(const uint8_t *square, size_t side, size_t above, size_t high) {
     NSMutableData *out = [NSMutableData dataWithLength:side * high];
     uint8_t *o = out.mutableBytes;
@@ -1028,28 +1034,27 @@ static NSData *depthAround(const uint8_t *square, size_t side, size_t above, siz
     memcpy(o + above * side, square, side * side);
     size_t belowRows = high - side - above;
     double rise = AUTune(@"floorRise") * 255;
-    size_t rows = MIN((size_t)8, side);
-    for (size_t x = 0; x < side; x++) {
-        double first = 0, last = 0;
-        for (size_t y = 0; y < rows; y++) first += square[y * side + x];
-        for (size_t y = side - rows; y < side; y++) last += square[y * side + x];
-        first /= rows;
-        last /= rows;
-        for (size_t y = 0; y < above; y++) o[y * side + x] = (uint8_t)lround(first);
-        for (size_t y = 0; y < belowRows; y++) {
-            double v = last + rise * y / (double)belowRows;
-            o[(above + side + y) * side + x] = (uint8_t)MAX(0.0, MIN(255.0, v));
-        }
-    }
-    // Softened across: each carried column is its own otherwise.
+    // At the cover's edge each column's own depth, so the surface has no step there (it would tear along the seam);
+    // further off softened across, or every carried column stays its own.
+    double settle = side * 0.12;
     for (int part = 0; part < 2; part++) {
-        size_t from = part ? above + side : 0, count = part ? belowRows : above;
-        if (count < 2) continue;
-        NSMutableData *tmp = [NSMutableData dataWithLength:side * count];
-        vImage_Buffer A = {o + from * side, count, side, side}, B = {tmp.mutableBytes, count, side, side};
-        uint32_t k = (uint32_t)(side * 0.03) | 1;
-        vImageTentConvolve_Planar8(&A, &B, NULL, 0, 0, k, k, 0, kvImageEdgeExtend);
-        memcpy(o + from * side, tmp.bytes, side * count);
+        size_t count = part ? belowRows : above;
+        if (!count) continue;
+        const uint8_t *edge = square + (part ? side - 1 : 0) * side;
+        NSMutableData *wide = [NSMutableData dataWithLength:side];
+        vImage_Buffer A = {(void *)edge, 1, side, side}, B = {wide.mutableBytes, 1, side, side};
+        uint32_t k = (uint32_t)(side * 0.06) | 1;
+        vImageTentConvolve_Planar8(&A, &B, NULL, 0, 0, 1, k, 0, kvImageEdgeExtend);
+        const uint8_t *w = wide.bytes;
+        for (size_t y = 0; y < count; y++) {
+            uint8_t *to = o + (part ? above + side + y : above - 1 - y) * side;
+            double t = MIN(1.0, y / settle), add = part ? rise * y / (double)count : 0;
+            t = t * t * (3 - 2 * t);
+            for (size_t x = 0; x < side; x++) {
+                double v = edge[x] * (1 - t) + w[x] * t + add;
+                to[x] = (uint8_t)lround(MAX(0.0, MIN(255.0, v)));
+            }
+        }
     }
     return out;
 }
@@ -1317,44 +1322,23 @@ AUScene *AUSceneBuild(CGImageRef cover, CGImageRef depth, BOOL peopleOnly, NSStr
             CGImageRelease(raw);
         }
         if (full) CGImageRelease(full);
-        // The room below the cover (Fill, the lock screen), painted by LaMa; the depth carried down its rows.
-        // The room below the cover and above it (Fill, the lock screen), painted by LaMa; the depth carried on.
+        // The room below the cover and above it (Fill, the lock screen); the depth carried on.
         double extension = AUTune(@"extension"), extensionTop = AUTune(@"extensionTop");
-        CGImageRef below = lama && inpainted && extension > 0.01 ? outpaintBelow(lama, background, side, extension, NULL) : NULL;
-        CGImageRef above = below && extensionTop > 0.01 ? outpaintAbove(lama, background, side, extensionTop, NULL) : NULL;
-        size_t aboveHigh = above ? CGImageGetHeight(above) : 0;
-        size_t tallHigh = side + aboveHigh + (below ? CGImageGetHeight(below) : 0);
-        if (below) {
-            CGColorSpaceRef rgbSpace = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-            CGContextRef tc = CGBitmapContextCreate(NULL, side, tallHigh, 8, 0, rgbSpace, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
-            CGColorSpaceRelease(rgbSpace);
-            CGContextSetInterpolationQuality(tc, kCGInterpolationHigh);
-            // Core Graphics counts from the bottom: below, then the cover, then above.
-            CGRect coverRect = CGRectMake(0, tallHigh - aboveHigh - side, side, side);
-            CGContextDrawImage(tc, coverRect, background);
-            CGContextDrawImage(tc, CGRectMake(0, 0, side, CGImageGetHeight(below)), below);
-            if (above) CGContextDrawImage(tc, CGRectMake(0, tallHigh - aboveHigh, side, aboveHigh), above);
-            CGImageRef tall = CGBitmapContextCreateImage(tc);
-            if (solid && tall) {
-                // The surface: the cover itself between the same rooms.
-                CGContextDrawImage(tc, coverRect, square);
-                CGImageRef front = CGBitmapContextCreateImage(tc);
-                if (front) {
-                    scene.front = [UIImage imageWithCGImage:front];
-                    CGImageRelease(front);
-                }
-            }
-            CGContextRelease(tc);
-            CGImageRelease(below);
-            if (above) CGImageRelease(above);
-            if (tall) {
+        size_t belowHigh = extension > 0.01 ? (size_t)lround(side * MIN(1.0, extension)) : 0;
+        size_t aboveHigh = belowHigh && extensionTop > 0.01 ? (size_t)lround(side * MIN(1.0, extensionTop)) : 0;
+        size_t tallHigh = side + aboveHigh + belowHigh;
+        if (belowHigh) {
+            CGImageRef tall = coverWithRooms(background, side, aboveHigh, belowHigh);
+            // The surface: the cover itself between its own rooms.
+            CGImageRef front = tall && solid ? coverWithRooms(square, side, aboveHigh, belowHigh) : NULL;
+            if (tall && (front || !solid)) {
+                if (front) scene.front = [UIImage imageWithCGImage:front];
                 scene.tall = [UIImage imageWithCGImage:tall];
                 scene.tallness = tallHigh / (double)side;
                 scene.tallTop = aboveHigh / (double)side;
-                CGImageRelease(tall);
             }
-        } else if (above) {
-            CGImageRelease(above);
+            if (front) CGImageRelease(front);
+            if (tall) CGImageRelease(tall);
         }
         if (!scene.tall) {
             tallHigh = side;
