@@ -4,6 +4,7 @@
 #import "SGRTokens.h"
 #import "SGRRestyle.h"
 #import "SGRRepaint.h"
+#import "SGRMusic.h"
 
 // iOS 26 gets the system's glass. Below it a shape is the legacy approximation when that is on and a thin
 // material blur when it is not; Reduce Transparency gives a solid fill everywhere.
@@ -121,6 +122,7 @@ static UIView *glassInside(UIView *control, const void *key, CGSize size, BOOL c
     if (mode == SGRGlassModeLegacy) SGGlassInteractive(control, shape);
     CGPoint middle = CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds));
     if (!CGPointEqualToPoint(shape.center, middle)) shape.center = middle;
+    SGRLightPane(shape);
     return shape;
 }
 
@@ -461,7 +463,7 @@ UIView *SGRDarkenGlass(UIView *pane, const void *key, CGFloat radius, CGFloat al
         view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         return view;
     });
-    UIColor *color = [UIColor colorWithWhite:0 alpha:alpha];
+    UIColor *color = SGRLightPane(pane) ? UIColor.clearColor : [UIColor colorWithWhite:0 alpha:alpha];
     if (![dim.backgroundColor isEqual:color]) dim.backgroundColor = color;
     if (dim.superview != content) [content insertSubview:dim atIndex:0];
     if (!CGRectEqualToRect(dim.frame, content.bounds)) dim.frame = content.bounds;

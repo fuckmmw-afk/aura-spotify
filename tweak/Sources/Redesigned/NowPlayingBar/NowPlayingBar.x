@@ -868,6 +868,7 @@ static void styleNowPlayingBar(UIViewController *container) {
             ((UIVisualEffectView *)glass).effect = SGRMusicBlur();
             objc_setAssociatedObject(glass, &lightPane, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        SGRLightPage(card);
         SGRMusicSurface(card);
     }
     sg_cardGlass = glass;

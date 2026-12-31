@@ -540,7 +540,7 @@ static UIView *applyBackground(UIView *layout) {
             return;
         }
         CGColorRef color = v.layer.backgroundColor;
-        if (color && SGIsBaseSurface(color)) v.backgroundColor = UIColor.clearColor;
+        if (color && SGRIsPageGround(color)) v.backgroundColor = UIColor.clearColor;
     });
     return plane;
 }

@@ -13,11 +13,11 @@
     if (!(self = [super initWithFrame:frame])) return nil;
     _parked = [NSHashTable weakObjectsHashTable];
     _toggle = [UIButton buttonWithType:UIButtonTypeSystem];
-    _toggle.tintColor = SGRMusicInk();
+    _toggle.tintColor = SGRLightPair(SGRAccent(), SGRMusicInk());
     _toggle.backgroundColor = SGRMusicFill();
     _toggle.layer.cornerCurve = kCACornerCurveContinuous;
-    _toggle.layer.cornerRadius = 15;
-    [_toggle setPreferredSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:21 weight:UIImageSymbolWeightSemibold] forImageInState:UIControlStateNormal];
+    _toggle.layer.cornerRadius = 22;
+    [_toggle setPreferredSymbolConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold] forImageInState:UIControlStateNormal];
     [_toggle addTarget:self action:@selector(changeMode) forControlEvents:UIControlEventTouchUpInside];
     [self updateToggle];
 
@@ -33,7 +33,7 @@
         UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbols[i]
             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightSemibold]]];
         icon.contentMode = UIViewContentModeScaleAspectFit;
-        icon.tintColor = SGRMusicInk();
+        icon.tintColor = SGRLightPair(SGRAccent(), SGRMusicInk());
         icon.tag = 11;
         [row addSubview:icon];
         UILabel *title = [UILabel new];
@@ -50,7 +50,7 @@
         [row addSubview:arrow];
         UIView *line = [UIView new];
         line.tag = 14;
-        line.backgroundColor = [SGRMusicInk() colorWithAlphaComponent:0.22];
+        line.backgroundColor = [SGRMusicInk() colorWithAlphaComponent:0.16];
         line.userInteractionEnabled = NO;
         [row addSubview:line];
         [self addSubview:row];
@@ -83,6 +83,8 @@
     [self updateToggle];
     for (UIView *control in _parked) {
         control.alpha = 1;
+        control.layer.mask = nil;
+        control.userInteractionEnabled = YES;
         control.accessibilityElementsHidden = NO;
     }
     [_parked removeAllObjects];
@@ -126,6 +128,9 @@
         if (control == plus) continue;
         [_parked addObject:control];
         if (control.alpha != 0) control.alpha = 0;
+        // Spotify fades the avatar in after its picture lands, writing its alpha over ours: an empty mask stays.
+        if (!control.layer.mask) control.layer.mask = [CALayer layer];
+        if (control.userInteractionEnabled) control.userInteractionEnabled = NO;
         if (!control.accessibilityElementsHidden) control.accessibilityElementsHidden = YES;
     }
     [controls removeAllObjects];
@@ -133,7 +138,7 @@
 }
 
 - (void)placeToggleAt:(CGFloat)middle {
-    CGRect frame = CGRectMake(_header.bounds.size.width - 64, round(middle - 22), 48, 44);
+    CGRect frame = CGRectMake(_header.bounds.size.width - 60, round(middle - 22), 44, 44);
     if (!CGRectEqualToRect(_toggle.frame, frame)) _toggle.frame = frame;
     if (_toggle.superview != _header) [_header addSubview:_toggle];
     else if (_header.subviews.lastObject != _toggle) [_header bringSubviewToFront:_toggle];

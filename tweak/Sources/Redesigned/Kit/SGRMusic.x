@@ -34,6 +34,31 @@ NSString *SGRMusicName(NSString *text) {
 
 // Keep timestamps, badges, attachments and highlighted search matches intact.
 // Reused labels already at the target size need no new font or layout.
+// The type a row was given is kept on its labels: Spotify writes its own bold back with every new text, and a row
+// reused as the list scrolls gets no layout pass for it.
+static char kRowFontKey;
+static NSAttributedString *inRowFont(NSAttributedString *text, UIFont *font) {
+    __block NSMutableAttributedString *adjusted = nil;
+    [text enumerateAttribute:NSFontAttributeName inRange:NSMakeRange(0, text.length) options:0
+                  usingBlock:^(UIFont *existing, NSRange range, BOOL *stop) {
+        if (!existing || [existing isEqual:font] || existing.pointSize < 12 || existing.pointSize > 19) return;
+        if (!adjusted) adjusted = [text mutableCopy];
+        [adjusted addAttribute:NSFontAttributeName value:font range:range];
+    }];
+    return adjusted ?: text;
+}
+
+%hook UILabel
+- (void)setFont:(UIFont *)font {
+    UIFont *row = objc_getAssociatedObject(self, &kRowFontKey);
+    %orig(row && font.pointSize >= 12 && font.pointSize <= 19 ? row : font);
+}
+- (void)setAttributedText:(NSAttributedString *)text {
+    UIFont *row = text.length ? objc_getAssociatedObject(self, &kRowFontKey) : nil;
+    %orig(row ? inRowFont(text, row) : text);
+}
+%end
+
 void SGRMusicRow(UIView *root) {
     if (!root) return;
     BOOL shelf = [root.accessibilityIdentifier isEqual:@"Components.UI.HomeCard"];
@@ -47,18 +72,12 @@ void SGRMusicRow(UIView *root) {
         CGFloat target = shelf ? 13 : MIN(size, detail ? 13 : 17);
         UIFont *font = [UIFont systemFontOfSize:target weight:UIFontWeightRegular];
         if (label.bounds.size.height < floor(font.lineHeight) - 2) return;
+        objc_setAssociatedObject(label, &kRowFontKey, library || shelf ? font : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (![label.font isEqual:font]) label.font = font;
         if (!library && !shelf) return;
         NSAttributedString *original = label.attributedText;
-        if (!original.length) return;
-        __block NSMutableAttributedString *adjusted = nil;
-        [original enumerateAttribute:NSFontAttributeName inRange:NSMakeRange(0, original.length) options:0
-                          usingBlock:^(UIFont *existing, NSRange range, BOOL *stop) {
-            if (!existing || [existing isEqual:font] || existing.pointSize < 12 || existing.pointSize > 19) return;
-            if (!adjusted) adjusted = [original mutableCopy];
-            [adjusted addAttribute:NSFontAttributeName value:font range:range];
-        }];
-        if (adjusted) label.attributedText = adjusted;
+        NSAttributedString *adjusted = original.length ? inRowFont(original, font) : original;
+        if (adjusted != original) label.attributedText = adjusted;
     });
 }
 
@@ -75,13 +94,9 @@ static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
     if (!v || depth > 30 || v.hidden) return;
     if ([v isKindOfClass:UIVisualEffectView.class]) {
         // Only the small blur panes created by Aura. Never enter UIKit's effect tree.
-        static char adapted;
         UIVisualEffectView *pane = (UIVisualEffectView *)v;
-        if (SGRMusicLight() && !pane.userInteractionEnabled && pane.bounds.size.height <= 52 &&
-            [pane.effect isKindOfClass:UIBlurEffect.class] && !objc_getAssociatedObject(pane, &adapted)) {
-            objc_setAssociatedObject(pane, &adapted, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            pane.effect = SGRMusicBlur();
-        }
+        if (!pane.userInteractionEnabled && pane.bounds.size.height <= 52 && [pane.effect isKindOfClass:UIBlurEffect.class])
+            SGRLightPane(pane);
         return;
     }
     if ([v.accessibilityIdentifier isEqualToString:@"Components.UI.CategoryCardBrowse"] ||
@@ -90,14 +105,15 @@ static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
     CGFloat shade = 0, alpha = 0;
     if ([v isKindOfClass:UIImageView.class]) {
         UIImageView *icon = (UIImageView *)v;
-        if (light && icon.image.renderingMode == UIImageRenderingModeAlwaysTemplate &&
-            neutral(icon.tintColor, &shade, &alpha) && shade > 0.55) icon.tintColor = SGRMusicInk();
+        if (light && icon.image.renderingMode == UIImageRenderingModeAlwaysTemplate && !SGClassIs(icon.superview.class, @"SPTEncoreIconView")) {
+            UIColor *ink = SGRLightInk(icon.tintColor, icon);
+            if (ink != icon.tintColor) icon.tintColor = ink;
+        }
         return;
     }
     if ([v isKindOfClass:UILabel.class]) {
         UILabel *label = (UILabel *)v;
-        if (light && neutral(label.textColor, &shade, &alpha) && shade > 0.55)
-            label.textColor = shade >= 0.92 && alpha >= 0.86 ? SGRMusicInk() : SGRMusicDetail();
+        // Its colour is turned as it is set (SGRLight.x).
         if (drawer && label.font.pointSize >= 15 && label.font.pointSize <= 18) {
             UIFont *font = [UIFont systemFontOfSize:16 weight:UIFontWeightRegular];
             if (![label.font isEqual:font]) label.font = font;
@@ -106,15 +122,19 @@ static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
     }
     if (SGClassIs(v.class, @"SPTEncoreIconView")) {
         SPTEncoreIconView *icon = (SPTEncoreIconView *)v;
-        if (neutral(icon.foregroundColor, &shade, &alpha) && shade > 0.55 && (light || drawer))
-            icon.foregroundColor = drawer ? SGRAccent() : SGRMusicInk();
+        if (drawer && neutral(icon.foregroundColor, &shade, &alpha) && shade > 0.55) icon.foregroundColor = SGRAccent();
+        // With Apple icons on, the symbol takes its colour as it is drawn (SGRAppleIcons.x).
+        else if (light && !drawer && !SGRAppleIconsOn()) {
+            UIColor *ink = SGRLightInk(icon.foregroundColor, icon);
+            if (ink != icon.foregroundColor) icon.foregroundColor = ink;
+        }
         return;
     }
     if (light && [v isKindOfClass:UITextField.class] && ![((UITextField *)v).textColor isEqual:SGRMusicInk()])
         ((UITextField *)v).textColor = SGRMusicInk();
     if (light && [v isKindOfClass:UITextView.class] && ![((UITextView *)v).textColor isEqual:SGRMusicInk()])
         ((UITextView *)v).textColor = SGRMusicInk();
-    if (neutral(v.backgroundColor, &shade, &alpha) && alpha > 0.92 && shade <= 0.24) {
+    if ((light || drawer) && neutral(v.backgroundColor, &shade, &alpha) && alpha > 0.92 && shade <= 0.24) {
         UIColor *next = shade < 0.105 || (drawer && shade < 0.14) ? SGRMusicBase() : SGRMusicFill();
         if (![next isEqual:v.backgroundColor]) v.backgroundColor = next;
     }
@@ -133,7 +153,10 @@ static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
 }
 
 static void drawPage(UIView *view, BOOL drawer) {
-    if (!view || !view.window || (!drawer && !SGRMusicLight())) return;
+    if (!view || (!drawer && !SGRMusicLight())) return;
+    // Marked before it is on screen, so Spotify's first paint already lands on white.
+    if (view.bounds.size.height > 200) SGRLightPage(view);
+    if (!view.window) return;
     if (view.bounds.size.height > 200 && !objc_getAssociatedObject(view, &kSurface)) {
         objc_setAssociatedObject(view, &kSurface, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         SGRRepeatViewPass(view, @[@0.0, @0.35], ^(UIView *root) { styleSurface(root, drawer, 0); });
@@ -144,6 +167,12 @@ static void drawPage(UIView *view, BOOL drawer) {
 void SGRMusicSurface(UIView *view) { drawPage(view, NO); }
 
 static void bindCell(UIView *cell) {
+    if (SGRLightIn(cell)) {
+        styleSurface(cell, NO, 0);
+        // A row is filled after it is put in.
+        __weak UIView *weak = cell;
+        dispatch_async(dispatch_get_main_queue(), ^{ if (weak.window) styleSurface(weak, NO, 0); });
+    }
     for (UIView *v = cell.superview; v; v = v.superview) {
         if (![v isKindOfClass:UICollectionView.class] && ![v isKindOfClass:UITableView.class]) continue;
         if (objc_getAssociatedObject(v, &kList)) styleSurface(cell, objc_getAssociatedObject(v, &kDrawer) != nil, 0);

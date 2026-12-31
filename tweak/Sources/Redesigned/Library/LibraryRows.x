@@ -90,7 +90,8 @@ static void glassLibraryAction(UIView *cell, UIView *thumb) {
 
     UIView *glass = SGGlassFor(thumb, &kAddRowGlassKey);
     if (!glass) return;
-    if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    UIUserInterfaceStyle ground = SGRLightIn(thumb) ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    if (glass.overrideUserInterfaceStyle != ground) glass.overrideUserInterfaceStyle = ground;
     if (!CGRectEqualToRect(glass.frame, thumb.bounds)) glass.frame = thumb.bounds;
     CGFloat radius = thumb.layer.cornerRadius > 0 ? thumb.layer.cornerRadius
                                                   : MIN(thumb.bounds.size.width, thumb.bounds.size.height) / 2;
@@ -156,6 +157,23 @@ static void style(UIView *cell) {
 - (void)layoutSubviews {
     %orig;
     style((UIView *)self);
+}
+// A row taken back from the pool at the size it had gets no layout of its own cell, and kept the bold and the missing
+// line of the row it was before. Styled after Spotify has filled it.
+- (void)didMoveToWindow {
+    %orig;
+    if (!((UIView *)self).window) return;
+    __weak UIView *weak = (UIView *)self;
+    for (NSNumber *delay in @[@0, @0.3]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (weak.window) style(weak);
+        });
+    }
+}
+- (void)prepareForReuse {
+    %orig;
+    __weak UIView *weak = (UIView *)self;
+    dispatch_async(dispatch_get_main_queue(), ^{ if (weak.window) style(weak); });
 }
 %end
 

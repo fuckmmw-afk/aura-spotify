@@ -2,6 +2,7 @@
 #import <CoreText/SFNTLayoutTypes.h>
 #import "Core/SGCore.h"
 #import "SGRRestyle.h"
+#import "SGRMusic.h"
 #import "SGRTokens.h"
 
 static char kPlateKey, kImageObserverKey, kLayoutObserverKey, kSuppressedKey;
@@ -495,7 +496,7 @@ static void clearPaint(UIView *view, UIView *cell, CGFloat wide) {
         // Read off the layer, written through the view, so the two are left saying the same thing: the
         // clear color lands on both, and reads back with an alpha the next pass does not take for paint.
         CGColorRef color = view.layer.backgroundColor;
-        if (color && SGIsBaseSurface(color)) view.backgroundColor = UIColor.clearColor;
+        if (color && SGRIsPageGround(color)) view.backgroundColor = UIColor.clearColor;
         if (SGClassNamed(view.class, @"GradientView")) {
             if (!view.layer.mask) view.layer.mask = [CALayer layer];
             fadeRowsAbove(view);

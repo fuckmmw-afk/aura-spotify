@@ -6,6 +6,7 @@
 // Trees: #121212 sits on the Home, Search, Library and settings scroll views, on list rows, the
 // message bar and the player's bottom gradient view.
 #import "Core/SGCore.h"
+#import "SGRMusic.h"
 
 // Neutral and darker than #1A1A1A, but not already black.
 static BOOL isBaseGrey(CGColorRef color) {
@@ -61,7 +62,7 @@ static CGColorRef copyBlack(CGColorRef color) {
 - (void)viewDidLayoutSubviews {
     %orig;
     for (UIView *sub in ((UIViewController *)self).view.subviews) {
-        if ([sub isKindOfClass:UICollectionView.class]) sub.backgroundColor = UIColor.blackColor;
+        if ([sub isKindOfClass:UICollectionView.class]) sub.backgroundColor = SGRMusicBase();
     }
 }
 %end

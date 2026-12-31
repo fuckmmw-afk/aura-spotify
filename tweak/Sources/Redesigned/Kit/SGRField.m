@@ -5,6 +5,7 @@
 #import "SGRBridges.h"
 #import "SGRPalette.h"
 #import "SGRTokens.h"
+#import "SGRMusic.h"
 
 static const CGFloat kFallbackHeight = 874;   // a window-less field sizes for an iPhone 17 Pro
 
@@ -46,7 +47,7 @@ const NSTimeInterval SGRFieldHoldLimit = 1.0;
     self.accessibilityElementsHidden = YES;
     _paint = [CALayer layer];
     _paint.actions = noActions();
-    _paint.backgroundColor = UIColor.blackColor.CGColor;
+    _paint.backgroundColor = SGRMusicBase().CGColor;
     [self.layer addSublayer:_paint];
     return self;
 }
@@ -102,7 +103,32 @@ const NSTimeInterval SGRFieldHoldLimit = 1.0;
     return self;
 }
 
+// A browse page in the light theme (mainColor: a playlist, an album, an artist, never the player): white, with a breath
+// of the cover's colour at the top.
+- (BOOL)sgr_light {
+    return _mainColor && SGRMusicLight();
+}
+
+static UIColor *breathOf(UIColor *color) {
+    CGFloat r = 0, g = 0, b = 0, a = 1;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return UIColor.whiteColor;
+    CGFloat most = MAX(MAX(r, g), b), least = MIN(MIN(r, g), b);
+    if (most - least < 0.03 || most < 0.01) return UIColor.whiteColor;
+    // The field colour is held dark for white text: its hue at full brightness, thinned into white.
+    CGFloat share = 0.20;
+    return [UIColor colorWithRed:1 - share + share * r / most green:1 - share + share * g / most blue:1 - share + share * b / most alpha:1];
+}
+
+- (void)setMainColor:(BOOL)mainColor {
+    _mainColor = mainColor;
+    if (![self sgr_light]) return;
+    _solid.backgroundColor = breathOf(_color).CGColor;
+    _black.colors = @[(id)[UIColor colorWithWhite:1 alpha:0].CGColor, (id)UIColor.whiteColor.CGColor];
+    [self setNeedsLayout];
+}
+
 - (UIColor *)fieldColor {
+    if ([self sgr_light]) return UIColor.whiteColor;
     return _solidBlack ? UIColor.blackColor : _color;
 }
 
@@ -131,6 +157,10 @@ const NSTimeInterval SGRFieldHoldLimit = 1.0;
     CGFloat height = windowHeight(self), total = MAX(1, painted.size.height);
     CGFloat from = height * kBlackFrom + bleed.top;
     CGFloat to = MAX(from + 1, height * kBlackTo + bleed.top);
+    if ([self sgr_light]) {
+        from = height * 0.10 + bleed.top;
+        to = height * 0.52 + bleed.top;
+    }
     _black.frame = painted;
     _black.locations = @[@(MIN(1, from / total)), @(MIN(1, to / total))];
     _backdrop.frame = CGRectMake(0, 0, bounds.size.width, [self backdropHeightNow]);
@@ -294,7 +324,7 @@ const NSTimeInterval SGRFieldHoldLimit = 1.0;
     _color = color;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _solid.backgroundColor = color.CGColor;
+    _solid.backgroundColor = [self sgr_light] ? breathOf(color).CGColor : color.CGColor;
     [CATransaction commit];
     if (animated && from) {
         CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"backgroundColor"];

@@ -64,6 +64,7 @@ static SGRArtworkField *fieldIn(UIView *page) {
 // clear. The same for the playlist page and for the page of the songs the user liked by one artist, which is
 // Liked Songs' header kit with no cover: its field stays the neutral one.
 static SGRArtworkField *putFieldUnder(UIView *page) {
+    SGRLightPage(page);
     sgr_playlistRoot = page;
     SGRArtworkField *field = fieldIn(page);
     if (field.superview != page) [page insertSubview:field atIndex:0];
@@ -74,6 +75,7 @@ static SGRArtworkField *putFieldUnder(UIView *page) {
 
 %hook _TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController
 - (void)viewDidLayoutSubviews {
+    SGRLightPage(((UIViewController *)self).viewIfLoaded);
     %orig;
     UIView *page = ((UIViewController *)self).viewIfLoaded;
     if (!page || page.bounds.size.height < 200) return;
@@ -116,7 +118,7 @@ static SGRArtworkField *putFieldUnder(UIView *page) {
 - (void)layoutSubviews {
     %orig;
     UIScrollView *list = (UIScrollView *)self;
-    if (list.backgroundColor && SGIsBaseSurface(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;
+    if (list.backgroundColor && SGRIsPageGround(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;
     for (UIView *sub in list.subviews) {
         if ([sub isMemberOfClass:UICollectionViewCell.class]) SGRClearCellPaint(sub);
     }
@@ -130,7 +132,7 @@ static SGRArtworkField *putFieldUnder(UIView *page) {
     %orig;
     UIView *list = (UIView *)self;
     if (![list.accessibilityIdentifier isEqualToString:@"CollectionArtistView.tableView"]) return;
-    if (list.backgroundColor && SGIsBaseSurface(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;
+    if (list.backgroundColor && SGRIsPageGround(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;
 }
 %end
 

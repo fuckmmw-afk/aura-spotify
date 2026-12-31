@@ -2318,7 +2318,8 @@ static void musicCaptions(UIView *bar) {
         if (label.layer.opacity != 0) label.layer.opacity = 0;
         NSString *title = SGRNavbarStockEntry(label.text)[SGRNavbarCustomTitle] ?: SGRMusicName(label.text);
         if (![caption.text isEqual:title]) caption.text = title;
-        if (glyph) SGRBindTabCaption(glyph, caption, linked ? @(item == linked) : nil);
+        // The filled glyph or the white name says which tab is open: either may come first.
+        if (glyph) SGRBindTabCaption(glyph, caption, @(linked ? item == linked : isActive(item) || SGRTabGlyphFilled(glyph)));
         else {
             BOOL active = linked ? item == linked : isActive(item);
             UIColor *ink = active ? (tintedTabs() ? SGRAccent() : SGRMusicInk()) : [UIColor colorWithWhite:0.55 alpha:1];

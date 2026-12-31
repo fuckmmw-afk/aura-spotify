@@ -22,6 +22,7 @@
 #import "SGRKit.h"
 #import "SGRGlyph.h"
 #import "SGRAccent.h"
+#import "Redesigned/Navbar/Navbar.h"
 
 @interface SGRAppleIconImage : UIImageView
 @end
@@ -33,7 +34,8 @@ static char kOverlayKey, kShownNameKey, kInTabKey, kCaptionKey, kLinkedSelection
 // A tab can change its glyph state without a layout pass or a label update.
 static UIColor *tabInk(SPTEncoreIconView *icon) {
     NSNumber *linked = objc_getAssociatedObject(icon, &kLinkedSelection);
-    BOOL selected = linked ? linked.boolValue : icon.isActive;
+    // Never isActive, which Spotify leaves on Home whichever tab is open.
+    BOOL selected = linked ? linked.boolValue : SGRTabGlyphFilled(icon);
     UIColor *ink = selected ? (SGFlag(SGRKeyTabAccent, YES) ? SGRAccent() : SGRMusicInk())
                             : [UIColor colorWithWhite:0.55 alpha:1];
     UILabel *caption = objc_getAssociatedObject(icon, &kCaptionKey);
@@ -273,6 +275,10 @@ static NSString *glyphShown(UIView *view) {
     return object ? [glyphsByObject() objectForKey:(__bridge id)object] : nil;
 }
 
+BOOL SGRTabGlyphFilled(UIView *icon) {
+    return SGRAppleIconsOn() && [glyphShown(icon) hasSuffix:@"Active"];
+}
+
 // The symbol for a glyph name; an -Active glyph takes the table's filled symbol, or "<symbol>.fill" where iOS has it.
 static NSString *symbolFor(NSString *glyph) {
     if (!glyph) return nil;
@@ -397,9 +403,8 @@ static void restyle(SPTEncoreIconView *view) {
     if (overlay.image != image) overlay.image = image;
     UIColor *color = view.isActive ? (view.activeForegroundColor ?: view.foregroundColor) : view.foregroundColor;
     color = color ?: UIColor.whiteColor;
-    if (inTab(view)) {
-        color = tabInk(view);
-    }
+    if (inTab(view)) color = tabInk(view);
+    else color = SGRLightInk(color, view);
     if (![overlay.tintColor isEqual:color]) overlay.tintColor = color;
     NSString *before = objc_getAssociatedObject(view, &kShownNameKey);
     if (![before isEqualToString:symbol]) objc_setAssociatedObject(view, &kShownNameKey, symbol, OBJC_ASSOCIATION_COPY_NONATOMIC);
@@ -413,6 +418,12 @@ static void restyle(SPTEncoreIconView *view) {
 - (void)setIcon:(id)icon {
     %orig;
     [(UIView *)self setNeedsLayout];
+    // The open tab changed: the names under the glyphs are told on the bar's own pass.
+    if (((UIView *)self).window && inTab((UIView *)self)) dispatch_async(dispatch_get_main_queue(), ^{ SGRRefreshTabBar(); });
+}
+- (void)didMoveToWindow {
+    %orig;
+    if (((UIView *)self).window) restyle(self);
 }
 - (void)setIsActive:(BOOL)active {
     %orig;

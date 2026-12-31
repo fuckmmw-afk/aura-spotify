@@ -52,7 +52,7 @@ static char kNumberKey, kTextKey, kTitleViewKey, kBreaksKey, kHeadingKey;
 
 static void clearSurface(UIView *view) {
     UIColor *color = view.backgroundColor;
-    if (color && SGIsBaseSurface(color.CGColor)) view.backgroundColor = UIColor.clearColor;
+    if (color && SGRIsPageGround(color.CGColor)) view.backgroundColor = UIColor.clearColor;
 }
 
 // `inset` is the room the track number takes at the leading edge, 0 without one.
@@ -63,7 +63,7 @@ static void applyHairline(UIView *row, CGFloat inset) {
         line.zPosition = 1;
         objc_setAssociatedObject(row, &kLineKey, line, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    line.backgroundColor = SGRHairline().CGColor;
+    line.backgroundColor = [SGRMusicInk() colorWithAlphaComponent:SGRMusicLight() ? 0.16 : 0.12].CGColor;
     if (line.superlayer != row.layer) [row.layer addSublayer:line];
     CGRect bounds = row.bounds;
     BOOL rtl = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;

@@ -7,6 +7,7 @@
 #import "SGRRestyle.h"
 #import "SGRTokens.h"
 #import "SGRAccent.h"
+#import "SGRMusic.h"
 
 const CGFloat SGRHeaderInfoBottom = 14;
 const CGFloat SGRHeaderInfoTitleRise = 56;
@@ -88,7 +89,7 @@ UIImageView *SGRCreatorPicture(UIView *root) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _shown = -1;
-    self.backgroundColor = UIColor.whiteColor;
+    self.backgroundColor = SGRLightPair(SGRAccent(), UIColor.whiteColor);
     self.layer.cornerCurve = kCACornerCurveContinuous;
     _glyph = [UIImageView new];
     _glyph.contentMode = UIViewContentModeCenter;
@@ -108,7 +109,8 @@ UIImageView *SGRCreatorPicture(UIView *root) {
 }
 - (void)setGlyphColor:(UIColor *)color {
     _glyphColor = [color copy];
-    _glyph.tintColor = color;
+    // On the accent's disc in a light page.
+    _glyph.tintColor = SGRLightPair(SGRInkOnAccent(SGRAccent()), color);
 }
 - (void)showPlaying:(BOOL)playing {
     if (_shown == playing) return;
@@ -224,7 +226,8 @@ static char kInfoGlassKey, kInfoDimKey;
     _shuffle.glyphColor = SGRPrimary();
     _shuffle.onGlyphColor = SGRAccent();
     _play = [[SGRPlayCapsule alloc] initWithFrame:CGRectZero];
-    _play.fillColor = UIColor.whiteColor;
+    // Music's light Play: the accent's word on gray.
+    _play.fillColor = SGRLightPair(SGRMusicFill(), UIColor.whiteColor);
     _trailing = [[SGRMirrorButton alloc] initWithFrame:CGRectZero];
     for (UIView *button in @[_shuffle, _play, _trailing]) {
         button.hidden = YES;
@@ -446,7 +449,7 @@ static char kInfoGlassKey, kInfoDimKey;
     }
     if (shuffle) [_shuffle feedFrom:shuffle];
     if (play) {
-        _play.contentColor = SGRAccentRGB() == SGAppleMusicRed ? SGRAccent() : (playColor ?: UIColor.blackColor);
+        _play.contentColor = SGRAccentRGB() == SGAppleMusicRed || SGRLightIn(self) ? SGRAccent() : (playColor ?: UIColor.blackColor);
         [_play feedFrom:play];
     }
     // Another of Spotify's buttons in the trailing place (save becoming download once the playlist is saved) is
@@ -488,7 +491,7 @@ static char kInfoGlassKey, kInfoDimKey;
         _roundPlay.source = play;
         [self playingStateChanged];
     }
-    _roundPlay.glyphColor = SGRAccentRGB() == SGAppleMusicRed ? SGRAccent() : (playColor ?: UIColor.blackColor);
+    _roundPlay.glyphColor = SGRAccentRGB() == SGAppleMusicRed || SGRLightIn(self) ? SGRAccent() : (playColor ?: UIColor.blackColor);
     BOOL hide = play == nil;
     if (_roundPlay.hidden != hide) {
         _roundPlay.hidden = hide;

@@ -279,6 +279,12 @@ static NSArray<UIView *> *placeRoot(UIView *header) {
     CGRect row = SGFrameIn(trailing.firstObject, header);
     layoutTitle(header, spotifyTitle, 20, leading, CGRectGetMidY(row));
     [directory placeToggleAt:CGRectGetMidY(row)];
+    // The accent, as the button beside it.
+    if (directory && SGRLightIn(plus)) SGForEachView(plus, ^(UIView *v) {
+        if (!SGClassIs(v.class, @"SPTEncoreIconView")) return;
+        SPTEncoreIconView *icon = (SPTEncoreIconView *)v;
+        if (![icon.foregroundColor isEqual:SGRAccent()]) icon.foregroundColor = SGRAccent();
+    });
     for (UIView *control in trailing) watchRow(control.superview, header, placeRoot);
     return trailing;
 }

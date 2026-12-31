@@ -1,0 +1,89 @@
+#!/bin/bash
+# Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
+#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir>      (Apple silicon, full Xcode)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; OUT="$2"; mkdir -p "$OUT"
+WORK="$(mktemp -d)"
+SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+CC=(xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -isysroot "$SDK" -fobjc-arc -g -Wno-deprecated-declarations)
+
+TYPE=com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro
+RUNTIME="$(xcrun simctl list runtimes -j | python3 -I -c '
+import json, sys
+print([r for r in json.load(sys.stdin)["runtimes"] if r["platform"] == "iOS" and r["isAvailable"]
+       and any(d["identifier"] == sys.argv[1] for d in r["supportedDeviceTypes"])][-1]["identifier"])' "$TYPE")"
+UDID="$(xcrun simctl create AuraLight "$TYPE" "$RUNTIME")"
+echo "$RUNTIME $UDID"
+xcrun simctl bootstatus "$UDID" -b >/dev/null
+
+make_app() {   # name sources...
+  local name="$1"; shift
+  local app="$WORK/$name.app"; mkdir -p "$app/Frameworks"
+  "${CC[@]}" -dynamiclib -framework Foundation -install_name @executable_path/Frameworks/shim.dylib -DSG_DRIVER=0 \
+    "$ROOT/scripts/sim-shim.m" -o "$app/Frameworks/shim.dylib"
+  cp "$DYLIB" "$app/Frameworks/Aura2.dylib"
+  vtool -set-build-version 7 16.0 26.0 -replace -output "$app/Frameworks/Aura2.dylib" "$app/Frameworks/Aura2.dylib"
+  install_name_tool -change @rpath/CydiaSubstrate.framework/CydiaSubstrate @executable_path/Frameworks/shim.dylib "$app/Frameworks/Aura2.dylib"
+  "${CC[@]}" -I"$ROOT/tweak/Sources" "$@" -framework UIKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
+    "$app/Frameworks/shim.dylib" "$app/Frameworks/Aura2.dylib" -Wl,-needed_library,"$app/Frameworks/Aura2.dylib" -Wl,-undefined,dynamic_lookup \
+    -Wl,-rpath,@executable_path/Frameworks -o "$app/$name"
+  cat > "$app/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>$name</string>
+<key>CFBundleIdentifier</key><string>aura.harness.$name</string>
+<key>CFBundleName</key><string>$name</string>
+<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>9.1.90</string>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict>
+  <key>UIApplicationSupportsMultipleScenes</key><false/>
+  <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
+    <key>UISceneConfigurationName</key><string>Default</string>
+    <key>UISceneDelegateClassName</key><string>SGRHarnessScene</string>
+  </dict></array></dict>
+</dict></dict></plist>
+PLIST
+  codesign -f -s - "$app"/Frameworks/*.dylib "$app"
+  xcrun simctl install "$UDID" "$app"
+}
+
+shot() {   # app picture words...
+  local app="$1" picture="$2"; shift 2
+  xcrun simctl terminate "$UDID" "aura.harness.$app" 2>/dev/null || true
+  xcrun simctl launch --stdout="$OUT/$picture.out.txt" --stderr="$OUT/$picture.txt" "$UDID" "aura.harness.$app" "$@" || true
+  sleep 7
+  xcrun simctl io "$UDID" screenshot "$OUT/$picture.png" || true
+}
+
+SCENE="$ROOT/harness/scene.m"
+make_app LightLibrary "$ROOT/harness/light/main.m" "$SCENE"
+shot LightLibrary library-warm light
+shot LightLibrary library-light light
+shot LightLibrary library-light-scroll light scroll
+shot LightLibrary library-light-filters light filters
+shot LightLibrary library-dark dark
+
+theme() {   # a harness that knows nothing of the theme: told before its defaults run
+  cat > "$WORK/theme.m" <<'M'
+#import <Foundation/Foundation.h>
+__attribute__((constructor(102))) static void theme(void) {
+    BOOL dark = [NSProcessInfo.processInfo.arguments containsObject:@"dark"];
+    [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"spotifyglass.redesign"];
+    [NSUserDefaults.standardUserDefaults setInteger:dark ? 2 : 1 forKey:@"spotifyglass.redesign.music.theme"];
+}
+M
+}
+theme
+if make_app LightPlaylist "$ROOT/harness/playlist/main.m" "$SCENE" "$WORK/theme.m"; then
+  shot LightPlaylist liked-light liked
+  shot LightPlaylist playlist-light other
+  shot LightPlaylist liked-dark liked dark
+fi
+if make_app LightTabBar "$ROOT/harness/tabbar/main.m" "$ROOT/harness/tabbar/touch.m" "$SCENE" "$WORK/theme.m"; then
+  shot LightTabBar tabbar-light
+fi
+xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "harness" OR eventMessage CONTAINS "light:" OR eventMessage CONTAINS "redesign"' > "$OUT/log.txt" 2>/dev/null || true
+find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$WORK" -exec cp {} "$OUT/" \; 2>/dev/null || true
+ls -la "$OUT"

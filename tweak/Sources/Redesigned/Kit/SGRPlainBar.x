@@ -137,7 +137,7 @@ static void clearTopBand(UIView *root) {
 
 static void dress(UIViewController *page) {
     UIView *root = page.viewIfLoaded;
-    if (root.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) root.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (root.overrideUserInterfaceStyle != UIUserInterfaceStyleDark && !SGRLightIn(root)) root.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     if (!isPage(page, 0)) return;
     clearStatsLists(root);
     clearTopBand(root);

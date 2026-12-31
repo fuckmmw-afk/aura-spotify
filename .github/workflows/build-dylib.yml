@@ -7,6 +7,11 @@ on:
     branches: [main]
     paths-ignore: ["docs/**", "**.md"]
   workflow_dispatch:
+    inputs:
+      screenshots:
+        description: "Mock pages in the simulator, light and dark"
+        type: boolean
+        default: false
 
 env:
   THEOS: ${{ github.workspace }}/theos
@@ -75,3 +80,21 @@ jobs:
           name: aura-dylib
           path: out/*.dylib
           if-no-files-found: error
+
+  screenshots:
+    if: inputs.screenshots
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: aura-dylib
+          path: built
+      - run: harness/light/build.sh built/Aura2.dylib shots
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: light-screenshots
+          path: shots

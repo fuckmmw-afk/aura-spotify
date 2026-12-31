@@ -3,6 +3,7 @@
 #import "Core/SGCore.h"
 #import "SGRPalette.h"
 #import "SGRTokens.h"
+#import "SGRMusic.h"
 #import "SGRAccent.h"
 
 static const size_t kSample = 64;      // the artwork shrunk to this square before its colors are read
@@ -377,7 +378,7 @@ static void tintIndicator(UIView *indicator, UIColor *tint) {
 }
 
 void SGRTintPlayingRow(UIView *row, UIColor *field) {
-    UIColor *tint = SGRBrightTint(field), *accent = SGRAccent(), *next = tint ?: accent;
+    UIColor *accent = SGRAccent(), *tint = SGRLightIn(row) ? accent : SGRBrightTint(field), *next = tint ?: accent;
     CGFloat ar, ag, ab, a;
     [accent getRed:&ar green:&ag blue:&ab alpha:&a];
     SGForEachView(row, ^(UIView *v) {
