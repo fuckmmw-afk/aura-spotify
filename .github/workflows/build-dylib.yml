@@ -12,12 +12,16 @@ on:
         description: "Mock pages in the simulator, light and dark"
         type: boolean
         default: false
+      built_run:
+        description: "Screenshots only, with the dylib of this run"
+        default: ""
 
 env:
   THEOS: ${{ github.workspace }}/theos
 
 jobs:
   build:
+    if: "!inputs.built_run"
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
@@ -82,8 +86,11 @@ jobs:
           if-no-files-found: error
 
   screenshots:
-    if: inputs.screenshots
+    if: "!cancelled() && inputs.screenshots && (inputs.built_run || needs.build.result == 'success')"
     needs: build
+    permissions:
+      contents: read
+      actions: read
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -92,6 +99,8 @@ jobs:
         with:
           name: aura-dylib
           path: built
+          run-id: ${{ inputs.built_run || github.run_id }}
+          github-token: ${{ github.token }}
       - run: harness/light/build.sh built/Aura2.dylib shots
       - uses: actions/upload-artifact@v5
         if: always()

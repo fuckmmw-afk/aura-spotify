@@ -2,7 +2,7 @@
 # Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
 #   harness/light/build.sh <Aura2.dylib built for the phone> <out dir>      (Apple silicon, full Xcode)
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; OUT="$2"; mkdir -p "$OUT"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 CC=(xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -isysroot "$SDK" -fobjc-arc -g -Wno-deprecated-declarations)
