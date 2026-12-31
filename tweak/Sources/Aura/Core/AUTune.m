@@ -60,14 +60,14 @@ NSArray<AUTuneSection *> *AUTuneSections(void) {
             section(@"Плеер (Fill)", @"Сразу. Доли — от высоты экрана.", @[
                 item(@"fillCenter", @"Положение обложки", @"Где середина обложки по высоте экрана: 26% — у верха, как было, 50% — по центру", 0.40, 0.2, 0.6, 0.01, AUTunePercent, AUTuneLive),
                 item(@"fillCrop", @"Размер обложки", @"Ширина обложки относительно экрана (больше — крупнее и обрезаны бока)", 1.12, 1, 2, 0.01, AUTuneTimes, AUTuneLive),
-                item(@"blur1From", @"Лёгкий блюр: начало", nil, 0.56, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
-                item(@"blur1To", @"Лёгкий блюр: полностью", nil, 0.70, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
-                item(@"blur1Size", @"Лёгкий блюр: сила", @"Радиус в процентах ширины", 1.2, 0, 6, 0.1, AUTunePlain, AUTuneLive),
-                item(@"blur2From", @"Сильный блюр: начало", nil, 0.64, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
-                item(@"blur2To", @"Сильный блюр: полностью", nil, 0.84, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
-                item(@"blur2Size", @"Сильный блюр: сила", @"Радиус в процентах ширины", 2.0, 0, 12, 0.1, AUTunePlain, AUTuneLive),
-                item(@"fadeFrom", @"Затухание: начало", @"Где картинка начинает уходить в цвет плеера", 0.68, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
-                item(@"fadeTo", @"Затухание: конец", nil, 0.94, 0.2, 1.3, 0.01, AUTunePercent, AUTuneLive),
+                item(@"blur1From", @"Лёгкий блюр: начало", nil, 0.7, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
+                item(@"blur1To", @"Лёгкий блюр: полностью", nil, 0.92, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
+                item(@"blur1Size", @"Лёгкий блюр: сила", @"Радиус в процентах ширины", 1, 0, 6, 0.1, AUTunePlain, AUTuneLive),
+                item(@"blur2From", @"Сильный блюр: начало", nil, 0.8, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
+                item(@"blur2To", @"Сильный блюр: полностью", nil, 1.1, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
+                item(@"blur2Size", @"Сильный блюр: сила", @"Радиус в процентах ширины", 1.8, 0, 12, 0.1, AUTunePlain, AUTuneLive),
+                item(@"fadeFrom", @"Затухание: начало", @"Где картинка начинает уходить в цвет плеера", 0.84, 0.2, 1.2, 0.01, AUTunePercent, AUTuneLive),
+                item(@"fadeTo", @"Затухание: конец", nil, 1.2, 0.2, 1.3, 0.01, AUTunePercent, AUTuneLive),
                 item(@"fillShade", @"Затемнение", @"Тень под верхней строкой и под кнопками, чтобы текст читался", 0.28, 0, 0.8, 0.01, AUTunePercent, AUTuneLive),
             ]),
             section(@"Экран блокировки", @"Клип собирается заново (несколько секунд).", @[
@@ -89,12 +89,12 @@ NSArray<AUTuneSection *> *AUTuneSections(void) {
                 item(@"tear", @"Порог разрыва", @"Скачок глубины, на котором поверхность рвётся: меньше — больше разрывов, больше — больше растяжений", 0.10, 0.02, 0.3, 0.005, AUTunePlain, AUTuneScene),
                 item(@"tearGrow", @"Захват края", @"Насколько ближний край забирает соседние пиксели, чтобы его контур уезжал вместе с ним (% стороны)", 0.65, 0, 3, 0.05, AUTunePlain, AUTuneScene),
                 item(@"tearBand", @"Ширина дорисовки", @"Самая широкая щель, которая может открыться за разрывом (% стороны)", 8, 1, 15, 0.1, AUTunePlain, AUTuneScene),
-                item(@"extensionTop", @"Дорисовка вверх", @"Насколько картинка продолжается над обложкой (доля стороны); 0 — не продолжать", 0.4, 0, 0.6, 0.01, AUTunePercent, AUTuneScene),
+                item(@"extensionTop", @"Дорисовка вверх", @"Насколько картинка продолжается над обложкой (доля стороны); 0 — не продолжать", 0.45, 0, 1, 0.01, AUTunePercent, AUTuneScene),
                 item(@"floorRise", @"Наклон пола", @"Насколько продолженный низ подходит ближе к экрану", 0.15, 0, 0.5, 0.01, AUTunePlain, AUTuneScene),
                 item(@"surfaceGrid", @"Плотность сетки", @"Точек поверхности по ширине: больше — точнее края, но теплее и меньше кадров", 160, 64, 384, 16, AUTuneCount, AUTuneLive),
                 item(@"solidDepth", @"Глубина комнаты", @"Насколько далеко дальнее за ближним (доля ширины): больше — сильнее объём и шире щели", 0.30, 0.05, 1.2, 0.01, AUTunePlain, AUTuneLive),
                 item(@"tearMinLength", @"Короткие разрывы", @"Разрывы короче этого (% стороны) сглаживаются — шум глубины внутри одежды и лиц не рвёт их", 8, 0, 40, 1, AUTunePlain, AUTuneScene),
-                item(@"topBlurReach", @"Блюр сверху", @"Над обложкой: за какую долю её стороны блюр набирает силу (0 — без блюра)", 0.22, 0, 0.8, 0.01, AUTunePercent, AUTuneLive),
+                item(@"topBlurReach", @"Блюр сверху", @"Над обложкой: за какую долю её стороны блюр набирает силу (0 — без блюра)", 0.45, 0, 0.8, 0.01, AUTunePercent, AUTuneLive),
             ]),
             section(@"Объекты", @"Только для старых слоёв (когда «Сплошная сцена» выключена). Сцены собираются заново.", @[
                 item(@"sam", @"Искать все объекты (SAM)", @"Каждая овечка, дерево, стул — отдельный слой", 1, 0, 1, 1, AUTuneSwitch, AUTuneScene),
@@ -111,7 +111,7 @@ NSArray<AUTuneSection *> *AUTuneSections(void) {
                 item(@"edgePull", @"Подрезка краёв", @"Насколько края объекта поджаты внутрь", 0.3, 0, 2, 0.05, AUTunePlain, AUTuneScene),
                 item(@"holeGrow", @"Запас под дорисовку", @"На сколько дорисовываемая область шире объекта (% стороны)", 3.1, 0.5, 10, 0.1, AUTunePlain, AUTuneScene),
                 item(@"reliefSmooth", @"Сглаживание рельефа", @"Радиус в процентах стороны: больше — объекты гладче, меньше растяжений", 6.2, 0.5, 20, 0.1, AUTunePlain, AUTuneScene),
-                item(@"extension", @"Дорисовка вниз", @"Насколько картинка продолжается под обложкой (доля стороны); 0 — не продолжать", 0.5, 0, 0.6, 0.01, AUTunePercent, AUTuneScene),
+                item(@"extension", @"Дорисовка вниз", @"Насколько картинка продолжается под обложкой (доля стороны); 0 — не продолжать", 0.75, 0, 1, 0.01, AUTunePercent, AUTuneScene),
             ]),
         ];
     });
@@ -133,9 +133,23 @@ static NSString *keyOf(NSString *name) {
     return [@"aura.t." stringByAppendingString:name];
 }
 
+// The picture beyond the cover is a real one since 2.2.0: numbers set to hide the old one (an early, heavy blur and
+// fade) would hide it too, so those few start over once.
+static void startOver(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        if ([defaults boolForKey:@"aura.t.rooms220"]) return;
+        [defaults setBool:YES forKey:@"aura.t.rooms220"];
+        for (NSString *name in @[@"blur1From", @"blur1To", @"blur1Size", @"blur2From", @"blur2To", @"blur2Size", @"fadeFrom",
+                                 @"fadeTo", @"topBlurReach", @"extension", @"extensionTop"]) [defaults removeObjectForKey:keyOf(name)];
+    });
+}
+
 double AUTune(NSString *name) {
     AUTuneItem *i = find(name);
     if (!i) return 0;
+    startOver();
     id value = [NSUserDefaults.standardUserDefaults objectForKey:keyOf(name)];
     double v = [value isKindOfClass:NSNumber.class] ? [value doubleValue] : i.fallback;
     return MAX(i.minimum, MIN(i.maximum, v));

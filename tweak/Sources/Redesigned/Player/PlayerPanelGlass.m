@@ -68,6 +68,7 @@ static void stylePanel(UIView *content) {
     UIView *host = blurs.firstObject.superview;
     UIView *glass = SGRMenuGlass(host, &kPanelGlassKey, kPanelDim);
     if (!glass) return;
+    if (content.overrideUserInterfaceStyle != host.overrideUserInterfaceStyle) content.overrideUserInterfaceStyle = host.overrideUserInterfaceStyle;
     for (UIView *blur in blurs) {
         if (blur != glass && !blur.hidden) blur.hidden = YES;
     }

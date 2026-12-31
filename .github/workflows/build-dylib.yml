@@ -48,7 +48,14 @@ jobs:
           done
 
       - name: Check the rooms around the cover
-        run: bash harness/rooms/run.sh
+        run: bash harness/rooms/run.sh ${{ inputs.screenshots && 'rooms' || '' }}
+
+      - uses: actions/upload-artifact@v5
+        if: "always() && inputs.screenshots"
+        with:
+          name: rooms
+          path: rooms
+          retention-days: 1
 
       - name: Download Spotify IPA
         env:

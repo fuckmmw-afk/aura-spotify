@@ -727,8 +727,7 @@ static CGImageRef lamaFill(MLModel *model, CGImageRef cover, const uint8_t *hole
 
 // The cover with a room above and below it (`above` and `below` rows; Fill and the lock screen run on into them): its
 // own picture folded over at the edge, so every line and colour goes on across it without a seam, and softer the
-// further it is from the cover, so the fold is not read as a mirror. (LaMa painted these before: with nothing on the
-// hole's far side to go by it answers with a gray wash and a dark rim.)
+// further it is from the cover. What stands there until the model for it is on the phone (paintedRooms).
 static CGImageRef coverWithRooms(CGImageRef cover, size_t side, size_t above, size_t below) {
     above = MIN(above, side);
     below = MIN(below, side);
@@ -786,6 +785,172 @@ static CGImageRef coverWithRooms(CGImageRef cover, size_t side, size_t above, si
     if (full) CGContextRelease(full);
     if (soft) CGContextRelease(soft);
     if (small) CGContextRelease(small);
+    return out;
+}
+
+#pragma mark - the rooms, painted
+
+enum { kRoomSide = 512, kRoomStep = 152, kRoomOverlap = 8 };
+
+// One run of MI-GAN over the `kRoomSide` rows of `canvas` (RGBA, kRoomSide wide) from `row` on: those from `from` up to
+// `to` (of the window) are painted, and come in over the few rows already there by a ramp.
+static BOOL paintRows(MLModel *model, uint8_t *canvas, size_t row, size_t from, size_t to, BOOL upward, NSString **error) {
+    NSError *e = nil;
+    enum { N = kRoomSide };
+    MLMultiArray *image = [[MLMultiArray alloc] initWithShape:@[@1, @3, @(N), @(N)] dataType:MLMultiArrayDataTypeFloat32 error:&e];
+    MLMultiArray *mask = [[MLMultiArray alloc] initWithShape:@[@1, @1, @(N), @(N)] dataType:MLMultiArrayDataTypeFloat32 error:&e];
+    if (!image || !mask) return NO;
+    uint8_t *window = canvas + row * N * 4;
+    float *in = image.dataPointer, *keep = mask.dataPointer;
+    for (size_t i = 0; i < N * N; i++) for (int k = 0; k < 3; k++) in[k * N * N + i] = window[i * 4 + k];
+    for (size_t y = 0; y < N; y++) for (size_t x = 0; x < N; x++) keep[y * N + x] = y >= from && y < to ? 0 : 255;
+    MLDictionaryFeatureProvider *features = [[MLDictionaryFeatureProvider alloc] initWithDictionary:@{@"image": image, @"mask": mask} error:&e];
+    id<MLFeatureProvider> output = features ? [model predictionFromFeatures:features error:&e] : nil;
+    MLMultiArray *result = [output featureValueForName:@"result"].multiArrayValue;
+    if (result.shape.count != 4 || result.shape[2].integerValue != N || result.shape[3].integerValue != N) {
+        if (error) *error = e.localizedDescription ?: @"no result";
+        return NO;
+    }
+    BOOL half = NO;
+    if (@available(iOS 16.0, *)) half = result.dataType == MLMultiArrayDataTypeFloat16;
+    if (!half && result.dataType != MLMultiArrayDataTypeFloat32) {
+        if (error) *error = @"an unknown result type";
+        return NO;
+    }
+    NSInteger sk = result.strides[1].integerValue, sy = result.strides[2].integerValue, sx = result.strides[3].integerValue;
+    const void *data = result.dataPointer;
+    for (size_t y = from; y < to; y++) {
+        size_t inside = upward ? to - 1 - y : y - from;   // how far past the edge of what was there
+        float w = MIN(1.0f, (inside + 0.5f) / kRoomOverlap);
+        for (size_t x = 0; x < N; x++) {
+            uint8_t *q = window + (y * N + x) * 4;
+            for (int k = 0; k < 3; k++) {
+                NSInteger at = k * sk + (NSInteger)y * sy + (NSInteger)x * sx;
+                float v = half ? (float)((const __fp16 *)data)[at] : ((const float *)data)[at];
+                q[k] = (uint8_t)lroundf(MAX(0.0f, MIN(255.0f, v * w + q[k] * (1 - w))));
+            }
+        }
+    }
+    return YES;
+}
+
+// How many rows at the cover's edge are one plain colour (its grain aside); 0 when the edge shows something.
+static size_t plainRows(const uint8_t *cover, size_t side, BOOL atTop) {
+    static const double kShares[3] = {0.10, 0.06, 0.03};
+    const size_t block = MAX((size_t)4, side / 64);
+    for (int s = 0; s < 3; s++) {
+        size_t rows = (size_t)(side * kShares[s]), first = atTop ? 0 : side - rows;
+        double low[3] = {255, 255, 255}, high[3] = {0, 0, 0};
+        double dark = 255 * 3, bright = 0;   // of whole rows: a gradient down the strip would come back as waves
+        for (size_t y = 0; y + block <= rows; y += block) {
+            double across = 0;
+            for (size_t x = 0; x + block <= side; x += block) {
+                double sum[3] = {0};
+                for (size_t j = 0; j < block; j++) {
+                    const uint8_t *p = cover + ((first + y + j) * side + x) * 4;
+                    for (size_t i = 0; i < block; i++, p += 4) for (int k = 0; k < 3; k++) sum[k] += p[k];
+                }
+                for (int k = 0; k < 3; k++) {
+                    double mean = sum[k] / (block * block);
+                    low[k] = MIN(low[k], mean);
+                    high[k] = MAX(high[k], mean);
+                    across += mean / (side / block);
+                }
+            }
+            dark = MIN(dark, across);
+            bright = MAX(bright, across);
+        }
+        if (bright - dark > 12) continue;
+        if (high[0] - low[0] < 14 && high[1] - low[1] < 14 && high[2] - low[2] < 14) return rows;
+    }
+    return 0;
+}
+
+// The cover made a tall picture: the scene goes on above and below it, painted by MI-GAN a band at a time, each from
+// what is there by then, so a floor stays a floor and nothing is seen twice. A plain edge goes on as it is, grain and
+// all: asked for more of nothing, the model invents things. nil when a run fails.
+static CGImageRef paintedRooms(MLModel *model, CGImageRef cover, size_t side, size_t above, size_t below, NSString **error) {
+    enum { N = kRoomSide };
+    const double scale = side / (double)N;
+    const size_t up = (size_t)ceil(above / scale), down = (size_t)ceil(below / scale), tall = up + N + down;
+    const size_t high = above + side + below;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGBitmapInfo info = kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big;
+    CGContextRef small = CGBitmapContextCreate(NULL, N, tall, 8, N * 4, space, info);
+    CGContextRef own = CGBitmapContextCreate(NULL, side, side, 8, side * 4, space, info);
+    CGContextRef full = CGBitmapContextCreate(NULL, side, high, 8, side * 4, space, info);
+    CGColorSpaceRelease(space);
+    CGImageRef out = NULL;
+    if (small && own && full) {
+        CGContextSetInterpolationQuality(small, kCGInterpolationHigh);
+        CGContextSetInterpolationQuality(full, kCGInterpolationHigh);
+        CGContextDrawImage(small, CGRectMake(0, down, N, N), cover);
+        CGContextDrawImage(own, CGRectMake(0, 0, side, side), cover);
+        const uint8_t *c = CGBitmapContextGetData(own);
+        size_t plainTop = above ? plainRows(c, side, YES) : 0, plainFoot = below ? plainRows(c, side, NO) : 0;
+        uint8_t *canvas = CGBitmapContextGetData(small);
+        size_t top = up, foot = up + N;
+        BOOL fine = YES, paintsTop = above && !plainTop, paintsFoot = below && !plainFoot;
+        while (fine && ((paintsTop && top > 0) || (paintsFoot && foot < tall))) {
+            if (paintsTop && top > 0) {
+                size_t next = top > kRoomStep ? top - kRoomStep : 0;
+                fine = paintRows(model, canvas, next, 0, top - next + kRoomOverlap, YES, error);
+                top = next;
+            }
+            if (fine && paintsFoot && foot < tall) {
+                size_t next = MIN(tall, foot + kRoomStep), row = next - N;
+                fine = paintRows(model, canvas, row, foot - row - kRoomOverlap, N, NO, error);
+                foot = next;
+            }
+        }
+        CGImageRef painted = fine ? CGBitmapContextCreateImage(small) : NULL;
+        if (painted) {
+            // The cover's square of the small canvas falls exactly on its place in the full one.
+            double lowest = (double)below - down * scale;
+            CGContextDrawImage(full, CGRectMake(0, lowest, side, tall * scale), painted);
+            CGImageRelease(painted);
+            uint8_t *o = CGBitmapContextGetData(full);
+            const size_t row = side * 4, ramp = (size_t)lround(kRoomOverlap * scale);
+            for (size_t y = 0; y < side; y++) {
+                uint8_t *to = o + (above + y) * row;
+                const uint8_t *from = c + y * row;
+                double w = 1;
+                if (paintsTop && y < ramp) w = (y + 0.5) / ramp;
+                if (paintsFoot && side - 1 - y < ramp) w = MIN(w, (side - 1 - y + 0.5) / ramp);
+                if (w >= 1) {
+                    memcpy(to, from, row);
+                    continue;
+                }
+                for (size_t i = 0; i < row; i++) to[i] = (uint8_t)lround(from[i] * w + to[i] * (1 - w));
+            }
+            for (size_t y = 0; plainTop && y < above; y++) {
+                size_t t = y % (2 * plainTop), at = t < plainTop ? t : 2 * plainTop - 1 - t;
+                memcpy(o + (above - 1 - y) * row, c + at * row, row);
+            }
+            for (size_t y = 0; plainFoot && y < below; y++) {
+                size_t t = y % (2 * plainFoot), at = t < plainFoot ? t : 2 * plainFoot - 1 - t;
+                memcpy(o + (above + side + y) * row, c + (side - 1 - at) * row, row);
+            }
+            out = CGBitmapContextCreateImage(full);
+        }
+    }
+    if (small) CGContextRelease(small);
+    if (own) CGContextRelease(own);
+    if (full) CGContextRelease(full);
+    return out;
+}
+
+// `picture` with `cover` laid over its square: the painted background between the same rooms.
+static CGImageRef coverInRooms(CGImageRef picture, CGImageRef cover, size_t side, size_t below) {
+    size_t high = CGImageGetHeight(picture);
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef c = CGBitmapContextCreate(NULL, side, high, 8, 0, space, kCGImageAlphaNoneSkipLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    if (!c) return NULL;
+    CGContextDrawImage(c, CGRectMake(0, 0, side, high), picture);
+    CGContextDrawImage(c, CGRectMake(0, below, side, side), cover);
+    CGImageRef out = CGBitmapContextCreateImage(c);
+    CGContextRelease(c);
     return out;
 }
 
@@ -1308,6 +1473,8 @@ AUScene *AUSceneBuild(CGImageRef cover, CGImageRef depth, BOOL peopleOnly, NSStr
     CGColorSpaceRelease(rgb);
     [layers sortUsingComparator:^NSComparisonResult(AUSceneLayer *a, AUSceneLayer *b) { return [@(a.depth) compare:@(b.depth)]; }];
     AUScene *scene = [AUScene new];
+    scene.extended = YES;   // until there are rooms to paint
+    NSString *roomsLog = nil;
     if (depthMap) {
         // The objects' own relief, softened (a 16th of the side): their shape, not every crease of the model's depth —
         // a thin near thing (a mic stand) would drag what is around it along.
@@ -1328,9 +1495,20 @@ AUScene *AUSceneBuild(CGImageRef cover, CGImageRef depth, BOOL peopleOnly, NSStr
         size_t aboveHigh = belowHigh && extensionTop > 0.01 ? (size_t)lround(side * MIN(1.0, extensionTop)) : 0;
         size_t tallHigh = side + aboveHigh + belowHigh;
         if (belowHigh) {
-            CGImageRef tall = coverWithRooms(background, side, aboveHigh, belowHigh);
-            // The surface: the cover itself between its own rooms.
-            CGImageRef front = tall && solid ? coverWithRooms(square, side, aboveHigh, belowHigh) : NULL;
+            MLModel *painter = [AUModelManager.shared modelFor:AUModelOutpaint];
+            double t = AUNowMs();
+            CGImageRef subject = solid ? square : background;
+            CGImageRef rooms = painter ? paintedRooms(painter, subject, side, aboveHigh, belowHigh, &roomsLog) : NULL;
+            scene.extended = painter != nil;
+            if (rooms) roomsLog = [NSString stringWithFormat:@"rooms painted in %.0f ms", AUNowMs() - t];
+            else {
+                roomsLog = [@"rooms folded: " stringByAppendingString:roomsLog ?: @"model not ready"];
+                rooms = coverWithRooms(subject, side, aboveHigh, belowHigh);
+            }
+            // The surface: the cover itself between the rooms; behind it the painted background between the same ones.
+            CGImageRef front = rooms && solid ? CGImageRetain(rooms) : NULL;
+            CGImageRef tall = rooms && solid ? coverInRooms(rooms, background, side, belowHigh) : CGImageRetain(rooms);
+            if (rooms) CGImageRelease(rooms);
             if (tall && (front || !solid)) {
                 if (front) scene.front = [UIImage imageWithCGImage:front];
                 scene.tall = [UIImage imageWithCGImage:tall];
@@ -1389,6 +1567,7 @@ AUScene *AUSceneBuild(CGImageRef cover, CGImageRef depth, BOOL peopleOnly, NSStr
                          side, (unsigned long)layers.count, [depths componentsJoinedByString:@" "], backgroundDepth,
                          inpainted ? @"painted by LaMa" : [@"blur fill: " stringByAppendingString:why ?: @"?"], AUNowMs() - started];
     if (samLog) summary = [summary stringByAppendingFormat:@"; %@", samLog];
+    if (roomsLog) summary = [summary stringByAppendingFormat:@"; %@", roomsLog];
     summary = [summary stringByAppendingFormat:@"; обложка: %@", scene.styleName];
     if (log) *log = summary;
     return scene;

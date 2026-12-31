@@ -194,13 +194,14 @@ UIViewController *AUModelsPage(void) {
     ADD(models, modelRow(AUModelDepth, @"глубина"));
     ADD(models, modelRow(AUModelUpscale, @"апскейл"));
     ADD(models, modelRow(AUModelInpaint, @"дорисовка фона"));
+    ADD(models, modelRow(AUModelOutpaint, @"картинка над и под обложкой"));
     ADD(models, modelRow(AUModelSamEncoder, @"все объекты"));
     ADD(models, modelRow(AUModelSamPrompt, @"все объекты"));
     ADD(models, modelRow(AUModelSamDecoder, @"все объекты"));
     ADD(models, AURowStat(@"Vision · маска человека", ^NSString *{ return @"системная · 0 МБ"; }));
     ADD(models, AURowStat(@"Палитра · k-means (vDSP)", ^NSString *{ return @"без нейросети · 0 МБ"; }));
     ADD(sections, AUSection(@"Модели", models, @"Модели качаются с сервера при первой нужде (тап по строке — скачать сейчас), один раз компилируются на телефоне и лежат в Application Support. В памяти — только пока нужны."));
-    return AUMakePage(@"Модели", nil, sections, @"Depth Anything V2 — Apache-2.0, Real-ESRGAN — BSD-3-Clause, Big-LaMa — Apache-2.0, SAM 2.1 — Apache-2.0.");
+    return AUMakePage(@"Модели", nil, sections, @"Depth Anything V2 — Apache-2.0, Real-ESRGAN — BSD-3-Clause, Big-LaMa — Apache-2.0, MI-GAN — MIT, SAM 2.1 — Apache-2.0.");
 }
 
 UIViewController *AUCachePage(void) {

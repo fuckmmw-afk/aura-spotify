@@ -598,7 +598,16 @@ static void stripSheetChrome(UIView *view, UIView *skip, CGFloat wide, int depth
 // and a hairline edge, which is what tells it from a plain blur -- the rim catching light, over a body dense
 // enough to hold the content. Under Reduce Transparency the body is the solid fill alone.
 static const CGFloat kSheetBlur = 10;
-static char kSheetBodyKey, kSheetRimKey, kSheetDimKey;
+static char kSheetBodyKey, kSheetRimKey, kSheetDimKey, kLightGlassKey;
+
+static BOOL lightGlass(UIView *glass) { return objc_getAssociatedObject(glass, &kLightGlassKey) != nil; }
+
+void SGRGlassMakeLight(UIView *glass) {
+    if (!glass || lightGlass(glass) || !SGRMusicLight()) return;
+    objc_setAssociatedObject(glass, &kLightGlassKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    glass.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+    if ([glass isKindOfClass:UIVisualEffectView.class] && ((UIVisualEffectView *)glass).effect) ((UIVisualEffectView *)glass).effect = SGRMusicBlur();
+}
 
 // A layer of the pane's body (the tint, the rim, the dim): a plain view over the whole of `host`, made once under `key`.
 static UIView *bodyLayer(UIView *host, const void *key) {
@@ -616,12 +625,13 @@ void SGRThickenSheetGlass(UIView *glass, CGFloat cornerRadius) {
     if ([glass isKindOfClass:SGLegacyGlassView.class]) ((SGLegacyGlassView *)glass).blurRadius = kSheetBlur;
     UIView *host = glassContent(glass);
     UIView *body = bodyLayer(host, &kSheetBodyKey);
-    UIColor *tint = SGRReduceTransparency() ? [UIColor colorWithWhite:0.11 alpha:1] : [UIColor colorWithWhite:1 alpha:0.065];
+    BOOL light = lightGlass(glass);
+    UIColor *tint = SGRReduceTransparency() ? [UIColor colorWithWhite:light ? 0.97 : 0.11 alpha:1] : [UIColor colorWithWhite:1 alpha:light ? 0.40 : 0.065];
     if (![body.backgroundColor isEqual:tint]) body.backgroundColor = tint;
     UIView *rim = bodyLayer(host, &kSheetRimKey);
     if (rim.layer.borderWidth == 0) {
         rim.layer.borderWidth = 1.0 / UIScreen.mainScreen.scale;
-        rim.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.10].CGColor;
+        rim.layer.borderColor = [UIColor colorWithWhite:light ? 0 : 1 alpha:0.10].CGColor;
         rim.layer.cornerCurve = kCACornerCurveContinuous;
     }
     if (rim.layer.cornerRadius != cornerRadius) rim.layer.cornerRadius = cornerRadius;
@@ -634,6 +644,8 @@ void SGRDimSheetGlassTint(UIView *glass, UIColor *color) {
     UIView *host = glassContent(glass);
     UIView *dim = bodyLayer(host, &kSheetDimKey);
     UIColor *tint = SGRReduceTransparency() ? UIColor.blackColor : color;
+    // A light pane is held from what is under it by white where a dark one is by black.
+    if (lightGlass(glass)) tint = [UIColor colorWithWhite:0.98 alpha:SGRReduceTransparency() ? 1 : CGColorGetAlpha(color.CGColor) * 0.9];
     if (![dim.backgroundColor isEqual:tint]) dim.backgroundColor = tint;
     // Keep the fill above the material body but BELOW the continuous rim.
     // A dark fill outside the pane would also dim its specular reflection.
@@ -660,9 +672,9 @@ void SGRStyleLegacyDropdownGlass(UIView *glass, CGFloat cornerRadius, CGFloat co
     SGRSoftenLegacyDropdownRim(glass);
     UIView *host = glassContent(glass);
     UIView *body = bodyLayer(host, &kSheetBodyKey);
-    BOOL solid = SGRReduceTransparency();
-    UIColor *bodyTint = solid ? SGRSolidGlassFill() :
-        [UIColor colorWithWhite:1 alpha:0.17 - 0.10*compact];
+    BOOL solid = SGRReduceTransparency(), light = lightGlass(glass);
+    UIColor *bodyTint = solid ? (light ? SGRMusicFill() : SGRSolidGlassFill()) :
+        [UIColor colorWithWhite:1 alpha:(light ? 0.62 : 0.17) - 0.10*compact];
     if (![body.backgroundColor isEqual:bodyTint]) body.backgroundColor = bodyTint;
     if (host.subviews.firstObject != body) [host sendSubviewToBack:body];
 
@@ -675,6 +687,7 @@ void SGRStyleLegacyDropdownGlass(UIView *glass, CGFloat cornerRadius, CGFloat co
 
     UIColor *dimTint = [UIColor colorWithWhite:0.20 alpha:0.32 - 0.05*compact];
     UIColor *effectiveDim = solid ? UIColor.blackColor : dimTint;
+    if (light) effectiveDim = [UIColor colorWithWhite:0.98 alpha:solid ? 1 : CGColorGetAlpha(dimTint.CGColor) * 0.9];
     UIView *dim = objc_getAssociatedObject(host,&kSheetDimKey);
     if (!dim || ![dim.backgroundColor isEqual:effectiveDim] ||
         host.subviews.lastObject != rim)
@@ -695,7 +708,8 @@ void SGRDimSheetGlass(UIView *glass, CGFloat alpha) {
 
 UIView *SGRGlassPaneIn(UIView *host, const void *key, CGFloat radius) {
     UIView *glass = SGGlassFor(host, key);
-    if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    UIUserInterfaceStyle style = lightGlass(glass) ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    if (glass.overrideUserInterfaceStyle != style) glass.overrideUserInterfaceStyle = style;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     if (!CGRectEqualToRect(glass.frame, host.bounds)) glass.frame = host.bounds;
     SGShapeGlass(glass, radius, NO);
@@ -912,6 +926,7 @@ static UIView *chromeSheetView(UIView *v) {
         objc_setAssociatedObject(v, &kSheetOriginalKey, @{ @"radius": @(v.layer.cornerRadius), @"corners": @(v.layer.maskedCorners), @"fill": fill, @"shadow": @(dropShadowOf(v).layer.shadowOpacity) }, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     UIView *glass = SGGlassFor(v, &kSheetChromeGlassKey);
+    if (SGRLightIn(v)) SGRGlassMakeLight(glass);
     glass.frame = v.bounds;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     // Top corners only: the bottom of a sheet is off the screen's edge.

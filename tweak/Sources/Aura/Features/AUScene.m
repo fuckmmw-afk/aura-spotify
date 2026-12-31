@@ -2,7 +2,7 @@
 #import "AUImage.h"
 #import "Aura/Core/AUTune.h"
 
-static NSString *const kVersion = @"scene-v8";
+static NSString *const kVersion = @"scene-v9";
 
 @implementation AUSceneLayer
 - (instancetype)init {
@@ -63,7 +63,7 @@ static const double kPlateLimit = 0.6, kObjectLeast = 0.3;
 - (size_t)frontHigh { [self readFront]; return _frontHigh; }
 
 - (double)plateCenter { return _backgroundDepth; }
-- (BOOL)complete { return _inpainted && _segmented; }
+- (BOOL)complete { return _inpainted && _segmented && _extended; }
 
 - (instancetype)init {
     if ((self = [super init])) {
@@ -200,7 +200,7 @@ static NSData *grayBytes(CGImageRef image, size_t *outSide) {
     if (_front.CGImage && ![AUJPEGData(_front.CGImage, 0.92) writeToFile:[folder stringByAppendingPathComponent:@"scene-front.jpg"] atomically:YES]) return NO;
     if (_frontDepth.CGImage && ![AUPNGData(_frontDepth.CGImage) writeToFile:[folder stringByAppendingPathComponent:@"scene-front-depth.png"] atomically:YES]) return NO;
     NSDictionary *plist = @{@"version": kVersion, @"square": @[@(_square.origin.x), @(_square.origin.y), @(_square.size.width), @(_square.size.height)],
-                            @"depths": depths, @"backgroundDepth": @(_backgroundDepth), @"inpainted": @(_inpainted), @"segmented": @(_segmented), @"tallness": @(_tallness), @"tune": _tune ?: @"", @"reliefs": reliefs,
+                            @"depths": depths, @"backgroundDepth": @(_backgroundDepth), @"inpainted": @(_inpainted), @"segmented": @(_segmented), @"extended": @(_extended), @"tallness": @(_tallness), @"tune": _tune ?: @"", @"reliefs": reliefs,
                             @"style": @[@(_styleSwing), @(_styleDeep), @(_styleRelief)], @"styleName": _styleName ?: @"",
                             @"nearDepth": @(_nearDepth), @"tearJump": @(_tearJump), @"tallTop": @(_tallTop)};
     return [plist writeToFile:[folder stringByAppendingPathComponent:@"scene.plist"] atomically:YES];
@@ -233,6 +233,7 @@ static NSData *grayBytes(CGImageRef image, size_t *outSide) {
     scene.backgroundDepth = [plist[@"backgroundDepth"] doubleValue];
     scene.inpainted = [plist[@"inpainted"] boolValue];
     scene.segmented = [plist[@"segmented"] boolValue];
+    scene.extended = [plist[@"extended"] boolValue];
     NSArray *style = plist[@"style"];
     if ([style isKindOfClass:NSArray.class] && style.count == 3) {
         scene.styleSwing = [style[0] doubleValue];

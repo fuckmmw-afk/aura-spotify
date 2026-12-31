@@ -74,6 +74,13 @@ static BOOL AUAppInBackground(void);
     inpaint.license = @"Apache-2.0 · advimman/lama";
     inpaint.approximateSize = 52000000;
     inpaint.idle = 90;
+    AUModelEntry *outpaint = [AUModelEntry new];
+    outpaint.modelID = AUModelOutpaint;
+    outpaint.version = 1;
+    outpaint.title = @"MI-GAN (продолжение обложки)";
+    outpaint.license = @"MIT · Picsart AI Research";
+    outpaint.approximateSize = 14150142;
+    outpaint.idle = 60;
     NSMutableArray<AUModelEntry *> *sam = [NSMutableArray array];
     NSArray *samParts = @[@[AUModelSamEncoder, @"SAM 2.1 Tiny (объекты)", @67224493], @[AUModelSamPrompt, @"SAM 2.1 Tiny · точки", @2122291],
                           @[AUModelSamDecoder, @"SAM 2.1 Tiny · маски", @10298184]];
@@ -89,7 +96,7 @@ static BOOL AUAppInBackground(void);
     }
     depth.idle = kIdleUnload;
     upscale.idle = kIdleUnload;
-    _entries = @{depth.modelID: depth, upscale.modelID: upscale, inpaint.modelID: inpaint,
+    _entries = @{depth.modelID: depth, upscale.modelID: upscale, inpaint.modelID: inpaint, outpaint.modelID: outpaint,
                  sam[0].modelID: sam[0], sam[1].modelID: sam[1], sam[2].modelID: sam[2]};
     for (AUModelEntry *entry in _entries.allValues) {
         entry.state = [NSFileManager.defaultManager fileExistsAtPath:[self compiledURL:entry].path] ? AUModelReady : AUModelMissing;
@@ -372,13 +379,13 @@ static BOOL AUAppInBackground(void) {
         return nil;
     }
     CFTimeInterval started = CACurrentMediaTime();
-    // LaMa: CPU (the Neural Engine compiles it for minutes); SAM's point and mask parts: CPU + GPU (the Neural Engine
+    // LaMa, and MI-GAN's few runs a cover: CPU (the Neural Engine compiles it for minutes); SAM's point and mask parts: CPU + GPU (the Neural Engine
     // cannot place their transposed convolution's shape) — but a backgrounded app (a locked phone moving to the next
     // track) has no GPU: then the CPU alone. The rest on CPU and Neural Engine.
     BOOL background = AUAppInBackground();
     BOOL samPart = [modelID isEqualToString:AUModelSamDecoder] || [modelID isEqualToString:AUModelSamPrompt];
     MLModelConfiguration *configuration = [MLModelConfiguration new];
-    if ([modelID isEqualToString:AUModelInpaint]) configuration.computeUnits = MLComputeUnitsCPUOnly;
+    if ([modelID isEqualToString:AUModelInpaint] || [modelID isEqualToString:AUModelOutpaint]) configuration.computeUnits = MLComputeUnitsCPUOnly;
     else if (samPart) configuration.computeUnits = background ? MLComputeUnitsCPUOnly : MLComputeUnitsCPUAndGPU;
     else configuration.computeUnits = MLComputeUnitsCPUAndNeuralEngine;
     NSError *error = nil;

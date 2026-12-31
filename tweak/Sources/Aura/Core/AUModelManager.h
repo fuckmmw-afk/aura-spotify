@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 #define AUModelSamEncoder @"sam21t-enc"   // Segment Anything 2.1 Tiny, image encoder (Apple Core ML, Apache-2.0)
 #define AUModelSamPrompt @"sam21t-prompt" // ... its point encoder
 #define AUModelSamDecoder @"sam21t-dec"   // ... its mask decoder
+#define AUModelOutpaint @"migan-512"     // MI-GAN 512 Places2, the rooms above and below the cover, fp16, CPU (MIT)
 #define AUModelInpaint @"lama-256"       // Big-LaMa inpainting, 256 x 256, fp16 with pre-scaled Fourier matrices, 8-bit palettes, CPU (Apache-2.0)
 
 typedef NS_ENUM(NSInteger, AUModelState) {

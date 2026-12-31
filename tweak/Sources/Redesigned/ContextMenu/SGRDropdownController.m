@@ -23,6 +23,9 @@ static const CGFloat kDropdownSelectionEdgeGrip = 20;
 // imminent in <=84ms, so a new tween would trail the contact.
 static const CGFloat kDropdownSelectionFastSpeed = 500;
 static const NSTimeInterval kDropdownSelectionSlideTime = 0.065;
+// The menus follow the theme: black on a light pane, white on a dark one.
+static UIColor *menuInk(CGFloat alpha) { return [UIColor colorWithWhite:SGRMusicLight() ? 0 : 1 alpha:alpha]; }
+static UIUserInterfaceStyle menuStyle(void) { return SGRMusicLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark; }
 // Selection uses a separate, deliberately shallow pose; never feed it into
 // the full elastic-pan spring or change the owner of the contact.
 static CGAffineTransform dropdownSelectionPose(CGPoint delta, CGSize size, CGPoint anchor) {
@@ -515,7 +518,7 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
         self.isAccessibilityElement = YES;
         self.highlight = [UIView new];
         self.highlight.userInteractionEnabled = NO;
-        self.highlight.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
+        self.highlight.backgroundColor = menuInk(0.10);
         self.highlight.layer.cornerRadius = 15;
         self.highlight.layer.cornerCurve = kCACornerCurveContinuous;
         self.highlight.alpha = 0;
@@ -581,11 +584,11 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
 }
 @end
 
-// UIScrollView normally refuses to cancel tracking in a UIControl. A
+// Every dropdown's list. UIScrollView normally refuses to cancel tracking in a UIControl. A
 // stationary row may highlight, but moving it vertically must scroll.
-@interface SGRDropdownLegacyScrollView : UIScrollView
+@interface SGRDropdownScrollView : UIScrollView
 @end
-@implementation SGRDropdownLegacyScrollView
+@implementation SGRDropdownScrollView
 - (BOOL)touchesShouldCancelInContentView:(UIView *)view {
     for (UIView *candidate = view; candidate && candidate != self; candidate = candidate.superview) {
         if ([candidate isKindOfClass:SGRDropdownPress.class] ||
@@ -718,16 +721,16 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
         self.layer.masksToBounds = YES;
         self.backgroundColor = UIColor.clearColor;
         self.accessibilityIdentifier = @"Vitrine.Dropdown.Panel";
-        self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        self.overrideUserInterfaceStyle = menuStyle();
         self.elasticEnabled = SGBelowiOS26() && SGUseLegacyGlass() && !UIAccessibilityIsReduceMotionEnabled();
-        self.scroll = self.elasticEnabled ? [SGRDropdownLegacyScrollView new] : [UIScrollView new];
+        self.scroll = [SGRDropdownScrollView new];
         self.scroll.showsVerticalScrollIndicator = NO; // scrollThumb is the sole indicator
-        self.scroll.indicatorStyle = UIScrollViewIndicatorStyleWhite;
+        self.scroll.indicatorStyle = SGRMusicLight() ? UIScrollViewIndicatorStyleBlack : UIScrollViewIndicatorStyleWhite;
         self.scroll.showsHorizontalScrollIndicator = NO;
         self.scroll.alwaysBounceVertical = NO;
-        self.scroll.delaysContentTouches = self.elasticEnabled;
+        self.scroll.delaysContentTouches = YES;
+        self.scroll.canCancelContentTouches = YES;
         if (self.elasticEnabled) {
-            self.scroll.canCancelContentTouches = YES;
             // Edge overscroll is supplied by the glass panel, not a second
             // independently bouncing scroll transform.
             self.scroll.bounces = YES;
@@ -744,7 +747,7 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
         // A single custom indicator, visible only during scroll activity.
         self.scrollThumb = [UIView new];
         self.scrollThumb.alpha = 0;
-        self.scrollThumb.backgroundColor = [UIColor colorWithWhite:1 alpha:0.48];
+        self.scrollThumb.backgroundColor = menuInk(0.48);
         self.scrollThumb.layer.cornerRadius = 1.5;
         self.scrollThumb.userInteractionEnabled = NO;
         [self addSubview:self.scrollThumb];
@@ -814,8 +817,9 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
     if (SGBelowiOS26() && SGUseLegacyGlass()) {
         UIView *glass = self.morphing && self.morphGlass
             ? self.morphGlass : SGGlassFor(self,&kOwnedGlassKey);
-        if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark)
-            glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        SGRGlassMakeLight(glass);
+        if (glass.overrideUserInterfaceStyle != menuStyle())
+            glass.overrideUserInterfaceStyle = menuStyle();
         glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         if (!CGRectEqualToRect(glass.frame,self.bounds)) glass.frame = self.bounds;
         SGShapeGlass(glass,radius,NO);
@@ -824,6 +828,7 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
         SGRStyleLegacyDropdownGlass(glass,radius,compact);
         if (self.morphing) [glass layoutIfNeeded];
     } else {
+        SGRGlassMakeLight(SGGlassFor(self, &kOwnedGlassKey));
         UIView *glass = SGRGlassPaneIn(self, &kOwnedGlassKey, radius);
         if (glass) SGRDimSheetGlassTint(glass, [UIColor colorWithWhite:self.isSubmenu ? 0.16 : 0.11
                                 alpha:self.isSubmenu ? 0.82 : 0.62]);
@@ -842,7 +847,7 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
         if (self.layer.borderWidth != 1.0) self.layer.borderWidth = 1.0;
         // The border is always white, so its alpha alone tells whether it changed.
         CGFloat borderAlpha = 0.22*outline;
-        if (CGColorGetAlpha(self.layer.borderColor) != borderAlpha) self.layer.borderColor = [UIColor colorWithWhite:1 alpha:borderAlpha].CGColor;
+        if (CGColorGetAlpha(self.layer.borderColor) != borderAlpha) self.layer.borderColor = menuInk(borderAlpha).CGColor;
 
         if (lens > 0.01) {
             if (!self.morphEdgeFilm) {
@@ -872,8 +877,8 @@ static CGFloat contentHeight(UIMenu *menu, BOOL withHeader) {
             // Keep a subtle perimeter without stacking a bright corner
             // over the refracted backdrop and existing sheet hairline.
             film.lineWidth = self.softRootOptics ? 1.6 : 2.8;
-            film.strokeColor = [UIColor
-                colorWithWhite:1 alpha:(self.softRootOptics ? 0.022 : 0.075)*lens].CGColor;
+            film.strokeColor = [menuInk(1)
+                colorWithAlphaComponent:(self.softRootOptics ? 0.022 : 0.075)*lens].CGColor;
             film.hidden = NO;
             film.opacity = 1;
         } else {
@@ -1527,7 +1532,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
     if (element.subtitle.length) press.accessibilityValue = element.subtitle;
     UIColor *foreground = (dropdownAttributes(element) & UIMenuElementAttributesDestructive)
         ? [UIColor colorWithRed:1 green:0.36 blue:0.34 alpha:enabled ? 1 : 0.38]
-        : [UIColor colorWithWhite:1 alpha:enabled ? 1 : 0.38];
+        : menuInk(enabled ? 1 : 0.38);
     UIImageView *glyph = [[UIImageView alloc] initWithFrame:CGRectMake(14, (h-24)/2, 24, 24)];
     glyph.image = [element.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
     glyph.tintColor = foreground;
@@ -1548,14 +1553,14 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
     name.numberOfLines = tallSubtitle || wrapsTitle ? 2 : 1;
     [press addSubview:name];
     if (element.subtitle.length) {
-        UILabel *detail = textLabel(element.subtitle, [UIFont systemFontOfSize:13], [UIColor colorWithWhite:1 alpha:enabled ? 0.65 : 0.32]);
+        UILabel *detail = textLabel(element.subtitle, [UIFont systemFontOfSize:13], menuInk(enabled ? 0.65 : 0.32));
         detail.frame = CGRectMake(labelX, tallSubtitle ? 54 : 32, item.accessory ? labelWidth : (self.liveSourceRows && !sortOption ? 186 : 166), 18);
         detail.numberOfLines = 1;
         [press addSubview:detail];
     }
     if ([element isKindOfClass:UIMenu.class]) {
         UIImageView *chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]];
-        chevron.tintColor = [UIColor colorWithWhite:1 alpha:0.65];
+        chevron.tintColor = menuInk(0.65);
         chevron.contentMode = UIViewContentModeScaleAspectFit;
         chevron.frame = CGRectMake(210, (h-16)/2, 9, 16);
         [press addSubview:chevron];
@@ -1574,7 +1579,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
             tick = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark"]];
             tick.frame = CGRectMake(206-accessoryWidth, (h-20)/2, 18, 20);
         }
-        tick.tintColor = self.liveSourceRows && !sortOption ? SGRAccent() : UIColor.whiteColor;
+        tick.tintColor = self.liveSourceRows && !sortOption ? SGRAccent() : menuInk(1);
         [press addSubview:tick];
     }
     // Independent sibling, not a child of the voice control. Both direct
@@ -1590,7 +1595,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
         UIImageView *icon = [[UIImageView alloc] initWithImage:[item.accessory.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
         icon.frame = CGRectMake((accessoryWidth-24)/2,(h-24)/2,24,24);
         icon.contentMode = UIViewContentModeScaleAspectFit;
-        icon.tintColor = [UIColor colorWithWhite:1 alpha:preview.enabled ? 1 : 0.38];
+        icon.tintColor = menuInk(preview.enabled ? 1 : 0.38);
         icon.userInteractionEnabled = NO;
         [preview addSubview:icon];
         [self.body addSubview:preview];
@@ -1619,7 +1624,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
         press.isTile = YES;
         UIImageView *image = [[UIImageView alloc] initWithFrame:CGRectMake((tileWidth-26)/2, single ? 16 : 14, 26, 26)];
         image.image = [element.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-        image.tintColor = [UIColor colorWithWhite:1 alpha:press.enabled ? 1 : 0.4];
+        image.tintColor = menuInk(press.enabled ? 1 : 0.4);
         image.contentMode = UIViewContentModeScaleAspectFit;
         [press addSubview:image];
         UILabel *title = textLabel(element.title, [UIFont systemFontOfSize:12 weight:UIFontWeightRegular], image.tintColor);
@@ -1735,7 +1740,9 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
     return !self.morphing;
 }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
-    if (recognizer != self.selectionPan || !self.elasticEnabled) return YES;
+    if (recognizer != self.selectionPan) return YES;
+    // A drag over a list longer than its panel scrolls it: it never picks the row it ends on.
+    if (!self.elasticEnabled) return self.scroll.hidden || !self.scroll.scrollEnabled;
     if (self.morphing || self.sourceContact || self.rowHoldSelecting) return NO;
     if (self.scroll.hidden || !self.scroll.scrollEnabled) return YES;
     CGPoint v = [self.selectionPan velocityInView:self.superview];
@@ -1822,8 +1829,8 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
         glass.userInteractionEnabled = NO;
         glass.isAccessibilityElement = NO;
         glass.accessibilityIdentifier = @"Vitrine.Dropdown.SourceSelection";
-        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1 alpha:0.10];
+        glass.overrideUserInterfaceStyle = menuStyle();
+        glass.contentView.backgroundColor = menuInk(0.10);
         glass.alpha = 0;
         self.sourcePreviewGlass = glass;
     }
@@ -2097,7 +2104,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
     CGFloat y = 0;
     if (self.liveSourceRows) {
         // A provider list has a plain title, not a tappable submenu/back row.
-        UILabel *heading = textLabel(menu.title, [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold], UIColor.whiteColor);
+        UILabel *heading = textLabel(menu.title, [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold], menuInk(1));
         heading.frame = CGRectMake(24, 12, kWidth-48, 24);
         heading.accessibilityTraits = UIAccessibilityTraitHeader;
         heading.isAccessibilityElement = YES;
@@ -2109,16 +2116,16 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
         head.accessibilityIdentifier = @"Vitrine.Dropdown.Back";
         [head addTarget:self action:@selector(backTapped) forControlEvents:UIControlEventTouchUpInside];
         UIImageView *leading = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]];
-        leading.tintColor = UIColor.whiteColor;
+        leading.tintColor = menuInk(1);
         leading.contentMode = UIViewContentModeScaleAspectFit;
         leading.frame = CGRectMake(25, 20, 22, 22);
         [head addSubview:leading];
         UIImageView *back = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.down"]];
-        back.tintColor = UIColor.whiteColor;
+        back.tintColor = menuInk(1);
         back.contentMode = UIViewContentModeScaleAspectFit;
         back.frame = CGRectMake(215, 25, 12, 12);
         [head addSubview:back];
-        UILabel *label = textLabel(title, [UIFont systemFontOfSize:15 weight:UIFontWeightMedium], UIColor.whiteColor);
+        UILabel *label = textLabel(title, [UIFont systemFontOfSize:15 weight:UIFontWeightMedium], menuInk(1));
         label.numberOfLines = 1;
         label.frame = CGRectMake(60, 19, 145, 24);
         [head addSubview:label];
@@ -2132,7 +2139,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
         self.header = head; self.headerChevron = back;
         [self.body addSubview:head];
         UIView *line = [[UIView alloc] initWithFrame:CGRectMake(24, kHeader, kWidth-48, 1.0/UIScreen.mainScreen.scale)];
-        line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.19];
+        line.backgroundColor = menuInk(0.19);
         [self.body addSubview:line];
         y = kHeader+10;
     }
@@ -2145,7 +2152,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
             CGFloat lineY = y + (gap == kSubmenuSectionGap ? 10 :
                                  groups[i-1].firstObject.tile ? 0 : 5);
             UIView *separator = [[UIView alloc] initWithFrame:CGRectMake(24, lineY, kWidth-48, 1.0/UIScreen.mainScreen.scale)];
-            separator.backgroundColor = [UIColor colorWithWhite:1 alpha:0.14];
+            separator.backgroundColor = menuInk(0.14);
             [self.body addSubview:separator];
             y += gap;
         }
@@ -2157,8 +2164,7 @@ static UILabel *textLabel(NSString *title, UIFont *font, UIColor *color) {
     self.scroll.contentSize = self.body.bounds.size;
     self.actualHeight = MIN(MAX(1, y), maximum);
     self.scroll.scrollEnabled = y > self.actualHeight + 0.5;
-    if (self.elasticEnabled)
-        self.scroll.alwaysBounceVertical = self.scroll.scrollEnabled;
+    self.scroll.alwaysBounceVertical = self.scroll.scrollEnabled;
     [self updateScrollThumb];
     self.bounds = CGRectMake(0, 0, kWidth, self.actualHeight);
     [self setNeedsLayout];
@@ -2742,7 +2748,7 @@ static UIImage *dropdownRenderAnchor(UIView *view) {
     self.window.frame = anchor.window.bounds;
     self.window.windowLevel = UIWindowLevelAlert + 1;
     self.window.backgroundColor = UIColor.clearColor;
-    self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    self.window.overrideUserInterfaceStyle = menuStyle();
     self.root = [UIViewController new];
     self.root.view = [[UIView alloc] initWithFrame:self.window.bounds];
     self.root.view.backgroundColor = UIColor.clearColor;

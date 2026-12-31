@@ -104,12 +104,15 @@ static void glassReshuffle(UIView *root) {
 // it that runs down over the glass. Taken off its layers, and again whenever Spotify lays it out.
 static void flattenPlay(UIView *button) {
     if (button.layer.shadowOpacity > 0) button.layer.shadowOpacity = 0;
+    // White on the light sheet would be no button at all.
+    if (SGRLightIn(button) && SGRIsPageGround(button.layer.backgroundColor)) button.layer.backgroundColor = [UIColor colorWithWhite:0.87 alpha:1].CGColor;
     for (UIView *v in button.subviews) flattenPlay(v);
 }
 
 static void chrome(UIViewController *controller) {
     UIView *root = controller.viewIfLoaded;
     if (!root) return;
+    SGRLightSheet(SGRSheetPaneOf(root));
     SGRGlassQueueSheetChrome(root);
     glassPills(root);
     glassReshuffle(root);
@@ -120,6 +123,7 @@ static void chrome(UIViewController *controller) {
     glassChip(root, @"queue-edit-toolbar-remove", &kRemoveKey);
     glassChip(root, @"queue-edit-toolbar-clear-selection", &kClearSelectionKey);
     clearQueueRows(root);
+    if (SGRLightIn(root)) SGRMusicSurface(root);
 }
 
 // The rows themselves. Spotify paints the cell and its stack again as a row is configured, moved, picked up or let go,
@@ -233,7 +237,7 @@ static char kMorphGlassKey;
 
 static UIView *morphGlass(UIView *host) {
     UIView *glass = SGGlassFor(host, &kMorphGlassKey);
-    glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    if (!SGRLightPane(glass)) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     return glass;
 }
 

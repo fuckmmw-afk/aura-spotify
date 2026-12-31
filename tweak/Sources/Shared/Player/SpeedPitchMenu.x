@@ -49,13 +49,20 @@ static CGFloat panelTop(void) {
 }
 static const NSTimeInterval kOpenDuration = 0.45;
 
+// White on Spotify's dark sheet; in the panel under the ⋯ whatever that menu's own style asks for.
+static UIColor *ink(CGFloat alpha) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return [UIColor colorWithWhite:traits.userInterfaceStyle == UIUserInterfaceStyleLight ? 0 : 1 alpha:alpha];
+    }];
+}
+
 static UIColor *primary(void) {
-    return UIColor.whiteColor;
+    return ink(1);
 }
 
 // White at the weight the sheet's own secondary text is, a step firmer with Increase Contrast.
 static UIColor *secondary(void) {
-    return [UIColor colorWithWhite:1 alpha:UIAccessibilityDarkerSystemColorsEnabled() ? 0.80 : 0.65];
+    return ink(UIAccessibilityDarkerSystemColorsEnabled() ? 0.80 : 0.65);
 }
 
 // The system font at a text style's size, which stops growing past `largest` so the row still fits.
@@ -128,6 +135,7 @@ static UIImage *symbol(NSString *name, CGFloat size, UIImageSymbolWeight weight)
 
 // A glyph with its color drawn in, so it never passes through a tint on its way to the screen.
 static UIImage *paintedSymbol(NSString *name, CGFloat size, UIImageSymbolWeight weight, UIColor *color) {
+    color = [color resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
     return [symbol(name, size, weight) imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
@@ -154,11 +162,11 @@ static UILabel *makeLabel(UIFont *font, UIColor *color) {
 
 // A glyph centered in a box of one size, so both sliders' tracks start and end at the same x.
 static UIImage *endImage(NSString *name, CGFloat size) {
-    UIImage *glyph = paintedSymbol(name, size, UIImageSymbolWeightMedium, secondary());
+    UIImage *glyph = paintedSymbol(name, size, UIImageSymbolWeightMedium, UIColor.blackColor);
     CGSize box = CGSizeMake(24, 24);
-    return [[[UIGraphicsImageRenderer alloc] initWithSize:box] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+    return [[[[UIGraphicsImageRenderer alloc] initWithSize:box] imageWithActions:^(UIGraphicsImageRendererContext *context) {
         [glyph drawAtPoint:CGPointMake((box.width - glyph.size.width) / 2, (box.height - glyph.size.height) / 2)];
-    }];
+    }] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
 }
 
 // Both sliders have their normal in the middle of the range rather than at one end, so neither track
@@ -167,7 +175,8 @@ static UIImage *endImage(NSString *name, CGFloat size) {
     UISlider *slider = [UISlider new];
     slider.minimumValue = min;
     slider.maximumValue = max;
-    UIColor *track = [UIColor colorWithWhite:1 alpha:0.2];
+    UIColor *track = ink(0.2);
+    slider.tintColor = secondary();   // the end glyphs'
     slider.minimumTrackTintColor = track;
     slider.maximumTrackTintColor = track;
     slider.minimumValueImage = endImage(minImage, 13);
@@ -196,6 +205,7 @@ static void placeTick(UISlider *slider) {
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
+    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.clipsToBounds = YES;
     self.backgroundColor = UIColor.clearColor;
     // Nothing here draws in the tint: every color is set on the view that draws it, and the glyphs have
@@ -276,6 +286,7 @@ static void placeTick(UISlider *slider) {
 // Set after init, which drew the values for the sheet's closed block: drawn again open.
 - (void)setPanelOnly:(BOOL)panelOnly {
     _panelOnly = panelOnly;
+    self.overrideUserInterfaceStyle = panelOnly ? UIUserInterfaceStyleUnspecified : UIUserInterfaceStyleDark;
     [self showValues];
     [self setNeedsLayout];
 }

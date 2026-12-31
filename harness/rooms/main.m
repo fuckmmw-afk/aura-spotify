@@ -2,13 +2,53 @@
 // run.sh): the picture and its depth must go on across the cover's edge without a step.
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CoreML/CoreML.h>
 #import <ImageIO/ImageIO.h>
 #import <Accelerate/Accelerate.h>
 static double AUTune(NSString *key) { return 0.15; }
+#ifdef __x86_64__
+#define __fp16 _Float16
+#endif
 #include "rooms.inc"
+
+// The covers with their rooms painted by the model, written as pictures to look at.
+static int paint(int argc, char **argv) {
+    NSError *error = nil;
+    NSURL *compiled = [MLModel compileModelAtURL:[NSURL fileURLWithPath:@(argv[1])] error:&error];
+    MLModelConfiguration *configuration = [MLModelConfiguration new];
+    configuration.computeUnits = MLComputeUnitsCPUOnly;
+    MLModel *model = compiled ? [MLModel modelWithContentsOfURL:compiled configuration:configuration error:&error] : nil;
+    if (!model) {
+        printf("FAIL no model: %s\n", error.description.UTF8String);
+        return 1;
+    }
+    int bad = 0;
+    for (int i = 3; i < argc; i++) {
+        NSURL *file = [NSURL fileURLWithPath:@(argv[i])];
+        CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, NULL);
+        CGImageRef cover = source ? CGImageSourceCreateImageAtIndex(source, 0, NULL) : NULL;
+        if (source) CFRelease(source);
+        if (!cover) continue;
+        NSString *why = nil;
+        CFAbsoluteTime t0 = CFAbsoluteTimeGetCurrent();
+        CGImageRef tall = paintedRooms(model, cover, 1024, 461, 768, &why);
+        printf("%s %s: %.0f ms %s\n", tall ? "ok  " : "FAIL", file.lastPathComponent.UTF8String, (CFAbsoluteTimeGetCurrent() - t0) * 1000, why.UTF8String ?: "");
+        CGImageRelease(cover);
+        bad += !tall;
+        if (!tall) continue;
+        NSURL *to = [[NSURL fileURLWithPath:@(argv[2])] URLByAppendingPathComponent:file.lastPathComponent];
+        CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)to, CFSTR("public.jpeg"), 1, NULL);
+        CGImageDestinationAddImage(out, tall, NULL);
+        CGImageDestinationFinalize(out);
+        CFRelease(out);
+        CGImageRelease(tall);
+    }
+    return bad ? 1 : 0;
+}
 
 int main(int argc, char **argv) {
     @autoreleasepool {
+        if (argc > 3) return paint(argc, argv);
         enum { S = 1024 };
         uint8_t *p = malloc(S * S * 4), *d = malloc(S * S);
         // Slanted stripes, a top-left mark and a gradient: a shift, a flip or a wrong side all show.

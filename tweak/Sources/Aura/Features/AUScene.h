@@ -25,6 +25,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, copy) NSArray<AUSceneLayer *> *layers;  // far to near
 @property (nonatomic) double backgroundDepth;
 @property (nonatomic) BOOL inpainted;                         // painted by the model, not the quick fallback
+@property (nonatomic) BOOL extended;                          // the rooms above and below made by their model, not the folded cover
 @property (nonatomic) BOOL segmented;                         // SAM looked for every object (not only Vision's subjects)
 // What the cover is, measured when it was taken apart, and what that asks of the camera: a close-up face wants a
 // small swing and almost no relief, a flat picture (a drawing, a collage, a graphic) little depth, a deep scene all.

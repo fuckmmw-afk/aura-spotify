@@ -174,7 +174,7 @@ static const uint64_t kCacheLimit = 150ull * 1024 * 1024;
 #pragma mark - the stages
 
 - (BOOL)sceneModelsReady {
-    for (NSString *model in @[AUModelInpaint, AUModelSamEncoder, AUModelSamPrompt, AUModelSamDecoder]) {
+    for (NSString *model in @[AUModelInpaint, AUModelOutpaint, AUModelSamEncoder, AUModelSamPrompt, AUModelSamDecoder]) {
         if ([AUModelManager.shared stateOf:model] != AUModelReady) return NO;
     }
     return YES;
@@ -200,7 +200,7 @@ static const uint64_t kCacheLimit = 150ull * 1024 * 1024;
         && (!artwork.sceneChecked || artwork.scenePeopleOnly != peopleOnly || (artwork.scene && !artwork.scene.complete && lamaReady)
            || (artwork.scene && ![artwork.scene.tune isEqualToString:AUTuneSignature(AUTuneScene)]));
     if (wantScene && !lamaReady && !throttled) {
-        for (NSString *model in @[AUModelInpaint, AUModelSamEncoder, AUModelSamPrompt, AUModelSamDecoder]) [AUModelManager.shared ensure:model];
+        for (NSString *model in @[AUModelInpaint, AUModelOutpaint, AUModelSamEncoder, AUModelSamPrompt, AUModelSamDecoder]) [AUModelManager.shared ensure:model];
     }
     if (!needPalette && !needSource && !needDepth && !needScene) return;
     [self memoryStore:artwork];

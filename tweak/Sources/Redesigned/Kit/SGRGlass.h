@@ -122,6 +122,8 @@ void SGRThickenSheetGlass(UIView *glass, CGFloat cornerRadius);
 // A black layer over the body SGRThickenSheetGlass gives a pane, for menus whose white text the light body
 // leaves too little contrast to read. Call it after SGRThickenSheetGlass.
 void SGRDimSheetGlass(UIView *glass, CGFloat alpha);
+// A sheet's or a menu's pane for the light theme: light material, held by white instead of black. Nothing in the dark one.
+void SGRGlassMakeLight(UIView *glass);
 void SGRDimSheetGlassTint(UIView *glass, UIColor *color);
 void SGRStyleLegacyDropdownGlass(UIView *glass, CGFloat cornerRadius, CGFloat compact);
 void SGRSoftenLegacyDropdownRim(UIView *glass);

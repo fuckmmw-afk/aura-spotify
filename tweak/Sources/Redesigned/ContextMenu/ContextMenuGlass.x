@@ -11,6 +11,10 @@ static char kContextGlassKey;
 
 UIView *SGRMenuGlass(UIView *host, const void *key, CGFloat dim) {
     if (!host || host.bounds.size.width < 1 || host.bounds.size.height < 1) return nil;
+    // Light with the theme, and what is in it with it.
+    UIUserInterfaceStyle style = SGRMusicLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    if (host.overrideUserInterfaceStyle != style) host.overrideUserInterfaceStyle = style;
+    SGRGlassMakeLight(SGGlassFor(host, key));
     UIView *glass = SGRGlassPaneIn(host, key, kContextRadius);
     SGRDimSheetGlass(glass, dim);
     return glass;

@@ -89,6 +89,14 @@ if SCENE_CLASS=SGHarnessScene make_app LightTabBar "$ROOT/harness/tabbar/main.m"
   shot LightTabBar tabbar-warm
   shot LightTabBar tabbar-light
 fi
-xcrun simctl spawn "$UDID" log show --last 10m --style compact --predicate 'eventMessage CONTAINS "harness" OR eventMessage CONTAINS "light:" OR eventMessage CONTAINS "redesign"' > "$OUT/log.txt" 2>/dev/null || true
+if make_app LightMenus "$ROOT/harness/light/menus.m" "$ROOT/harness/tabbar/touch.m" "$SCENE" "$WORK/theme.m"; then
+  shot LightMenus menus-warm menu
+  shot LightMenus menu-light menu
+  shot LightMenus menu-light-drag menu drag
+  shot LightMenus menu-dark menu dark
+  shot LightMenus queue-light queue
+  shot LightMenus queue-dark queue dark
+fi
+xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "harness" OR eventMessage CONTAINS "light:" OR eventMessage CONTAINS "redesign"' > "$OUT/log.txt" 2>/dev/null || true
 find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$WORK" -exec cp {} "$OUT/" \; 2>/dev/null || true
 ls -la "$OUT"

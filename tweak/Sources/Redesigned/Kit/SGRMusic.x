@@ -136,7 +136,8 @@ static void styleSurface(UIView *v, BOOL drawer, NSUInteger depth) {
         ((UITextView *)v).textColor = SGRMusicInk();
     if ((light || drawer) && neutral(v.backgroundColor, &shade, &alpha) && alpha > 0.92 && shade <= 0.24) {
         UIColor *next = shade < 0.105 || (drawer && shade < 0.14) ? SGRMusicBase() : SGRMusicFill();
-        if (![next isEqual:v.backgroundColor]) v.backgroundColor = next;
+        if (SGRSheetPaneOf(v) && !drawer) v.backgroundColor = v.backgroundColor;   // through the hook, which knows a sheet's bands
+        else if (![next isEqual:v.backgroundColor]) v.backgroundColor = next;
     }
     if (drawer && v.bounds.size.width > 145 && v.layer.cornerRadius >= 6 && v.layer.cornerRadius < 16) {
         v.layer.cornerRadius = 16;

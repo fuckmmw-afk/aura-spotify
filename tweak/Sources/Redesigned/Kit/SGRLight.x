@@ -23,22 +23,28 @@
 static char kPageKey, kPairKey, kInkedKey, kPaneKey;
 static NSHashTable<UIView *> *sg_pages;
 
-BOOL SGRLightIn(UIView *view) {
-    if (!view || !sg_pages.count) return NO;
-    if (@available(iOS 17.0, *)) return [view.traitCollection valueForNSIntegerTrait:SGRLightTrait.class] == 1;
-    for (UIView *v = view; v; v = v.superview) if (objc_getAssociatedObject(v, &kPageKey)) return YES;
-    return NO;
+// 0 outside of a light page, 1 in a page, 2 in a sheet: its own pane is the ground there, so its bands go clear.
+static NSInteger lightKind(UIView *view) {
+    if (!view || !sg_pages.count) return 0;
+    if (@available(iOS 17.0, *)) return [view.traitCollection valueForNSIntegerTrait:SGRLightTrait.class];
+    for (UIView *v = view; v; v = v.superview) {
+        NSNumber *kind = objc_getAssociatedObject(v, &kPageKey);
+        if (kind) return kind.integerValue;
+    }
+    return 0;
 }
+
+BOOL SGRLightIn(UIView *view) { return lightKind(view) != 0; }
 
 static void turnPainted(UIView *view, int depth);
 
-void SGRLightPage(UIView *page) {
+static void lightPage(UIView *page, NSInteger kind) {
     if (!page || !SGRMusicLight() || objc_getAssociatedObject(page, &kPageKey)) return;
-    objc_setAssociatedObject(page, &kPageKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(page, &kPageKey, @(kind), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!sg_pages) sg_pages = [NSHashTable weakObjectsHashTable];
     [sg_pages addObject:page];
     page.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
-    if (@available(iOS 17.0, *)) [page.traitOverrides setNSIntegerValue:1 forTrait:SGRLightTrait.class];
+    if (@available(iOS 17.0, *)) [page.traitOverrides setNSIntegerValue:kind forTrait:SGRLightTrait.class];
     static BOOL logged;
     if (!logged) SGLog(@"light: first page %@", page.class);
     logged = YES;
@@ -48,11 +54,14 @@ void SGRLightPage(UIView *page) {
     dispatch_async(dispatch_get_main_queue(), ^{ if (weak) turnPainted(weak, 0); });
 }
 
+void SGRLightPage(UIView *page) { lightPage(page, 1); }
+void SGRLightSheet(UIView *pane) { lightPage(pane, 2); }
+
 UIColor *SGRLightPair(UIColor *light, UIColor *dark) {
     if (!SGRMusicLight()) return dark;
     if (@available(iOS 17.0, *)) {
         UIColor *pair = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
-            return [traits valueForNSIntegerTrait:SGRLightTrait.class] == 1 ? light : dark;
+            return [traits valueForNSIntegerTrait:SGRLightTrait.class] != 0 ? light : dark;
         }];
         objc_setAssociatedObject(pair, &kPairKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return pair;
@@ -211,7 +220,10 @@ static BOOL onGlass(UIView *view) {
     return NO;
 }
 
-static UIColor *groundFor(CGFloat shade) { return shade < 0.105 ? SGRMusicBase() : SGRMusicFill(); }
+static UIColor *groundFor(CGFloat shade, UIView *view) {
+    if (lightKind(view) == 2 && (view.bounds.size.width < 1 || view.bounds.size.width > 200)) return UIColor.clearColor;
+    return shade < 0.105 ? SGRMusicBase() : SGRMusicFill();
+}
 
 %hook CALayer
 - (void)setBackgroundColor:(CGColorRef)color {
@@ -229,7 +241,7 @@ static UIColor *groundFor(CGFloat shade) { return shade < 0.105 ? SGRMusicBase()
         %orig;
         return;
     }
-    UIColor *ground = film > 0 ? [UIColor colorWithWhite:0 alpha:MIN(0.12, film * 0.6)] : groundFor(shade);
+    UIColor *ground = film > 0 ? [UIColor colorWithWhite:0 alpha:MIN(0.12, film * 0.6)] : groundFor(shade, view);
     %orig(ground.CGColor);
 }
 %end
@@ -265,7 +277,7 @@ static void turnPainted(UIView *view, int depth) {
     CGColorRef paint = view.layer.backgroundColor;
     CGFloat film;
     if (faintWhite(paint, &film) && !onGlass(view)) view.layer.backgroundColor = paint;   // through the hook
-    else if (darkNeutral(paint, &shade) && ![view isKindOfClass:UIImageView.class]) view.backgroundColor = groundFor(shade);
+    else if (darkNeutral(paint, &shade) && ![view isKindOfClass:UIImageView.class]) view.backgroundColor = groundFor(shade, view);
     for (UIView *sub in view.subviews) turnPainted(sub, depth + 1);
 }
 

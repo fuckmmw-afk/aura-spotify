@@ -35,7 +35,7 @@ CGImageRef _Nullable AUUpscaled(CGImageRef image, size_t maxSide, NSString *_Nul
 
 // The cover taken apart into a scene (AUScene.h): Vision's foreground subjects (with `peopleOnly`, those holding a
 // person) on layers of their own, each at its median depth, and the 3:4 background painted in under them and above
-// and below the cover by Big-LaMa, or by a quick blur fill while the model is not on the phone. Without subjects the
+// and below the cover by Big-LaMa and MI-GAN, or by a quick blur fill while the model is not on the phone. Without subjects the
 // depth map's near part, when it stands out clearly, is the one layer. nil when the cover cannot be read.
 AUScene *_Nullable AUSceneBuild(CGImageRef cover, CGImageRef _Nullable depth, BOOL peopleOnly, NSString *_Nullable *_Nullable log);
 
