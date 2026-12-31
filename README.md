@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://fuckmmw.space/repo/tweaks/aura-unified/Aura2-2.2.0.dylib"><img src="docs/gallery/aura-flat-download.svg" height="40" alt="Скачать Aura 2.2.0 (.dylib)"></a>
-  <a href="https://github.com/fuckmmw-afk/aura-spotify/actions"><img src="docs/gallery/aura-flat-actions.svg" height="40" alt="Actions"></a>
-  <a href="SOURCES.md"><img src="docs/gallery/aura-flat-sources.svg" height="40" alt="Исходники"></a>
-  <a href="https://github.com/fuckmmw-afk/aura-spotify/issues"><img src="docs/gallery/aura-flat-issues.svg" height="40" alt="Обсуждение"></a>
+  <a href="https://fuckmmw.space/repo/tweaks/aura-unified/Aura2-2.2.0.dylib"><img src="https://img.shields.io/badge/Download-2.2.0-24292f?style=for-the-badge&amp;logo=apple&amp;logoColor=white" alt="Скачать Aura 2.2.0 (.dylib)"></a>
+  <a href="https://github.com/fuckmmw-afk/aura-spotify/actions"><img src="https://img.shields.io/badge/Actions-24292f?style=for-the-badge&amp;logo=githubactions&amp;logoColor=white" alt="Actions"></a>
+  <a href="SOURCES.md"><img src="https://img.shields.io/badge/Sources-24292f?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Исходники"></a>
+  <a href="https://github.com/fuckmmw-afk/aura-spotify/issues"><img src="https://img.shields.io/badge/Issues-24292f?style=for-the-badge&amp;logo=github&amp;logoColor=white" alt="Обсуждение"></a>
 </p>
 
 <p align="center">
