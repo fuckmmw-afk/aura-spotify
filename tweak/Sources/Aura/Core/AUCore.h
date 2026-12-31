@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Aura: on-device AI effects for the redesigned player (Sources/Aura): the 3D cover, the Fill background, the theme from
 // the cover, the typewriter's lyrics and the lock screen's flight. All of the rest of the mod it uses comes through
 // Core/AUHost.h.

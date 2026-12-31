@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Browse surfaces follow the library theme. Artwork fields and the player retain
 // their own contrast pair, even while the rest of the app uses light materials.
 #import "Core/SGCore.h"

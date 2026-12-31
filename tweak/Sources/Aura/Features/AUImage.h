@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Bitmaps the way the features want them: sRGB RGBA8, premultiplied, at most a given side.
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>

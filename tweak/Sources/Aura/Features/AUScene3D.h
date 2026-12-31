@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The scene as a real 3D place seen through the cover's frame. Every point of the picture gets a distance from its
 // depth: the window plane (z = 0) lies a little behind the nearest object, so the nearest things come a touch out of
 // it and everything else goes far back into the screen, as into a hole. The picture is laid out at those distances so

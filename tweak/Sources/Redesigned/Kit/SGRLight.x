@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Light pages. Spotify paints for black only, and paints whenever it likes: a row gets its #121212 back as the list
 // starts to scroll, its white text as it is reused, a pin's white glyph after its model lands. Recolouring from a
 // page's layout passes was always one paint behind (black rows with black text, white pins on white), so the colours

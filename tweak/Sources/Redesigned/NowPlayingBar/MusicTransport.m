@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Reuse the two adjacent Save and Play slots on a music track. The native
 // controls stay in their stack so Spotify continues to own layout and swipes.
 // A long press on Next invokes the original Save action.

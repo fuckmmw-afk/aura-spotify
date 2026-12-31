@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The models Aura runs, fetched on demand from the model server into Application Support, compiled to .mlmodelc once
 // and kept. Loaded only while used: dropped after a few idle minutes and on a memory warning.
 #import <CoreML/CoreML.h>

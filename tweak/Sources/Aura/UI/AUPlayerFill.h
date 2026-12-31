@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The player's Fill background (SGRPlayerBackgroundFill): the cover across the width of the screen, melting into the
 // player's colour above the controls, in place of the cover in the middle. It is a view of its own inside the player's
 // field (Redesigned/Player/PlayerField.x), over the field's still backdrop.

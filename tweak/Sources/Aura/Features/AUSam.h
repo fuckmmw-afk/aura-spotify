@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Segment Anything 2.1 Tiny run over a grid of points on the cover ("segment everything"): every object the model
 // sees, not just the one or two Vision calls the subject — each sheep in a flock, a tree, a chair.
 #import <CoreGraphics/CoreGraphics.h>

@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 #import <UIKit/UIKit.h>
 
 // Four rows scroll with the collection in its top inset. The header retains

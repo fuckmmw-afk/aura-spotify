@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Aura's defaults: what a fresh install starts with, before anything is switched on the settings pages.
 // They are the owner's own choices, taken from a settings export, plus ad blocking and upsell hiding on.
 // Registered defaults sit under whatever is stored, so a switch someone flips keeps their value; "Reset all

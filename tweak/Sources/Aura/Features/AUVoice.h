@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The ear of «Печатная машинка»: the song as Spotify plays it, read (never changed) from the output unit's render
 // notify, and the sung syllables found in it as they come. The voice is taken from the centre of the mix (mid less
 // side, what is panned wide goes), 180 Hz – 4 kHz, and a syllable is a rise there that is tonal (a voice's

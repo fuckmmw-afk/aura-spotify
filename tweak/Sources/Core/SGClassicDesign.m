@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Aura's look is Apple Music on iOS 18, so the system's own controls (switches, sheets, menus, bars Spotify draws with
 // UIKit) are asked for their iOS 18 design too: UIDesignRequiresCompatibility, which UIKit reads from the app's
 // Info.plist when it starts. An IPA built by Taurus or Vitrine sets it to NO for Liquid Glass, and Spotify itself

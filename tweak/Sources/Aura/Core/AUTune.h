@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Every number Aura's look is made of, in one table: its default, its range, and where a change takes effect.
 // Each is a setting (aura.t.<name>); "Тонкая настройка" in Aura's page shows them all.
 #import <Foundation/Foundation.h>

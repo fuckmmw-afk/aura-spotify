@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Declarations of newer system API for building against an older SDK (the Linux Theos SDK is 16.5).
 // Every class here is looked up with NSClassFromString, so nothing links against what an SDK lacks.
 #import <UIKit/UIKit.h>

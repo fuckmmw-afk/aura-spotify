@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // The two searches under Spotify's field: Spotify's own, left as it is, and SoundCloud's, a list of ours over it.
 //
 // Tree (report 2026-12-16, 9.1.90): SearchUIContainerViewController's view holds the pages of the search (id=

@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // SoundCloud's tracks among Spotify's own search results, for those who switch it on ("spotcloud.feature.search").
 //
 // Spotify 9.1.90 fetches search through Connectivity_HttpClientKit.HttpClientURLSession (an NSURLSession delegate) from

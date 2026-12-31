@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 #pragma once
 #include <stddef.h>
 // IDs are interned normalized words. Zero marks punctuation or unknown tokens.

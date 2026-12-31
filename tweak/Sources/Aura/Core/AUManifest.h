@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // A model's manifest on the server: every file of its .mlpackage with size and sha256. Foundation only (Mac tests).
 #import <Foundation/Foundation.h>
 

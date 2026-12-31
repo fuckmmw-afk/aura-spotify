@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Plays SoundCloud tracks through Spotify's own player, as local files.
 //
 // Every player command Swift code sends goes through Spotify's Esperanto transports (Cosmos and the C++

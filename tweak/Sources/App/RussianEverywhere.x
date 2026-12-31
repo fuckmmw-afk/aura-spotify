@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // Aura is in Russian everywhere, not only on the settings pages. Alerts, menus, buttons and labels the mod
 // draws outside Mod Settings were written in English and set their text directly; these hooks pass each such
 // text through SGL on its way in. SGL answers only for exact English lines of Core/Languages/ru.m and

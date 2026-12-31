@@ -1,3 +1,4 @@
+// Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
 // SoundCloud inside Spotify: a second search under Spotify's field (UI/SPCSearchPane.m), its tracks played by Spotify's
 // own player as local files, and, for those who want it, its tracks among Spotify's own results. It was a tweak of its
 // own before; while that one is injected too, this one rests.
