@@ -836,22 +836,24 @@ static BOOL paintRows(MLModel *model, uint8_t *canvas, size_t row, size_t from, 
 
 // How many rows at the cover's edge are one plain colour (its grain aside); 0 when the edge shows something.
 static size_t plainRows(const uint8_t *cover, size_t side, BOOL atTop) {
-    static const double kShares[3] = {0.10, 0.06, 0.03};
-    const size_t block = MAX((size_t)4, side / 64);
-    for (int s = 0; s < 3; s++) {
+    static const double kShares[4] = {0.10, 0.06, 0.03, 0.015};
+    const size_t block = MAX((size_t)4, side / 64), deep = MAX((size_t)2, side / 128);
+    for (int s = 0; s < 4; s++) {
         size_t rows = (size_t)(side * kShares[s]), first = atTop ? 0 : side - rows;
         double low[3] = {255, 255, 255}, high[3] = {0, 0, 0};
         double dark = 255 * 3, bright = 0;   // of whole rows: a gradient down the strip would come back as waves
-        for (size_t y = 0; y + block <= rows; y += block) {
+        // To the strip's last row: a frame's edge inside it is what would come back as stripes.
+        for (size_t start = 0; start < rows; start += deep) {
+            size_t y = MIN(start, rows - deep);
             double across = 0;
             for (size_t x = 0; x + block <= side; x += block) {
                 double sum[3] = {0};
-                for (size_t j = 0; j < block; j++) {
+                for (size_t j = 0; j < deep; j++) {
                     const uint8_t *p = cover + ((first + y + j) * side + x) * 4;
                     for (size_t i = 0; i < block; i++, p += 4) for (int k = 0; k < 3; k++) sum[k] += p[k];
                 }
                 for (int k = 0; k < 3; k++) {
-                    double mean = sum[k] / (block * block);
+                    double mean = sum[k] / (block * deep);
                     low[k] = MIN(low[k], mean);
                     high[k] = MAX(high[k], mean);
                     across += mean / (side / block);
