@@ -50,6 +50,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Library.h"
 #import "MusicLibrary.h"
+#import "Headers/SPTEncoreIconView.h"
 #import "Redesigned/ContextMenu/SGRContextMenuRows.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Search/Search.h"
