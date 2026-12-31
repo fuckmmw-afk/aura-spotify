@@ -41,7 +41,7 @@ make_app() {   # name sources...
   <key>UIApplicationSupportsMultipleScenes</key><false/>
   <key>UISceneConfigurations</key><dict><key>UIWindowSceneSessionRoleApplication</key><array><dict>
     <key>UISceneConfigurationName</key><string>Default</string>
-    <key>UISceneDelegateClassName</key><string>SGRHarnessScene</string>
+    <key>UISceneDelegateClassName</key><string>${SCENE_CLASS:-SGRHarnessScene}</string>
   </dict></array></dict>
 </dict></dict></plist>
 PLIST
@@ -53,7 +53,9 @@ shot() {   # app picture words...
   local app="$1" picture="$2"; shift 2
   xcrun simctl terminate "$UDID" "aura.harness.$app" 2>/dev/null || true
   xcrun simctl launch --stdout="$OUT/$picture.out.txt" --stderr="$OUT/$picture.txt" "$UDID" "aura.harness.$app" "$@" || true
-  sleep 7
+  sleep 12
+  # A page still blank by now is stuck rather than slow: where.
+  sample "$app" 1 -file "$OUT/$picture.sample" >/dev/null 2>&1 || true
   xcrun simctl io "$UDID" screenshot "$OUT/$picture.png" || true
 }
 
@@ -83,7 +85,7 @@ if make_app LightPlaylist "$ROOT/harness/playlist/main.m" "$SCENE" "$WORK/theme.
   shot LightPlaylist playlist-light other
   shot LightPlaylist liked-dark liked dark
 fi
-if make_app LightTabBar "$ROOT/harness/tabbar/main.m" "$ROOT/harness/tabbar/touch.m" "$SCENE" "$WORK/theme.m"; then
+if SCENE_CLASS=SGHarnessScene make_app LightTabBar "$ROOT/harness/tabbar/main.m" "$ROOT/harness/tabbar/touch.m" "$WORK/theme.m"; then
   shot LightTabBar tabbar-warm
   shot LightTabBar tabbar-light
 fi
