@@ -34,3 +34,7 @@ NS_ASSUME_NONNULL_END
 
 // A second reader of the active ear, without acquiring the caption switch.
 uint64_t AUVoiceAlignmentCursor(void);
+// The media time at which a sample of the ring reaches the listener, the route's latency included.
+// 0 when the tap has not run just now and the answer would be a guess.
+double AUVoiceSampleHeard(uint64_t sample);
+double AUVoiceLatencyMs(void);

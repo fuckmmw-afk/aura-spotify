@@ -9,6 +9,7 @@
 #import "Shared/Player/SpeedPitch.h"
 #import <Speech/Speech.h>
 #import <objc/runtime.h>
+#import <stdatomic.h>
 #import <AVFoundation/AVFoundation.h>
 
 // All state except PCM reads and cache I/O lives on the main queue.
@@ -27,11 +28,18 @@ static BOOL complete;
 static NSInteger language, lastPosition;
 static double nextPoll, retry, began, lastPoll, lastFit, fileOffset, pendingOffset, streamSpeed;
 static BOOL asking, loading, localDone;
+// Speech times a word only in a final result (or at the end of a batch) on many systems. Such a
+// system gets short requests, or nothing would be aligned before a 45 s request ends.
+static BOOL untimedPartials;
+static NSUInteger untimedCount;
+static double endedAt, streamBase, loadedDelay, loadedLatency;
+static uint64_t resumeCursor, endCursor;
 static NSDictionary *previousSegments;
 static SFSpeechRecognizer *engine;
 static SFSpeechAudioBufferRecognitionRequest *request;
 static SFSpeechRecognitionTask *task;
 static dispatch_source_t pump;
+static _Atomic uint64_t readCursor;   // the pump's, written on its queue
 
 static NSString *normalize(NSString *s) {
     NSString *lower = [s.lowercaseString stringByReplacingOccurrencesOfString:@"ё" withString:@"е"];
@@ -40,7 +48,7 @@ static NSString *normalize(NSString *s) {
 
 static NSURL *folder(void) {
     return [[NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject
-            URLByAppendingPathComponent:@"AuraWordTimes-v3" isDirectory:YES];
+            URLByAppendingPathComponent:@"AuraWordTimes-v4" isDirectory:YES];
 }
 
 static void save(void) {
@@ -145,10 +153,14 @@ static void rebuild(void) {
             }
     }
     prepared=matched ? out.copy : nil;
-    complete=matched && matched==words.count && points.count==words.count;
-    if (complete) for (NSArray *pair in points.allValues) {
-        if ([pair[1] intValue]<1100) { complete=NO; break; }
+    // Punctuation is never recognized, and some words never are. Do not listen forever for them.
+    NSUInteger spoken=0, sure=0;
+    for (NSUInteger i=0;i<words.count;i++) {
+        if (!tokens[i].length) continue;
+        spoken++;
+        sure+=[points[@(i).stringValue][1] intValue]>=1100;
     }
+    complete=spoken && sure*100>=spoken*85;
 }
 
 BOOL AUHasVocalTiming(id line) {
@@ -164,6 +176,15 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
     double now=CACurrentMediaTime();
     if (!final && now-lastFit<.12) return;
     lastFit=now;
+    if (!final && !local) {
+        BOOL timed=NO;
+        for (SFTranscriptionSegment *segment in text.segments) if (segment.duration>0) { timed=YES; break; }
+        if (timed) { untimedPartials=NO; untimedCount=0; }
+        else {
+            if (now-began>5 && ++untimedCount>=4) untimedPartials=YES;
+            return;
+        }
+    }
     NSUInteger n=words.count, m=MIN(text.segments.count,1024u);
     AUFitWord *ref=calloc(n,sizeof(*ref)), *heard=calloc(m,sizeof(*heard));
     AUFitPoint *result=calloc(n,sizeof(*result));
@@ -204,6 +225,7 @@ static void align(SFTranscription *text, double origin, double speed, BOOL final
         if (count && hi>lo && AUWordFit(ref+lo,(int)(hi-lo),heard,(int)count,result+lo)) {
             if (!local && [song isEqualToString:SGKaraokePlayingTrack()]) {
                 NSInteger position=SGKaraokePositionMs();
+                if (position>=0) position-=lrint(loadedDelay);
                 if (position>=0) AULiveObserve(&liveFit,ref+lo,result+lo,(int)(hi-lo),position);
             }
             for (NSUInteger i=0;i<n;i++) {
@@ -226,6 +248,7 @@ static void stop(void) {
     generation++; previousSegments=nil;
     if (pump) { dispatch_source_cancel(pump); pump=nil; }
     [task cancel]; task=nil; request=nil; engine=nil;
+    endedAt=0; resumeCursor=0; endCursor=0;
 }
 
 static void loadSong(NSString *track, NSArray *source) {
@@ -238,7 +261,10 @@ static void loadSong(NSString *track, NSArray *source) {
     lastPosition=-1; retry=0; loading=NO; localPath=nil; localDone=NO; fileOffset=0;
     if (!source.count) return;
     NSMutableArray *list=[NSMutableArray array], *strings=[NSMutableArray array];
-    NSMutableString *signature=[NSMutableString stringWithFormat:@"%@/%ld",track,(long)language];
+    // Times are kept as the display's clock reads when a word is heard, so they hold for one delay
+    // setting and one route.
+    NSMutableString *signature=[NSMutableString stringWithFormat:@"%@/%ld/%.0f/%.0f",track,(long)language,
+                                loadedDelay,round(loadedLatency/50)];
     for (SGKaraokeLine *line in original) {
         if (line.timing==SGKaraokeTimingNone) continue;
         [signature appendFormat:@"|%ld:%ld:%lu",(long)line.start,(long)line.end,(unsigned long)line.timing];
@@ -272,13 +298,8 @@ static void loadSong(NSString *track, NSArray *source) {
 
 // The live phase is independent of cached per-word corrections. Only
 // advance the visible clock, never move the PCM reader or the saved hits.
-double AUAlignPlaybackTime(NSString *track, double ms, BOOL absolute) {
+double AUAlignPlaybackTime(NSString *track, double ms) {
     if (![song isEqualToString:track]) return ms;
-    if (absolute) {
-        liveFit.delay=0;
-        liveFit.last=ms;
-        return ms;
-    }
     return AULiveAdvance(&liveFit,ms);
 }
 
@@ -287,13 +308,12 @@ void AUAlignForget(void) {
     if (storage) dispatch_async(storage, ^{
         NSURL *dir=folder();
         [NSFileManager.defaultManager removeItemAtURL:dir error:nil];
-        [NSFileManager.defaultManager removeItemAtURL:[dir.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"AuraWordTimes-v1"] error:nil];
-        [NSFileManager.defaultManager removeItemAtURL:[dir.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"AuraWordTimes-v2"] error:nil];
     });
 }
 
 NSString *AUAlignStatus(void) {
-    return [NSString stringWithFormat:@"%@ · %lu/%lu · %+.0f мс",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count,liveFit.delay];
+    return [NSString stringWithFormat:@"%@ · %lu/%lu · %+.0f мс · вывод %.0f мс%@",message ?: @"Ожидание",(unsigned long)matched,(unsigned long)words.count,
+            liveFit.delay,AUVoiceLatencyMs(),untimedPartials ? @" · по фразам" : @""];
 }
 
 // Feed a verified file in bounded chunks. Audio stays in RAM and only offsets
@@ -334,6 +354,18 @@ static void feedFile(NSString *path, double offset, SFSpeechAudioBufferRecogniti
 
 static void begin(double now, double ms, double speed) {
     BOOL local=localPath.length && !localDone;
+    // What is rendered now is heard later, by the buffer and the route's latency (150 ms and more over
+    // Bluetooth, two seconds over AirPlay). Stamped with the position of now, every word was early by that.
+    uint64_t from=0;
+    if (!local) {
+        from=AUVoiceAlignmentCursor();
+        // Take up the word the last request was cut in, while the ring still has it.
+        if (resumeCursor && resumeCursor<=from && from-resumeCursor<48000) from=resumeCursor;
+        double heard=AUVoiceSampleHeard(from);
+        if (heard<=0) return;
+        ms+=(heard-now)*1000*speed;
+    }
+    resumeCursor=0;
     NSString *code=language==1 ? @"ru-RU" : language==2 ? @"en-US" : nil;
     if (!code && tokens.count) {
         NSUInteger cyr=0, latin=0;
@@ -370,14 +402,16 @@ static void begin(double now, double ms, double speed) {
     request.requiresOnDeviceRecognition=YES;
     request.shouldReportPartialResults=!local;
     NSUInteger ticket=++generation;
-    began=now; lastFit=0; streamSpeed=speed; pendingOffset=fileOffset;
+    began=now; lastFit=0; untimedCount=0; streamSpeed=speed; pendingOffset=fileOffset;
     message=local ? @"Предварительный анализ файла" : @"Сопоставление слов";
     task=[engine recognitionTaskWithRequest:request resultHandler:^(SFSpeechRecognitionResult *response, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (ticket!=generation) return;
             if (response) align(response.bestTranscription,origin,local?1:speed,response.isFinal,local);
             if (error || response.isFinal) {
+                uint64_t resume=error ? 0 : endCursor;
                 stop();
+                resumeCursor=resume;
                 if (local && error) localPath=nil;
                 if (local && !error) {
                     if (pendingOffset<0) localDone=YES;
@@ -392,7 +426,7 @@ static void begin(double now, double ms, double speed) {
     if (!task) { stop(); retry=now+5; return; }
     if (local) { feedFile(localPath,origin,request,ticket); return; }
     SFSpeechAudioBufferRecognitionRequest *sink=request;
-    __block uint64_t cursor=AUVoiceAlignmentCursor();
+    __block uint64_t cursor=from;
     __block AVAudioFormat *format;
     pump=dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0,0,reader);
     dispatch_source_set_timer(pump,DISPATCH_TIME_NOW,30*NSEC_PER_MSEC,3*NSEC_PER_MSEC);
@@ -415,6 +449,7 @@ static void begin(double now, double ms, double speed) {
             buf.frameLength=(AVAudioFrameCount)count;
             memcpy(buf.floatChannelData[0],samples,count*sizeof(float));
             [sink appendAudioPCMBuffer:buf];
+            atomic_store(&readCursor,cursor);
         }
     });
     dispatch_resume(pump);
@@ -436,13 +471,20 @@ void AUAlignTick(BOOL wanted) {
     if (!storage) {
         storage=dispatch_queue_create("aura.word.cache",DISPATCH_QUEUE_SERIAL);
         reader=dispatch_queue_create("aura.word.pcm",DISPATCH_QUEUE_SERIAL);
+        // Earlier versions kept times without the output's latency.
+        dispatch_async(storage, ^{
+            for (NSString *old in @[@"AuraWordTimes-v1",@"AuraWordTimes-v2",@"AuraWordTimes-v3"])
+                [NSFileManager.defaultManager removeItemAtURL:[folder().URLByDeletingLastPathComponent URLByAppendingPathComponent:old] error:nil];
+        });
     }
     BOOL enabled=AUEnabled(AUAlignKey);
     NSString *track=enabled ? SGKaraokePlayingTrack() : nil;
     NSArray *source=track.length ? SGKaraokeLinesForTrack(track) : nil;
     NSInteger choice=AUInteger(AUCaptionLanguage,0);
-    if (source!=original || !(song==track || [track isEqualToString:song]) || choice!=language) {
-        language=choice;
+    double delay=SGKaraokeDelayMs(), latency=AUVoiceLatencyMs();
+    if (source!=original || !(song==track || [track isEqualToString:song]) || choice!=language ||
+        delay!=loadedDelay || fabs(latency-loadedLatency)>60) {
+        language=choice; loadedDelay=delay; loadedLatency=latency;
         loadSong(track,source);
     }
     if (!enabled || !source.count) { message=enabled ? @"Нет готового текста" : @"Выключено"; return; }
@@ -452,20 +494,31 @@ void AUAlignTick(BOOL wanted) {
     if (!local && ((task && fabs(speed-streamSpeed)>.001) ||
         (lastPosition>=0 && fabs(ms-lastPosition-(now-lastPoll)*1000*speed)>500))) {
         liveFit=(AULiveFit){0};
-        if (task) stop();
+        stop();
     }
+    // A stall or a short seek also breaks the tie between the samples and the song.
+    if (task && !local && ms>=0 && fabs(ms-now*1000*speed-streamBase)>250) stop();
     lastPosition=ms; lastPoll=now;
     if (loading || !words.count || (!local && (ms<0 || AUHostPaused() || !AUVoiceHearing())) ||
         UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) {
-        if (task) stop();
+        stop();
         message=matched ? @"Тайминги из кеша" : @"Ожидание";
         return;
     }
     if (task && now-began>55) { stop(); if (local) localPath=nil; return; }
-    if (task && !local && now-began>=45 && pump) {
+    if (task && endedAt && now-endedAt>6) { stop(); return; }
+    if (task && !local && now-began>=(untimedPartials ? 11 : 45) && pump) {
+        endedAt=now;
         dispatch_source_cancel(pump); pump=nil;
         SFSpeechAudioBufferRecognitionRequest *sink=request;
-        dispatch_async(reader, ^{ [sink endAudio]; });
+        NSUInteger ticket=generation;
+        dispatch_async(reader, ^{
+            [sink endAudio];
+            uint64_t end=atomic_load(&readCursor);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (ticket==generation) endCursor=end>24000 ? end-24000 : 0;
+            });
+        });
     }
     if (task || now<retry || asking) return;
     if (complete) { message=@"Тайминги готовы"; return; }
@@ -482,5 +535,6 @@ void AUAlignTick(BOOL wanted) {
         return;
     }
     if (auth!=SFSpeechRecognizerAuthorizationStatusAuthorized) { message=@"Разрешите распознавание речи в iOS"; return; }
-    begin(now,ms,speed);
+    streamBase=ms-now*1000*speed;
+    begin(now,ms-delay,speed);
 }

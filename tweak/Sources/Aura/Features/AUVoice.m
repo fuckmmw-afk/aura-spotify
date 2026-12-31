@@ -158,8 +158,8 @@ static double latencySeconds(void) {
     return latency;
 }
 
-// A syllable found at `sample`: when it will be heard, from the block it was rendered in.
-static void pushOnset(uint64_t sample, double rate, void *context) {
+// When `sample` will be heard, from the block it was rendered in. 0: no such block.
+static double heardAt(uint64_t sample, double rate) {
     uint64_t count = atomic_load_explicit(&gBlockCount, memory_order_acquire);
     double heard = 0;
     for (uint64_t b = count; b > 0 && count - b < kBlocks; b--) {
@@ -169,6 +169,11 @@ static void pushOnset(uint64_t sample, double rate, void *context) {
             break;
         }
     }
+    return heard;
+}
+
+static void pushOnset(uint64_t sample, double rate, void *context) {
+    double heard = heardAt(sample, rate);
     if (heard <= 0) return;
     os_unfair_lock_lock(&gLock);
     gOnsets[gOnsetTail % kQueue] = heard;
@@ -190,7 +195,7 @@ static void listen(void) {
 static void readLatency(void) {
     AVAudioSession *session = AVAudioSession.sharedInstance;
     double latency = session.outputLatency;
-    if (!(latency >= 0 && latency < 1)) latency = 0;
+    if (!(latency >= 0 && latency < 4)) latency = 0;   // AirPlay buffers about two seconds
     uint64_t bits;
     memcpy(&bits, &latency, sizeof bits);
     atomic_store(&gLatencyBits, bits);
@@ -282,4 +287,18 @@ NSUInteger AUVoiceCaptionRead(uint64_t *cursor, float *samples, NSUInteger capac
 
 uint64_t AUVoiceAlignmentCursor(void) {
     return atomic_load_explicit(&gWritten, memory_order_acquire);
+}
+
+double AUVoiceLatencyMs(void) {
+    return latencySeconds() * 1000;
+}
+
+double AUVoiceSampleHeard(uint64_t sample) {
+    uint64_t count = atomic_load_explicit(&gBlockCount, memory_order_acquire), bits = atomic_load(&gRateBits);
+    double rate;
+    memcpy(&rate, &bits, sizeof rate);
+    if (!count || !(rate >= 8000 && rate <= 192000)) return 0;
+    // After a pause the last block is old and says nothing about the samples to come.
+    if (fabs(CACurrentMediaTime() - hostSeconds(gBlockRing[(count - 1) % kBlocks].host)) > 0.3) return 0;
+    return heardAt(sample, rate);
 }

@@ -1350,7 +1350,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     CADisplayLink *_link;
     NSArray *_sourceLines;
     __weak NSArray *_rawLines;
-    double _lastSongTime;
+    double _lastSongTime, _lastShownTime, _shownLag;   // the lag: how far the shown clock is behind the song's
     NSArray<AUTLine *> *_lines;
     AUTypeEngine *_engine;
     AUTPosterView *_poster;
@@ -1430,16 +1430,18 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     // A partial transcription must not roll the currently displayed word back.
     // Adopt a revised timeline at a line boundary, on a seek or on first display.
     NSArray *rawLines = source;
+    double shownTime = clock - _shownLag;
     if (!live && !sample && set->ear) {
         source = AUAlignedLines(objectIvar(karaoke, "_track"), source);
         if (_active && rawLines == _rawLines && _lines.count && source != _sourceLines &&
             clock >= _lastSongTime - 50 && clock - _lastSongTime < 500 &&
-            activeLine(_lines, clock) == activeLine(_lines, _lastSongTime) && source != rawLines) {
+            activeLine(_lines, shownTime) == activeLine(_lines, _lastShownTime) && source != rawLines) {
             source = _sourceLines;
         }
     }
     _rawLines = rawLines;
     _lastSongTime = clock;
+    _lastShownTime = shownTime;
     if (source != _sourceLines) {
         _sourceLines = source;
         AUTLine *prior = _lines.firstObject;
@@ -1509,14 +1511,24 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     // Keep tracking PCM in the original player time. Apply a current-pass
     // estimate only where no measured word timeline is already in effect.
     NSInteger index = activeLine(_lines, clock);
+    _shownLag = 0;
     if (ear && index >= 0 && !seekAt) {
         AUTLine *rawLine = _lines[(NSUInteger)index];
-        BOOL absolute = rawLine.vocalTiming || rawLine.repaired;
-        double adjusted = AUAlignPlaybackTime(track, clock, absolute);
+        BOOL measured = rawLine.vocalTiming;
+        double adjusted = AUAlignPlaybackTime(track, clock);
         NSInteger candidate = activeLine(_lines, adjusted);
-        if (candidate >= 0 && !_lines[(NSUInteger)candidate].vocalTiming && !_lines[(NSUInteger)candidate].repaired) {
+        // A measured line is on time by itself. The lines around it, evened out ones too, still are as
+        // early or late as the source has them.
+        if (measured && (candidate <= index || clock < rawLine.end || _lines[(NSUInteger)candidate].vocalTiming)) {
+            // as it is
+        } else if (candidate > index && _lines[(NSUInteger)candidate].vocalTiming) {
+            clock = adjusted;   // a late source: the measured line to come waits for its own time
+        } else {
+            _shownLag = clock - adjusted;
+            // An early source: the measured line before stays until this one is due.
+            BOOL held = candidate >= 0 && candidate < index && _lines[(NSUInteger)candidate].vocalTiming;
             index = candidate;
-            clock = adjusted;
+            if (!held) clock = adjusted;
         }
     }
     if (index < 0) {

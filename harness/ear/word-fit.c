@@ -65,6 +65,15 @@ int main(void) {
     }
     assert(live.delay==600);
     assert(AULiveAdvance(&live,13500)==previous);
+    // A position a few ms back is jitter. It must not drop the correction and skip words ahead.
+    assert(AULiveAdvance(&live,13492)==12892 && live.delay==600 && live.target==600);
+    AULiveAdvance(&live,13510);
+    assert(live.delay==600);
+    // An estimate from before the first frame survives it.
+    AULiveFit early={0};
+    AULiveObserve(&early,ref,out,16,11800);
+    AULiveAdvance(&early,11810);
+    assert(early.target==600 && early.delay==0);
     assert(AULiveAdvance(&live,800)==800 && !live.target);
     for (int i=0;i<16;i++) out[i].heardIndex=0;
     AULiveObserve(&live,ref,out,16,17000);
@@ -73,7 +82,7 @@ int main(void) {
     AULiveAdvance(&live,17000);
     AULiveObserve(&live,ref,out,16,17000);
     assert(live.target==-350);
-    for (int ms=17010;ms<=25000;ms+=10) AULiveAdvance(&live,ms);
+    for (int ms=17010;ms<=37000;ms+=10) AULiveAdvance(&live,ms);
     assert(!live.target && !live.delay);
     puts("word alignment and vocal holds OK");
 }

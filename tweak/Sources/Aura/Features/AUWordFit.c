@@ -134,10 +134,13 @@ void AULiveObserve(AULiveFit *fit,const AUFitWord *ref,const AUFitPoint *points,
 // Slew instead of jumping to a new line or replaying a word. Media time
 // stands still on pause. A discontinuity must drop the old song's estimate.
 double AULiveAdvance(AULiveFit *fit,double now) {
-    double elapsed=now-fit->last;
-    if (elapsed<0 || elapsed>500) *fit=(AULiveFit){0};
-    fit->last=now;
-    if (now-fit->newest>6000) fit->target=0;
+    // The first frame has no previous one. Keep an estimate that came before it.
+    double elapsed=fit->last>0 ? now-fit->last : 0;
+    if (elapsed<-250 || elapsed>500) { *fit=(AULiveFit){0}; elapsed=0; }
+    // The player's position can step back a few ms between two reports. That is not a seek.
+    if (elapsed>=0) fit->last=now;
+    // Words may arrive only with the final result of a window (AUWordAlign.m), so outlive one.
+    if (now-fit->newest>18000) fit->target=0;
     double step=fmax(0,fmin(80,elapsed));
     fit->delay+=fmax(-.26*step,fmin(.50*step,fit->target-fit->delay));
     return now-fit->delay;
