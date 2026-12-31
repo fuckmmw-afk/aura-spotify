@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="40" viewBox="0 0 154 40">
+  <title>Исходники</title>
+  <rect x=".5" y=".5" width="153" height="39" rx="4" fill="#14102b" stroke="#51496c"/>
+  <path transform="translate(24 10) scale(.83)" d="M7 6l-5 6 5 6M17 6l5 6-5 6M14 4l-4 16" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="53" y="25" fill="white" font-family="Arial, sans-serif" font-size="14" font-weight="600">Исходники</text>
+</svg>
