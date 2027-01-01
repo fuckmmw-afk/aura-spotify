@@ -31,6 +31,8 @@
 // over 0 evens the band's loud and quiet moments out, under 0 pulls them apart.
 #define SGKeyDSPCompanderGains          @"spotifyglass.dsp.compander.gains"
 
+#define SGKeyDSPPlayerBass              @"spotifyglass.dsp.playerBass"
+#define SGKeyDSPPlayerBassLevel         @"spotifyglass.dsp.playerBass.level"    // 0 off, 1–3 saturation levels
 #define SGKeyDSPBass                    @"spotifyglass.dsp.bass"
 #define SGKeyDSPBassGain                @"spotifyglass.dsp.bass.gain"           // dB, the most it lifts
 

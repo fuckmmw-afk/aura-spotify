@@ -20,7 +20,7 @@ enum { kRing = 4 * kSGDSPEngineBlock };
 // The order a block goes through the effects: tone, then dynamics and color, the script, the stereo image,
 // and the rooms last.
 typedef enum {
-    SlotBass, SlotEqualizer, SlotGraphicEq, SlotDDC, SlotCompander, SlotTube, SlotLiveprog, SlotWide, SlotCrossfeed,
+    SlotBass, SlotEqualizer, SlotGraphicEq, SlotDDC, SlotCompander, SlotPlayerBass, SlotTube, SlotLiveprog, SlotWide, SlotCrossfeed,
     SlotConvolver, SlotReverb, SlotCount,
 } Slot;
 
@@ -36,6 +36,7 @@ static const struct {
     SGDSPRun run;
     SGDSPFree free;
 } kKinds[SlotCount] = {
+    [SlotPlayerBass] = {SGDSPPlayerBassRun, free},
     [SlotBass] = {SGDSPBassRun, free},
     [SlotEqualizer] = {SGDSPEqualizerRun, free},
     [SlotGraphicEq] = {runConvolver, freeConvolver},
@@ -408,6 +409,10 @@ void SGDSPEngineSetCompander(SGDSPEngine *engine, bool on, double timeConstant, 
         return;
     }
     install(engine, SlotCompander, SGDSPCompanderCreate(engine->rate, timeConstant, frequencies, gains));
+}
+
+void SGDSPEngineSetPlayerBass(SGDSPEngine *engine, int level) {
+    install(engine, SlotPlayerBass, SGDSPPlayerBassCreate(engine->rate, level));
 }
 
 void SGDSPEngineSetBassBoost(SGDSPEngine *engine, bool on, double maxGainDB) {

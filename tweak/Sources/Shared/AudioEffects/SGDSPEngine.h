@@ -35,6 +35,7 @@ void SGDSPEngineSetOutput(SGDSPEngine *engine, double postGainDB, double limiter
 void SGDSPEngineSetBalance(SGDSPEngine *engine, double balance);
 // gains: each band's -1 ... 1 at `frequencies` (SGDSPEffects.h, the compander).
 void SGDSPEngineSetCompander(SGDSPEngine *engine, bool on, double timeConstant, const double frequencies[7], const double gains[7]);
+void SGDSPEngineSetPlayerBass(SGDSPEngine *engine, int level);
 void SGDSPEngineSetBassBoost(SGDSPEngine *engine, bool on, double maxGainDB);
 void SGDSPEngineSetEqualizer(SGDSPEngine *engine, bool on, const double frequencies[15], const double gains[15]);
 // preset: an index of SGDSPReverbPresetCount.

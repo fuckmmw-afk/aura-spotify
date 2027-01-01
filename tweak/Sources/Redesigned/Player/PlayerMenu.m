@@ -14,6 +14,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/ContextMenu/SGRDropdownController.h"
+#import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Shared/Lyrics/Lyrics.h"
@@ -328,8 +329,27 @@ static UIMenuElement *downloadItem(void) {
     }];
 }
 
+static UIMenu *playerBassMenu(void) {
+    NSArray<NSString *> *levels = @[SGL(@"Off"), @"+6 dB", @"+12 dB", @"+18 dB"];
+    NSUInteger current = SGDSPSwitch(SGKeyDSP) ? (NSUInteger)SGDSPNumber(SGKeyDSPPlayerBassLevel) : 0;
+    NSMutableArray<UIAction *> *actions = [NSMutableArray array];
+    for (NSUInteger level = 0; level < levels.count; level++) {
+        UIAction *action = [UIAction actionWithTitle:levels[level] image:nil identifier:nil handler:^(__unused UIAction *sender) {
+            if (level != SGDSPNumber(SGKeyDSPPlayerBassLevel)) SGDSPSetNumber(SGKeyDSPPlayerBassLevel, level);
+            if (level && !SGDSPSwitch(SGKeyDSP)) SGDSPSetSwitch(SGKeyDSP, YES);
+        }];
+        action.state = level == current ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [actions addObject:action];
+    }
+    UIMenu *menu = [UIMenu menuWithTitle:SGL(@"Bass boost") image:symbol(@"hifispeaker.fill")
+                              identifier:@"spotifyglass.playerBass" options:UIMenuOptionsSingleSelection children:actions];
+    menu.subtitle = levels[current];
+    return menu;
+}
+
 static NSArray<UIMenuElement *> *playerItems(void) {
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray arrayWithObject:soundMenu()];
+    [items addObject:playerBassMenu()];
     if (SGPlayerMenuOffersAnimatedArtwork()) {
         // Buttons named for what they do, not checkmarks: the HIG's changeable label for a toggled item.
         NSArray<NSArray *> *backgrounds = @[

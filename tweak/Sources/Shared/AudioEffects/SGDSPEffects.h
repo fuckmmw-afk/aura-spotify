@@ -19,6 +19,10 @@ SGDSPBass *SGDSPBassCreate(double rate, double maxGainDB);
 void SGDSPBassSet(SGDSPBass *bass, double maxGainDB);
 void SGDSPBassRun(void *bass, float *left, float *right, uint32_t frames);
 
+// Player menu effect. Level zero leaves the slot empty.
+void *SGDSPPlayerBassCreate(double rate, int level);
+void SGDSPPlayerBassRun(void *state, float *left, float *right, uint32_t frames);
+
 typedef struct SGDSPEqualizer SGDSPEqualizer;
 // `bands` from SGDSPDesignEqualizer.
 SGDSPEqualizer *SGDSPEqualizerCreate(const SGBiquad bands[15]);

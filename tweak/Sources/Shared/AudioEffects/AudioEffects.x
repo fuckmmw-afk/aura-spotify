@@ -44,7 +44,7 @@ enum { kScratchFrames = 4096 };
 
 // The switches of the effects, in the order they are set when everything is.
 static NSArray<NSString *> *effectSwitches(void) {
-    return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
+    return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPPlayerBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
              SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSPTube];
 }
 
@@ -372,6 +372,10 @@ static void applyOutput(SGDSPEngine *engine) {
 }
 
 static void applyEffect(SGDSPEngine *engine, NSString *effect) {
+    if ([effect isEqualToString:SGKeyDSPPlayerBass]) {
+        SGDSPEngineSetPlayerBass(engine, (int)SGDSPNumber(SGKeyDSPPlayerBassLevel));
+        return;
+    }
     BOOL on = SGDSPSwitch(effect);
     char error[300] = "";
     BOOL ok = YES;

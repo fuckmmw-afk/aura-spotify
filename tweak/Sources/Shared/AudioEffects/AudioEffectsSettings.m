@@ -21,6 +21,7 @@ static const SGDSPNumberKey kNumbers[] = {
     {SGKeyDSPLimiterThreshold,  {-24, 0, -0.3, 0.1}},
     {SGKeyDSPLimiterRelease,    {10, 500, 100, 5}},
     {SGKeyDSPCompanderTime,     {0.05, 0.5, 0.2, 0.01}},
+    {SGKeyDSPPlayerBassLevel,   {0, 3, 0, 1}},
     {SGKeyDSPBassGain,          {1, 15, 6, 0.5}},
     {SGKeyDSPConvolverMode,     {0, 2, 0, 1}},
     {SGKeyDSPReverbPreset,      {0, 8, 5, 1}},     // Plate
@@ -49,7 +50,7 @@ static NSDictionary<NSString *, NSString *> *stringDefaults(void) {
 
 // The switches of the effects, each the prefix of its own keys' names.
 static NSArray<NSString *> *effectSwitches(void) {
-    return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
+    return @[SGKeyDSPCompander, SGKeyDSPBass, SGKeyDSPPlayerBass, SGKeyDSPEqualizer, SGKeyDSPGraphicEq, SGKeyDSPConvolver, SGKeyDSPDDC,
              SGKeyDSPLiveprog, SGKeyDSPReverb, SGKeyDSPStereoWide, SGKeyDSPCrossfeed, SGKeyDSPTube];
 }
 

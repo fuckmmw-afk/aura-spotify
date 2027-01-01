@@ -3,6 +3,40 @@
 #import <stdlib.h>
 #import <string.h>
 
+#pragma mark - player bass boost
+
+// A fixed shelf keeps driving even on loud kicks. Leave quiet details linear and
+// round the peaks progressively harder, before the engine's stereo limiter.
+typedef struct {
+    SGBiquad shelf;
+    SGBiquadState channel[2];
+    float knee;
+} SGPlayerBass;
+
+void *SGDSPPlayerBassCreate(double rate, int level) {
+    if (level < 1 || level > 3) return NULL;
+    SGPlayerBass *bass = calloc(1, sizeof *bass);
+    if (!bass) return NULL;
+    bass->shelf = SGBiquadLowShelf(rate, 165, M_SQRT1_2, 6 * level);
+    bass->knee = 0.55f + 0.12f * level;
+    return bass;
+}
+
+static inline float saturateBass(float x, float knee) {
+    float over = fabsf(x) - knee;
+    if (over <= 0) return x;
+    float room = 1 - knee;
+    return copysignf(knee + room * over / (room + over), x);
+}
+
+void SGDSPPlayerBassRun(void *state, float *left, float *right, uint32_t frames) {
+    SGPlayerBass *bass = state;
+    for (uint32_t i = 0; i < frames; i++) {
+        left[i] = saturateBass(SGBiquadTick(&bass->shelf, &bass->channel[0], left[i]), bass->knee);
+        right[i] = saturateBass(SGBiquadTick(&bass->shelf, &bass->channel[1], right[i]), bass->knee);
+    }
+}
+
 #pragma mark - bass boost
 
 static const double kShelfFrequency = 100, kDetectorFrequency = 150, kKneeDB = -3;

@@ -226,6 +226,7 @@ static void allOff(SGDSPEngine *engine) {
     SGDSPEngineSetOutput(engine, 0, -0.1, 60);
     SGDSPEngineSetCompander(engine, false, 0.22, kCompanderFrequencies, zeros);
     SGDSPEngineSetBassBoost(engine, false, 5);
+    SGDSPEngineSetPlayerBass(engine, 0);
     SGDSPEngineSetEqualizer(engine, false, kEqFrequencies, zeros);
     SGDSPEngineSetGraphicEq(engine, false, NULL, error, sizeof error);
     SGDSPEngineSetConvolver(engine, false, NULL, 0, error, sizeof error);
@@ -462,6 +463,20 @@ static void checkBass(void) {
     vDSP_maxmgv(loud.left + loud.frames / 2, 1, &peak, loud.frames / 2);
     CHECK(20 * log10(peak) < -2.5, "10 dB, a 40 Hz tone at -6 dBFS: lifted only to %.2f dBFS peak (the knee is -3)", 20 * log10(peak));
     freeAudio(loud);
+
+    allOff(engine);
+    for (int level = 1; level <= 3; level++) {
+        SGDSPEngineSetPlayerBass(engine, level);
+        low = stepGain(engine, 46, 0.01, kRate, NULL);
+        high = stepGain(engine, 5000, 0.01, kRate, NULL);
+        CHECK(fabs(low - 6 * level) < 0.3 && fabs(high) < 0.05, "player bass %d: 46 Hz %+.2f dB, 5 kHz %+.2f dB", level, low, high);
+        loud = tone(60, 0.9, 1, kRate, false);
+        run(engine, loud, kPatternOdd);
+        CHECK(finiteAndBounded(loud, 1, &peak) && peak > 0.8, "player bass %d: loud tone stays in range", level);
+        freeAudio(loud);
+    }
+    SGDSPEngineSetPlayerBass(engine, 0);
+    CHECK(fabs(stepGain(engine, 46, 0.01, kRate, NULL)) < 0.05, "player bass off restores unity gain");
     SGDSPEngineFree(engine);
 }
 
