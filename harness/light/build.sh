@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
-#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings|quick]      (Apple silicon, full Xcode)
+#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings|quick|lyrics]      (Apple silicon, full Xcode)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; WHAT="${3:-all}"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)"
@@ -72,6 +72,28 @@ if [ "$WHAT" = quick ]; then
   shot AuraSettings look-light SGAppearancePage light
   shot AuraSettings search menu dark search=размытие
   unset WAIT
+elif [ "$WHAT" = lyrics ]; then
+  make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
+  FONTS="/System/Library/Fonts/Supplemental"
+  TYPED=(SGLyricsSettingsPage aura.poster.on:0 aura.type.on:1 "row=Шрифт, цвет и движение")
+  POSTER=(SGLyricsSettingsPage aura.poster.on:1 "row=Шрифт, цвет и размер")
+  shot AuraSettings settings-warm menu light
+  export WAIT=6
+  shot AuraSettings styles SGLyricsSettingsPage light
+  shot AuraSettings typed "${TYPED[@]}" dark
+  shot AuraSettings typed-cover "${TYPED[@]}" light aura.type.cover:1 scroll=180
+  shot AuraSettings typed-serif "${TYPED[@]}" dark aura.type.cover:1 "aura.type.font~system:serif"
+  shot AuraSettings typed-own "${TYPED[@]}" dark "import=$FONTS/Comic Sans MS.ttf,$FONTS/Comic Sans MS Bold.ttf,$ROOT/version.txt" "aura.type.font~family:Comic Sans MS"
+  shot AuraSettings typed-squeezed "${TYPED[@]}" dark "aura.type.font~family:Georgia" aura.type.font.natural:0 aura.type.font.weight:3
+  shot AuraSettings poster "${POSTER[@]}" dark
+  shot AuraSettings poster-cover "${POSTER[@]}" light aura.poster.color:3 scroll=180
+  shot AuraSettings poster-own "${POSTER[@]}" dark aura.poster.color:3 "import=$FONTS/Comic Sans MS Bold.ttf" "aura.poster.font~family:Comic Sans MS"
+  shot AuraSettings poster-natural "${POSTER[@]}" dark aura.poster.font.natural:1 "aura.poster.font~family:Snell Roundhand"
+  shot AuraSettings fonts "${TYPED[@]}" light "then=Шрифт" "import=$FONTS/Comic Sans MS.ttf,$FONTS/Herculanum.ttf" "aura.type.font~family:Comic Sans MS"
+  shot AuraSettings fonts-phone "${TYPED[@]}" dark "then=Шрифт" scroll=700
+  shot AuraSettings lock AULockScreenPage light
+  shot AuraSettings search menu dark search=плакат
+  unset WAIT
 elif [ "$WHAT" != pages ]; then
   make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
   shot AuraSettings settings-warm menu dark
@@ -96,8 +118,8 @@ elif [ "$WHAT" != pages ]; then
   shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
   shot AuraSettings lock-lines AULockScreenPage dark spotifyglass.lockscreen.artwork:4 scroll=200
   shot AuraSettings lock-blur AULockScreenPage light aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500
-  shot AuraSettings lyrics-typed SGLyricsSettingsPage light aura.poster.on:0 "row=Настроить машинку"
-  shot AuraSettings lyrics-poster SGLyricsSettingsPage dark aura.poster.on:1 "row=Настроить плакат"
+  shot AuraSettings lyrics-typed SGLyricsSettingsPage light aura.poster.on:0 "row=Шрифт, цвет и движение"
+  shot AuraSettings lyrics-poster SGLyricsSettingsPage dark aura.poster.on:1 "row=Шрифт, цвет и размер"
   shot AuraSettings lyrics-lines SGLyricsSettingsPage light aura.type.on:0
   shot AuraSettings timing AULyricTimingPage light
   shot AuraSettings models AUModelsPage dark

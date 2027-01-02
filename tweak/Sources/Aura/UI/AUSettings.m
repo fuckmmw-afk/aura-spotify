@@ -475,7 +475,7 @@ static void setLock(NSInteger ground, NSInteger words, BOOL clipFirst) {
 NSString *AULockSummary(void) {
     if (!SGRedesignedUIStored()) return nil;
     NSInteger words = lockWords();
-    if (words) return words == 1 ? @"Машинка" : @"Строками";
+    if (words) return words == 1 ? @"По буквам" : @"Строками";
     return @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"][(NSUInteger)lockGround()];
 }
 
@@ -517,7 +517,7 @@ UIViewController *AULockScreenPage(void) {
                              ^UIView *(NSUInteger index, CGSize size) { return lockGroundPicture(index, size); }, ^NSInteger { return lockGround(); }, ^(NSInteger index) {
         set(index, 0, lockClipFirst());
     }));
-    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"Печатная машинка", @"Строками"], CGSizeMake(66, 122),
+    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"По буквам", @"Строками"], CGSizeMake(66, 122),
                                  ^UIView *(NSUInteger index, CGSize size) { return lockWordsPicture(index, size); }, ^NSInteger { return lockWords(); }, ^(NSInteger index) {
         NSInteger ground = lockGround();
         BOOL clip = lockClipFirst();
@@ -538,7 +538,7 @@ UIViewController *AULockScreenPage(void) {
                           linkTo(@"Облёт и низ экрана", @"Орбита камеры, размытие, тень", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPageAt(AUTuneTabLock); }));
     NSMutableArray *sections = [NSMutableArray arrayWithArray:@[
         AUSection(nil, @[grounds, clip, tune, SGMotionDownloadsRow()], @"Видео — это Canvas трека или анимированная обложка Apple Music."),
-        AUSection(nil, text, @"Текст занимает весь экран блокировки. В лёгком режиме машинка не печатает."),
+        AUSection(nil, text, @"Текст занимает весь экран блокировки. В лёгком режиме текст по буквам не появляется."),
     ]];
     [sections addObjectsFromArray:lockCardSection()];
     return demoPage(@"Обложка и текст", demo, 236, sections);
@@ -570,7 +570,7 @@ UIViewController *AUModelsPage(void) {
 }
 
 UIViewController *AUDiagnosticsPage(void) {
-    SGModRow *lite = AURowOption(@"Лёгкий режим", [NSString stringWithFormat:@"Пока Spotify в фоне — ни моделей, ни 3D-облёта, ни машинки на экране блокировки. Сам включается на телефонах меньше 6 ГБ, здесь %.1f ГБ", NSProcessInfo.processInfo.physicalMemory / 1e9], AUKeyLite);
+    SGModRow *lite = AURowOption(@"Лёгкий режим", [NSString stringWithFormat:@"Пока Spotify в фоне — ни моделей, ни 3D-облёта, ни текста по буквам на экране блокировки. Сам включается на телефонах меньше 6 ГБ, здесь %.1f ГБ", NSProcessInfo.processInfo.physicalMemory / 1e9], AUKeyLite);
     SGModRow *thermal = AURowOption(@"Пауза при перегреве", @"На горячем телефоне остаётся только палитра", AUKeyThermalPause);
     thermal.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:AUThrottleDidChangeNotification object:nil];

@@ -129,6 +129,22 @@ static void run(NSURL *folder) {
     }
 }
 
+// The same line in another font and weight: drawn off the main queue as well, words in it, and not the first font's picture.
+static void runFont(NSURL *folder) {
+    NSArray<SGKaraokeLine *> *lines = SGKaraokeEstimatedLines(@[@1000, @4000], @[@"Мой город это бетон", @""]);
+    [NSUserDefaults.standardUserDefaults setObject:@"system:serif" forKey:AUKeyTypeLyricsFont];
+    AUTypeLyricsReread();
+    NSURL *file = [folder URLByAppendingPathComponent:@"serif.mp4"];
+    CHECK(AUTypeLockTestClip(file, [folder URLByAppendingPathComponent:@"background-still.mp4"], YES, lines, 0), "serif written");
+    AVAssetImageGenerator *frames = [AVAssetImageGenerator assetImageGeneratorWithAsset:[AVURLAsset URLAssetWithURL:file options:nil]];
+    CGImageRef image = [frames copyCGImageAtTime:CMTimeMakeWithSeconds(2.2, 600) actualTime:NULL error:nil];
+    CHECK(image != NULL, "serif has a frame");
+    if (image) [UIImagePNGRepresentation([UIImage imageWithCGImage:image]) writeToURL:[folder URLByAppendingPathComponent:@"serif.png"] atomically:NO];
+    CGImageRelease(image);
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:AUKeyTypeLyricsFont];
+    AUTypeLyricsReread();
+}
+
 @interface SGRHarnessDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -142,6 +158,7 @@ static void run(NSURL *folder) {
         NSURL *folder = [documents URLByAppendingPathComponent:@"clips" isDirectory:YES];
         [NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
         run(folder);
+        runFont(folder);
         printf("lock-type: %s\n", failures ? "FAILED" : "all passed");
         fflush(stdout);
         exit(failures ? 1 : 0);

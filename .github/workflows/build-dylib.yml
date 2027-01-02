@@ -16,7 +16,7 @@ on:
       pages:
         description: "Which of them"
         type: choice
-        options: [all, pages, settings, quick]
+        options: [all, pages, settings, quick, lyrics]
         default: all
       lock_clips:
         description: "The lock screen's lyrics clips, drawn in the simulator and checked"
@@ -59,6 +59,8 @@ jobs:
             clang -std=c11 -Wall -Werror "harness/ear/$test.c" tweak/Sources/Aura/Features/AUWordFit.c -lm -o "$RUNNER_TEMP/$test"
             "$RUNNER_TEMP/$test"
           done
+          clang -std=c11 -Wall -Werror harness/ear/ink.c tweak/Sources/Aura/Features/AUInk.c -lm -o "$RUNNER_TEMP/ink"
+          "$RUNNER_TEMP/ink"
 
       - name: Check the rooms around the cover
         run: bash harness/rooms/run.sh ${{ inputs.screenshots && 'rooms' || '' }}

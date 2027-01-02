@@ -1,5 +1,5 @@
 // Aura's settings in the simulator with the whole tweak loaded: a page by its factory's name, as the menu opens it.
-//   settings <factory|menu|whatsnew> [dark] [tab=N] [row=Title] [scroll=Y] [search=words] [key:number ...]
+//   settings <factory|menu|whatsnew> [dark] [tab=N] [row=Title [then=Title]] [import=font,font] [scroll=Y] [search=words] [key:number ...] [key~string ...]
 #import <UIKit/UIKit.h>
 #import <dlfcn.h>
 
@@ -44,6 +44,16 @@ static void after(double seconds, void (^then)(void)) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), then);
 }
 
+static void importFonts(void) {
+    NSMutableArray<NSURL *> *files = [NSMutableArray array];
+    for (NSString *path in [word(@"import") componentsSeparatedByString:@","]) [files addObject:[NSURL fileURLWithPath:path]];
+    NSArray *(*import)(NSArray *, NSUInteger *) = (NSArray *(*)(NSArray *, NSUInteger *))dlsym(RTLD_DEFAULT, "AULyricFontImport");
+    if (!files.count || !import) return;
+    NSUInteger refused = 0;
+    NSArray *brought = import(files, &refused);
+    NSLog(@"fonts imported: %@, %lu refused", [brought componentsJoinedByString:@", "], (unsigned long)refused);
+}
+
 @implementation SGRHarnessDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -61,8 +71,12 @@ static void after(double seconds, void (^then)(void)) {
             if (!made) { NSLog(@"no page %@", name); return; }
             NSString *tab = word(@"tab"), *title = word(@"row");
             UIViewController *page = tab ? ((UIViewController *(*)(NSInteger))made)(tab.integerValue) : ((UIViewController *(*)(void))made)();
-            if (title) for (NSObject *section in page.settingsSections) for (NSObject *row in section.rows) {
-                if ([row.title isEqualToString:title] && row.page) page = row.page();
+            importFonts();
+            for (NSString *each in @[title ?: @"", word(@"then") ?: @""]) {
+                UIViewController *from = page;
+                if (each.length) for (NSObject *section in from.settingsSections) for (NSObject *row in section.rows) {
+                    if ([row.title isEqualToString:each] && row.page) page = row.page();
+                }
             }
             [nav pushViewController:page animated:NO];
         }
@@ -89,7 +103,9 @@ __attribute__((constructor(102))) static void settings(void) {
     [store setInteger:[words containsObject:@"dark"] ? 2 : 1 forKey:@"spotifyglass.redesign.music.theme"];
     for (NSString *each in words) {
         NSArray<NSString *> *pair = [each componentsSeparatedByString:@":"];
-        if (pair.count == 2) [store setObject:@(pair[1].doubleValue) forKey:pair[0]];
+        NSArray<NSString *> *text = [each componentsSeparatedByString:@"~"];
+        if (text.count == 2) [store setObject:text[1] forKey:text[0]];
+        else if (pair.count == 2) [store setObject:@(pair[1].doubleValue) forKey:pair[0]];
     }
 }
 

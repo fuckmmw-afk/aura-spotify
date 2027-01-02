@@ -7,6 +7,7 @@
 #import "Aura/Core/AUTune.h"
 #import "Aura/Core/AUHost.h"
 #import "Aura/Core/AULite.h"
+#import "Aura/UI/AUTypeLyrics.h"
 
 NSNotificationName const AUArtworkDidChangeNotification = @"AUArtworkDidChangeNotification";
 
@@ -194,7 +195,7 @@ static const uint64_t kCacheLimit = 150ull * 1024 * 1024;
         throttled = YES;
         wantUpscale = NO;
     }
-    BOOL needPalette = wantTheme && !artwork.palette;
+    BOOL needPalette = (wantTheme || AUTypeLyricsWantCoverColor()) && !artwork.palette;
     BOOL needSource = !artwork.source || (wantUpscale && !throttled && !artwork.upscaleChecked) || (!wantUpscale && artwork.upscaled);
     BOOL needDepth = (wantDepth || wantScene) && !artwork.depth && !throttled;
     BOOL needScene = wantScene && !throttled

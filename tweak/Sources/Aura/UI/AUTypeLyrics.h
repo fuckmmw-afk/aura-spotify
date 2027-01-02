@@ -1,5 +1,5 @@
 // Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
-// «Печатная машинка»: Taurus's lyrics as a lyric video types them. Only the line being sung, in SF Pro (narrowed,
+// «По буквам», the typewriter: Taurus's lyrics as a lyric video types them. Only the line being sung, in SF Pro (narrowed,
 // near white, tinted and glowing in the cover's colour), typed letter by letter in time with the voice behind a thin
 // cursor; each new letter comes in blurred and smeared and settles. The text is justified across the width and set as
 // big as fits a box: as it grows it wraps and shrinks, the letters snap to their new places with a little overshoot,
@@ -44,14 +44,23 @@ NS_ASSUME_NONNULL_BEGIN
 #define AUKeyTypeLyricsLearn @"aura.type.learn"      // hear and remember in the background; on until switched off
 #define AUKeyTypeLyricsSensitivity @"aura.type.sens" // ×0.5…2
 #define AUKeyTypeLyricsOffset @"aura.type.offset"    // ms added to what is heard
+#define AUKeyTypeLyricsFont @"aura.type.font"        // a choice of Features/AULyricFonts; San Francisco unset
+#define AUKeyTypeLyricsWeight @"aura.type.font.weight"   // 0 thin … 3 black, 2 unset
+#define AUKeyTypeLyricsNatural @"aura.type.font.natural" // another font keeps its own proportions; on until switched off
+#define AUKeyTypeLyricsAuto @"aura.type.cover"       // «Цвет под обложку»: the letters in a colour of the cover's; off
+#define AUKeyTypeLyricsVivid @"aura.type.cover.vivid"    // 0 near white … 1 as colourful as stays readable
 #define AUKeyTypeLyricsFPS @"aura.type.fps"          // the animation's frame rate: index of 24 / 30 / 60 / 120, 60 unset
 
-// «Плакат»: a word at a time, tall, in the middle; off until switched on, and before the typewriter when it is.
+// «По одному слову», the poster: a word at a time, tall, in the middle; off until switched on, and before the typewriter when it is.
 #define AUKeyPoster @"aura.poster.on"
 #define AUKeyPosterBuild @"aura.poster.build"
 #define AUKeyPosterInvert @"aura.poster.invert"
 #define AUKeyPosterBlack @"aura.poster.black"
-#define AUKeyPosterColor @"aura.poster.color"
+#define AUKeyPosterColor @"aura.poster.color"        // 0 red, 1 white, 2 pink, 3 the cover's
+#define AUKeyPosterVivid @"aura.poster.cover.vivid"
+#define AUKeyPosterFont @"aura.poster.font"
+#define AUKeyPosterWeight @"aura.poster.font.weight" // 3 unset
+#define AUKeyPosterNatural @"aura.poster.font.natural"   // not stretched up; off until switched on
 #define AUKeyPosterHeight @"aura.poster.height"
 #define AUKeyPosterWidth @"aura.poster.width"
 #define AUKeyPosterLift @"aura.poster.lift"
@@ -77,6 +86,9 @@ void AUTypeLyricsReread(void);
 NSString *AUTypeLyricsHeard(void);
 NSUInteger AUTypeLyricsRemembered(void);
 void AUTypeLyricsForget(void);
+
+// Whether either style takes its colour from the cover: the pipeline works out the palette then, theme or not.
+BOOL AUTypeLyricsWantCoverColor(void);
 
 // The typeface itself, at a size, narrowed as the lyrics set it.
 CTFontRef _Nullable AUTypeFont(CGFloat size) CF_RETURNS_NOT_RETAINED;

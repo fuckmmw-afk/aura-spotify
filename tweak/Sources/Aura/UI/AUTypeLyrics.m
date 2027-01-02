@@ -11,6 +11,8 @@
 #import <Accelerate/Accelerate.h>
 #import "Aura/Core/AUCore.h"
 #import "Aura/Core/AUHost.h"
+#import "Aura/Features/AUInk.h"
+#import "Aura/Features/AULyricFonts.h"
 #import "Aura/Features/AUPalette.h"
 #import "Aura/Features/AUPipeline.h"
 #import "Aura/Features/AUVoice.h"
@@ -42,7 +44,11 @@ typedef struct {
     BOOL poster, posterBuild, posterBlack, posterInvert;
     NSInteger posterColor;
     NSUInteger posterRevision;
-    double posterHeight, posterWidth, posterLift;
+    double posterHeight, posterWidth, posterLift, posterVivid;
+    BOOL posterNatural;
+    NSInteger posterFont, font;   // AULyricFontHandle, 0 the one the style came with
+    BOOL cover;                   // «Цвет под обложку»
+    double vivid;
     NSInteger fps;
     double stretch, block;
     double size, glow, tint, motion, lens, snap, gaps, speed, appear, width, pitch, lift, hold, sensitivity, offset;
@@ -53,6 +59,17 @@ static CFTimeInterval gSetRead;
 static double clampNumber(NSString *key, double fallback, double low, double high) {
     double value = AUNumber(key, fallback);
     return isfinite(value) ? MIN(high, MAX(low, value)) : fallback;
+}
+
+static NSString *fontChoice(NSString *key) {
+    NSString *choice = [NSUserDefaults.standardUserDefaults stringForKey:key];
+    return choice.length ? choice : nil;
+}
+
+// 0 for the font and weight the style came with, which is drawn as it always was.
+static NSInteger fontHandle(NSString *choice, NSString *weightKey, NSInteger usual) {
+    NSInteger weight = AUInteger(weightKey, usual);
+    return !choice && weight == usual ? 0 : AULyricFontHandle(choice, weight);
 }
 
 static const AUTSettings *settings(void) {
@@ -71,9 +88,13 @@ static const AUTSettings *settings(void) {
         gSet.posterHeight = clampNumber(AUKeyPosterHeight, 0.30, 0.12, 0.50);
         gSet.posterWidth = clampNumber(AUKeyPosterWidth, 0.24, 0.12, 0.70);
         gSet.posterLift = clampNumber(AUKeyPosterLift, 0, -0.18, 0.18);
+        gSet.posterVivid = clampNumber(AUKeyPosterVivid, 0.85, 0, 1);
+        gSet.posterFont = fontHandle(fontChoice(AUKeyPosterFont), AUKeyPosterWeight, 3);
+        gSet.posterNatural = AUFlag(AUKeyPosterNatural);
         if (old.posterBuild != gSet.posterBuild || old.posterInvert != gSet.posterInvert ||
             old.posterBlack != gSet.posterBlack || old.posterColor != gSet.posterColor ||
             old.posterHeight != gSet.posterHeight || old.posterWidth != gSet.posterWidth ||
+            old.posterVivid != gSet.posterVivid || old.posterFont != gSet.posterFont || old.posterNatural != gSet.posterNatural ||
             old.posterLift != gSet.posterLift) gSet.posterRevision++;
     }
     gSet.cursor = AUEnabled(AUKeyTypeLyricsCursor);
@@ -95,6 +116,11 @@ static const AUTSettings *settings(void) {
     gSet.speed = clampNumber(AUKeyTypeLyricsSpeed, 60, 15, 150);
     gSet.appear = clampNumber(AUKeyTypeLyricsAppear, 0.11, 0, 0.4);
     gSet.width = clampNumber(AUKeyTypeLyricsWidth, 0.80, 0.6, 1.0);
+    NSString *choice = fontChoice(AUKeyTypeLyricsFont);
+    gSet.font = fontHandle(choice, AUKeyTypeLyricsWeight, 2);
+    if (choice && AUEnabled(AUKeyTypeLyricsNatural)) gSet.width = gSet.stretch = 1;
+    gSet.cover = AUFlag(AUKeyTypeLyricsAuto);
+    gSet.vivid = clampNumber(AUKeyTypeLyricsVivid, 0.85, 0, 1);
     gSet.pitch = clampNumber(AUKeyTypeLyricsPitch, 0.95, 0.8, 1.3);
     gSet.lift = clampNumber(AUKeyTypeLyricsLift, 0, -0.3, 0.3);
     gSet.hold = clampNumber(AUKeyTypeLyricsHold, 2.5, 0.5, 15);
@@ -107,7 +133,7 @@ static const AUTSettings *settings(void) {
 #pragma mark - the typeface
 
 // Thread safe: the lock screen's clips are drawn off the main queue.
-static CTFontRef typeFont(CGFloat size, double width) {
+static CTFontRef typeFont(CGFloat size, double width, NSInteger handle) {
     static NSMutableDictionary<NSString *, id> *fonts;
     static NSObject *lock;
     static dispatch_once_t once;
@@ -116,16 +142,19 @@ static CTFontRef typeFont(CGFloat size, double width) {
         lock = [NSObject new];
     });
     size = MAX(4, round(size * 4) / 4);
-    NSString *key = [NSString stringWithFormat:@"%.2f|%.3f", size, width];
+    NSString *key = [NSString stringWithFormat:@"%.2f|%.3f|%ld", size, width, (long)handle];
     @synchronized (lock) {
         id kept = fonts[key];
         if (kept) return (__bridge CTFontRef)kept;
         if (fonts.count > 160) [fonts removeAllObjects];
         CGAffineTransform narrow = CGAffineTransformMakeScale(width, 1);
-        CTFontRef system = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, NULL);
-        if (!system) return NULL;
-        CTFontRef font = CTFontCreateCopyWithAttributes(system, size, &narrow, NULL);
-        CFRelease(system);
+        CTFontRef font = AULyricFontCreate(handle, size, &narrow, YES);
+        if (!font) {
+            CTFontRef system = CTFontCreateUIFontForLanguage(kCTFontUIFontEmphasizedSystem, size, NULL);
+            if (!system) return NULL;
+            font = CTFontCreateCopyWithAttributes(system, size, &narrow, NULL);
+            CFRelease(system);
+        }
         if (!font) return NULL;
         fonts[key] = (__bridge_transfer id)font;
         return font;
@@ -133,7 +162,7 @@ static CTFontRef typeFont(CGFloat size, double width) {
 }
 
 CTFontRef AUTypeFont(CGFloat size) {
-    return typeFont(size, settings()->width);
+    return typeFont(size, settings()->width, settings()->font);
 }
 
 #pragma mark - Taurus, read
@@ -803,7 +832,7 @@ static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, c
     NSUInteger count = MIN(line.units.count, (NSUInteger)512);
     NSUInteger revealed = 0;
     while (revealed < count && times[revealed] <= clock) revealed++;
-    double signature = _set.size * 7 + _set.width * 13 + _set.pitch * 17 + _set.lift * 19 + _set.stretch * 23 + _set.block * 29 + _set.motion * 31 + _set.lens * 37;
+    double signature = _set.size * 7 + _set.width * 13 + _set.pitch * 17 + _set.lift * 19 + _set.stretch * 23 + _set.block * 29 + _set.motion * 31 + _set.lens * 37 + _set.font * 1009;
     BOOL relayout = !CGRectEqualToRect(_laidFor, _bounds) || signature != _laidSettings;
     if (revealed != _revealed || relayout) {
         NSUInteger added = revealed > _revealed ? revealed - _revealed : 0;
@@ -941,16 +970,23 @@ static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, c
     return CGPointMake(_side + em * (glyph.base + glyph.slot * gap), _boxTop + glyph.row * _set.pitch * em);
 }
 
+// The letters are drawn one by one, so a font of the user's own may not run two into one (fi).
+- (NSDictionary *)attributesOf:(CTFontRef)font {
+    NSMutableDictionary *attributes = [@{(id)kCTFontAttributeName: (__bridge id)font, (id)kCTForegroundColorFromContextAttributeName: @YES} mutableCopy];
+    if (_set.font) attributes[(id)kCTLigatureAttributeName] = @0;
+    return attributes;
+}
+
 // A word's letters' offsets and its width at 100 pt, with the font's kerning.
 - (NSArray *)measure:(NSString *)word units:(NSUInteger)units {
     NSArray *kept = _measures[word];
     if (kept) return kept;
     if (_measures.count > 512) [_measures removeAllObjects];
-    CTFontRef font = typeFont(kMeasureEm, [self letterWidth]);
+    CTFontRef font = typeFont(kMeasureEm, [self letterWidth], _set.font);
     NSMutableArray<NSNumber *> *offsets = [NSMutableArray arrayWithCapacity:units];
     CGFloat width = 0;
     if (font) {
-        NSAttributedString *string = [[NSAttributedString alloc] initWithString:word attributes:@{(id)kCTFontAttributeName: (__bridge id)font}];
+        NSAttributedString *string = [[NSAttributedString alloc] initWithString:word attributes:[self attributesOf:font]];
         CTLineRef ctLine = CTLineCreateWithAttributedString((CFAttributedStringRef)string);
         [word enumerateSubstringsInRange:NSMakeRange(0, word.length) options:NSStringEnumerationByComposedCharacterSequences
                               usingBlock:^(NSString *unit, NSRange range, NSRange enclosing, BOOL *stop) {
@@ -987,16 +1023,19 @@ static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, c
 
 // The letter's picture: its colour, the glow drawn in, room around it for the glow.
 - (id)imageFor:(NSString *)text em:(CGFloat)em {
-    NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@", text, em, [self letterWidth], _scale, _colorKey];
+    NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@|%ld", text, em, [self letterWidth], _scale, _colorKey, (long)_set.font];
     id kept = [_images objectForKey:key];
     if (kept) return kept;
-    CTFontRef font = typeFont(em, [self letterWidth]);
+    CTFontRef font = typeFont(em, [self letterWidth], _set.font);
     if (!font) return NULL;
-    NSDictionary *attributes = @{(id)kCTFontAttributeName: (__bridge id)font, (id)kCTForegroundColorFromContextAttributeName: @YES};
-    NSAttributedString *string = [[NSAttributedString alloc] initWithString:text attributes:attributes];
+    NSAttributedString *string = [[NSAttributedString alloc] initWithString:text attributes:[self attributesOf:font]];
     CTLineRef ctLine = CTLineCreateWithAttributedString((CFAttributedStringRef)string);
     CGFloat ascent = 0;
     CGFloat advance = CTLineGetTypographicBounds(ctLine, &ascent, NULL, NULL);
+    // Another font's line is taller or lower, and a letter it lacks comes from a third: all of them stand on San
+    // Francisco's line, which the page is laid out by.
+    CTFontRef usual = _set.font ? typeFont(em, [self letterWidth], 0) : NULL;
+    if (usual) ascent = CTFontGetAscent(usual);
     CGFloat pad = ceil(em * 0.3);
     CGSize size = CGSizeMake(ceil(advance + 2 * pad), ceil(em * 1.25 + 2 * pad));
     size_t width = (size_t)ceil(size.width * _scale), height = (size_t)ceil(size.height * _scale);
@@ -1025,7 +1064,7 @@ static void typeTimes(AUTLine *line, AUTLine *next, NSArray<NSNumber *> *hits, c
 
 // For the clips, where no filter is drawn: the letter blurred in a picture of its own, at one of three strengths.
 - (id)blurredFor:(NSString *)text em:(CGFloat)em level:(int)level {
-    NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@|b%d", text, em, [self letterWidth], _scale, _colorKey, level];
+    NSString *key = [NSString stringWithFormat:@"%@|%.1f|%.3f|%.2f|%@|%ld|b%d", text, em, [self letterWidth], _scale, _colorKey, (long)_set.font, level];
     id kept = [_images objectForKey:key];
     if (kept) return kept;
     __attribute__((objc_precise_lifetime)) id original = [self imageFor:text em:em];
@@ -1224,9 +1263,38 @@ static CGPoint lens(CGPoint point, CGPoint centre, double radius, double k, doub
 
 @end
 
-// The cover's colour, lifted to a light tint: the letters a breath of it, the glow more. Main queue.
-static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, NSString **key) {
+static UIColor *colorOf(AUInk ink) {
+    return [UIColor colorWithRed:ink.r green:ink.g blue:ink.b alpha:1];
+}
+
+// «Цвет под обложку»: a colour of the cover's that reads on `ground`, or on the cover's own main colour without one. The
+// settings' preview with nothing playing shows one of its own. Main queue.
+static AUInk coverInk(AUPalette *palette, BOOL sample, const AUInk *ground, double vivid, AUInk *glow) {
+    AUInk colors[16] = {{0.16f, 0.11f, 0.20f}, {0.95f, 0.45f, 0.60f}};
+    float weights[16] = {0.7f, 0.3f};
+    int count = sample ? 2 : 0;
+    if (palette) {
+        count = (int)MIN((NSUInteger)16, palette.colors.count);
+        for (int i = 0; i < count; i++) {
+            AURGB c = {0, 0, 0};
+            [palette.colors[(NSUInteger)i] getValue:&c size:sizeof(c)];
+            colors[i] = (AUInk){c.r, c.g, c.b};
+            weights[i] = palette.weights[(NSUInteger)i].floatValue;
+        }
+    }
+    return AUInkPick(colors, weights, count, ground ? *ground : colors[0], vivid, glow);
+}
+
+// The cover's colour, lifted to a light tint: the letters a breath of it, the glow more; or the letters in it. Main queue.
+static void coverColors(const AUTSettings *set, BOOL sample, UIColor **text, UIColor **glow, NSString **key) {
     AUPalette *palette = AUPipeline.shared.current.palette;
+    if (set->cover) {
+        *key = [NSString stringWithFormat:@"%p|cover|%.2f|%.2f|%d", (__bridge void *)palette, set->vivid, set->glow, sample];
+        AUInk around, ink = coverInk(palette, sample, NULL, set->vivid, &around);
+        *text = colorOf(ink);
+        *glow = colorOf(around);
+        return;
+    }
     *key = [NSString stringWithFormat:@"%p|%.2f|%.2f", (__bridge void *)palette, set->tint, set->glow];
     *text = *glow = UIColor.whiteColor;
     if (palette && !palette.gray && set->tint > 0.01) {
@@ -1245,6 +1313,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
 // Poster lyrics. Word order and timing come from the same parsed units
 // as the typewriter, including joined syllables, the live source and seeks.
 @interface AUTPosterView : UIView
+@property (nonatomic) BOOL sample;   // the settings' preview
 - (void)showLine:(AUTLine *)line at:(double)clock times:(const double *)times settings:(const AUTSettings *)style;
 @end
 
@@ -1256,6 +1325,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     CGSize _size;
     NSUInteger _revision;
     BOOL _inverse;
+    AUPalette *_palette;   // the cover the ink is from
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -1291,9 +1361,11 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     if (style->posterBuild) end = shown;
     CGSize size = self.bounds.size;
     NSUInteger revision = style->posterRevision * 2 + wide;
-    if (_shown == line && _start == start && _end == end && _inverse == inverse &&
+    AUPalette *palette = style->posterColor == 3 ? AUPipeline.shared.current.palette : nil;
+    if (_shown == line && _start == start && _end == end && _inverse == inverse && _palette == palette &&
         CGSizeEqualToSize(_size, size) && _revision == revision) return;
     _shown = line;
+    _palette = palette;
     _start = start;
     _end = end;
     _inverse = inverse;
@@ -1303,6 +1375,10 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     for (NSUInteger i = start; i < end; i++) [text appendString:line.units[i].text];
     UIColor *red = [UIColor colorWithRed:0.79 green:0.045 blue:0.085 alpha:1];
     UIColor *ink = style->posterColor == 1 ? UIColor.whiteColor : style->posterColor == 2 ? UIColor.systemPinkColor : red;
+    if (style->posterColor == 3) {
+        const AUInk black = {0, 0, 0};
+        ink = colorOf(coverInk(palette, self.sample, style->posterBlack ? &black : NULL, style->posterVivid, NULL));
+    }
     self.backgroundColor = style->posterBlack ? UIColor.blackColor : UIColor.clearColor;
     _band.backgroundColor = ink;
     _band.hidden = !inverse;
@@ -1311,13 +1387,21 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     CGFloat cap = MIN(size.width * style->posterHeight, size.height * 0.60);
     CGFloat cy = size.height * (0.5 - style->posterLift);
     _band.frame = CGRectMake(0, cy - cap * 1.1, size.width, cap * 2.2);
-    UIFont *font = [UIFont systemFontOfSize:100 weight:UIFontWeightBlack];
+    UIFont *own = CFBridgingRelease(AULyricFontCreate(style->posterFont, 100, NULL, NO));
+    UIFont *font = own ?: [UIFont systemFontOfSize:100 weight:UIFontWeightBlack];
     _word.font = font;
     CGSize natural = [_word sizeThatFits:CGSizeMake(CGFLOAT_MAX, CGFLOAT_MAX)];
     CGFloat sy = cap / MAX(1, font.capHeight);
     CGFloat sx = MIN(sy * (wide ? 0.94 : style->posterWidth), size.width * 0.97 / MAX(1, natural.width + 4));
-    _word.bounds = CGRectMake(0, 0, ceil(natural.width) + 4, ceil(font.lineHeight) + 4);
-    _word.center = CGPointMake(size.width / 2, cy);
+    if (style->posterNatural) {
+        sy = MIN(sy, size.width * 0.94 / MAX(1, natural.width + 4));
+        sx = sy;
+    }
+    // Another font's letters reach out of its line, and its capitals are not in the line's middle.
+    CGFloat room = own ? 60 : 0;
+    CGFloat lower = own ? (font.ascender - font.capHeight / 2 - (font.ascender - font.descender) / 2) * sy : 0;
+    _word.bounds = CGRectMake(0, 0, ceil(natural.width) + 4 + room, ceil(font.lineHeight) + 4 + room);
+    _word.center = CGPointMake(size.width / 2, cy - lower);
     _word.transform = CGAffineTransformMakeScale(sx, sy);
 }
 @end
@@ -1546,6 +1630,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
         }
         if (!_engine.page.hidden) _engine.page.hidden = YES;
         if (!CGRectEqualToRect(_poster.frame, self.bounds)) _poster.frame = self.bounds;
+        _poster.sample = sample;
         [_poster showLine:line at:clock times:_times settings:set];
         return;
     }
@@ -1553,7 +1638,7 @@ static void coverColors(const AUTSettings *set, UIColor **text, UIColor **glow, 
     if (_engine.page.hidden) _engine.page.hidden = NO;
     UIColor *text, *glow;
     NSString *colorKey;
-    coverColors(set, &text, &glow, &colorKey);
+    coverColors(set, sample, &text, &glow, &colorKey);
     [_engine setTextColor:text glow:glow key:colorKey];
     [_engine useSettings:set];
     UIEdgeInsets insets = UIEdgeInsetsZero;
@@ -1643,6 +1728,10 @@ void AUTypeLyricsStart(void) {
 #pragma mark - settings
 
 void AUTypeLyricsReread(void) { gSetRead = 0; }
+
+BOOL AUTypeLyricsWantCoverColor(void) {
+    return AUFlag(AUKeyTypeLyricsAuto) || AUInteger(AUKeyPosterColor, 0) == 3;
+}
 
 NSString *AUTypeLyricsHeard(void) {
     return [NSString stringWithFormat:@"%llu слогов · %@", AUVoiceOnsetCount(), AUVoiceHearing() ? @"слушает" : AUVoiceInstalled() ? @"тишина" : @"звук не подключён"];
@@ -2082,10 +2171,10 @@ static void releaseLock(void) {
 
 static NSString *lockLook(AUTLockPlan *plan) {
     AUTSettings s = plan.set;
-    return AUSHA1([NSString stringWithFormat:@"%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.0f|%d|%@|%@|%.0fx%.0f|%@",
+    return AUSHA1([NSString stringWithFormat:@"%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.2f|%.0f|%d|%@|%@|%.0fx%.0f|%@|%@",
                    s.stretch, s.block, s.size, s.width, s.pitch, s.lift, s.glow, s.motion, s.lens, s.snap, s.gaps, s.appear, s.hold, s.speed, s.cursor,
                    plan.colorKey, plan.background.lastPathComponent, plan.size.width, plan.size.height,
-                   [plan.hits componentsJoinedByString:@","] ?: @"-"]);
+                   [plan.hits componentsJoinedByString:@","] ?: @"-", AULyricFontIdentity(s.font)]);
 }
 
 static void lockTick(void) {
@@ -2151,7 +2240,7 @@ static void lockTick(void) {
             p.set = lockSet;
             UIColor *text, *glow;
             NSString *colorKey;
-            coverColors(set, &text, &glow, &colorKey);
+            coverColors(set, NO, &text, &glow, &colorKey);
             p.text = text;
             p.glow = glow;
             p.colorKey = colorKey;
