@@ -852,8 +852,8 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
         row.translatesAutoresizingMaskIntoConstraints = NO;
         [cell.contentView addSubview:row];
         [NSLayoutConstraint activateConstraints:@[
-            [row.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor],
-            [row.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor],
+            [row.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:SGRowEdge],
+            [row.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-SGRowEdge],
             [row.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor],
             [row.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor],
         ]];
@@ -942,8 +942,8 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
             cell.accessibilityTraits = UIAccessibilityTraitButton;
             break;
         default:
-            SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, @"rectangle.split.2x1");
-            cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+            SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, nil);
+            cell.accessoryView = SGChevronView();
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
     }

@@ -17,8 +17,7 @@ SGLockArtwork SGLockScreenArtwork(void) {
 }
 
 SGModRow *SGLockScreenLyricsStyleRow(void) {
-    return SGChoiceRow(@"Lyrics style", @"Still draws each line once; Animated breathes the cover behind it. "
-                                        @"With moving artwork, for songs that have none",
+    return SGChoiceRow(@"Обложка за строкой", @"У песен без живой обложки",
                        SGKeyLockScreenLyricsStyle, @[@"Still", @"Animated"], 0);
 }
 

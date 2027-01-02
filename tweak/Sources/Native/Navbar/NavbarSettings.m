@@ -244,7 +244,7 @@ typedef NS_ENUM(NSInteger, SGNavbarSection) {
             break;
         case SGNavbarSectionSplit:
             SGFillCell(cell, SGL(@"Split tabs"), SGL(@"Place chosen tabs apart on the right"), nil, @"rectangle.split.2x1");
-            cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+            cell.accessoryView = SGChevronView();
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
         default:

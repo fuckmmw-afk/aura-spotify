@@ -136,6 +136,7 @@ if [ "$WHAT" = all ] || [ "$WHAT" = details ]; then
   shot AuraSettings lyrics-foot SGLyricsSettingsPage light scroll=500
   shot AuraSettings lyrics-display SGLyricsSettingsPage light row=Display
   shot AuraSettings lyrics-translate SGLyricsSettingsPage light row=Translation
+  shot AuraSettings lyrics-ai SGLyricsSettingsPage light row=Translation "then=ИИ-переводчик"
   shot AuraSettings lyrics-sources SGLyricsSettingsPage dark row=Sources
   shot AuraSettings gestures SGGesturesSettingsPage light
   shot AuraSettings haptics SGVibrationsSettingsPage light

@@ -1606,9 +1606,9 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
 
     NSArray<NSNumber *> *timeoutSeconds = @[@30, @60, @90, @(kDefaultAITimeout), @180, @240, @300];
     NSMutableArray<NSString *> *timeouts = [NSMutableArray array];
-    for (NSNumber *seconds in timeoutSeconds) [timeouts addObject:[NSString stringWithFormat:@"%@ s", seconds]];
+    for (NSNumber *seconds in timeoutSeconds) [timeouts addObject:[NSString stringWithFormat:@"%@ с", seconds]];
     SGModRow *timeout = SGMenuRow(@"Timeout", timeouts, ^NSString *{
-        return [NSString stringWithFormat:@"%ld s", (long)aiTimeout()];
+        return [NSString stringWithFormat:@"%ld с", (long)aiTimeout()];
     }, ^(NSInteger index) {
         NSInteger seconds = timeoutSeconds[index].integerValue;
         if (seconds == kDefaultAITimeout) [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyAITimeout];

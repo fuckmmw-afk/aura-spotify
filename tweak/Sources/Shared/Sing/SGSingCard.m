@@ -261,7 +261,7 @@ static CGFloat height(float rms) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.bounds.size.width, side = 16;
+    CGFloat width = self.bounds.size.width, side = SGPageEdge;
     CGFloat stopsHeight = MAX(36, [_stops sizeThatFits:CGSizeMake(width, 0)].height);
     CGFloat cardHeight = self.bounds.size.height - 12 - 12 - stopsHeight - 8;
     _card.frame = CGRectMake(side, 12, width - 2 * side, cardHeight);

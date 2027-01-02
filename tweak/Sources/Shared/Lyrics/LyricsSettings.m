@@ -85,5 +85,5 @@ SGModRow *SGLyricsWordTimingRow(void) {
 SGModRow *SGLyricsDelayRow(void) {
     return SGSliderRow(@"Delay", nil, 0, 1000, 25, ^double { return SGInt(SGKeyLyricsDelay, 0); },
                        ^(double value) { SGSetInt(SGKeyLyricsDelay, lround(value)); },
-                       ^NSString *(double value) { return [NSString stringWithFormat:@"%ld ms", lround(value)]; });
+                       ^NSString *(double value) { return [NSString stringWithFormat:@"%ld мс", lround(value)]; });
 }

@@ -5,12 +5,19 @@
 #import "Redesigned/Navbar/Navbar.h"
 #import "NowPlayingBar.h"
 
+// Spotify's own flag for the bar's save button, forced off: Spotify leaves the button out.
+static SGModRow *likeRow(void) {
+    SGModRow *row = SGKillRow(@"Кнопка «Нравится»", @"ios-feature-nowplayingbar.add_button");
+    row.inverted = YES;
+    return row;
+}
+
 NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     if (SGRClassicTabBar()) {
         return @[
             SGSwitchRow(@"Music controls", @"Play and Next on the mini player. Hold Next to save.", SGRKeyMusicTransport),
-            SGHideRow(@"Hide the device button", @"On the full now playing bar", SGRHideBarConnect),
-            SGKillRow(@"Hide the like button", @"ios-feature-nowplayingbar.add_button"),
+            SGShownRow(@"Кнопка устройства", nil, SGRHideBarConnect),
+            likeRow(),
         ];
     }
     // The tab bar reads the switch as each scroll goes; a bar minimized when it goes off grows back at once.
@@ -28,9 +35,8 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     if (expandOnUp) [rows addObject:expandOnUp];
     [rows addObjectsFromArray:@[
         inlineConnect,
-        SGHideRow(@"Hide the device button", @"On the full now playing bar", SGRHideBarConnect),
-        // Spotify's own flag for the bar's save button, forced off: Spotify leaves the button out.
-        SGKillRow(@"Hide the like button", @"ios-feature-nowplayingbar.add_button"),
+        SGShownRow(@"Кнопка устройства", @"On the full now playing bar", SGRHideBarConnect),
+        likeRow(),
     ]];
     return rows;
 }

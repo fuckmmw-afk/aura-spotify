@@ -9,8 +9,8 @@ static const CGFloat kPreviewHeight = 260;
 static const CGFloat kPreviewRatio = 0.46;   // a phone, standing
 
 static NSString *cellLabel(SGGestureAction action) {
-    if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%gs", SGGestureStep()];
-    if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%gs", SGGestureStep()];
+    if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%g с", SGGestureStep()];
+    if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%g с", SGGestureStep()];
     NSArray<NSString *> *names = SGGestureActionNames();
     return action >= 0 && action < (NSInteger)names.count ? SGL(names[(NSUInteger)action]) : @"";
 }
@@ -57,7 +57,9 @@ static NSString *cellLabel(SGGestureAction action) {
         label.font = SGCappedFont(SGSubtitleFont(), 15);   // inside a drawing of the screen, of fixed size
         label.textColor = SGInk();
         label.textAlignment = NSTextAlignmentCenter;
-        label.numberOfLines = 2;
+        label.numberOfLines = 1;
+        label.adjustsFontSizeToFitWidth = YES;
+        label.minimumScaleFactor = 0.5;
         label.layer.borderWidth = 0.5;
         label.layer.borderColor = SGInkLayer(0.18);
         [_frame addSubview:label];
@@ -107,7 +109,7 @@ static NSString *cellLabel(SGGestureAction action) {
 
 - (instancetype)init {
     if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
-    self.title = SGL(@"Gestures");
+    self.title = @"Касания плеера";
     return self;
 }
 

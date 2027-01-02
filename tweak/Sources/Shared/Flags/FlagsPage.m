@@ -26,7 +26,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
 }
 
 - (instancetype)init {
-    if (!(self = [super initWithStyle:UITableViewStylePlain])) return nil;
+    if (!(self = [super initWithStyle:UITableViewStyleInsetGrouped])) return nil;
     self.title = SGL(@"Flags");
     return self;
 }
@@ -46,7 +46,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
 
 - (void)viewWillLayoutSubviews {
     [super viewWillLayoutSubviews];
-    _search.frame = CGRectMake(8, 4, self.tableView.bounds.size.width - 16, 44);
+    _search.frame = CGRectMake(SGPageEdge - 8, 4, self.tableView.bounds.size.width - 2 * (SGPageEdge - 8), 44);
     SGFitNote(self.tableView, _header, 52, 8);
 }
 

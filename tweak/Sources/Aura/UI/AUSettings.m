@@ -550,7 +550,7 @@ UIViewController *AULockScreenPage(void) {
 
 static SGModRow *modelRow(NSString *modelID, NSString *feature) {
     AUModelManager *models = AUModelManager.shared;
-    return AURowStatAction([models titleOf:modelID], feature,
+    return AURowStatAction(feature, [models titleOf:modelID],
                            ^NSString *{ return [models statusTextOf:modelID]; }, ^{ [models ensure:modelID]; });
 }
 

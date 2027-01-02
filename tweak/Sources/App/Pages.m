@@ -173,8 +173,11 @@ static UIViewController *lyricsSourcesPage(void) {
 
 static UIViewController *lyricsTranslationPage(void) {
     return plain(@"Translation", @[
-        SGSection(nil, [[[@[SGLyricsTranslationLanguageRow(), SGTranslateEverySongRow()] arrayByAddingObjectsFromArray:SGOnDeviceTranslatorRows()]
-                            arrayByAddingObjectsFromArray:SGAITranslatorRows()] arrayByAddingObject:SGSavedTranslationsRow()]),
+        SGSection(nil, [@[SGLyricsTranslationLanguageRow(), SGTranslateEverySongRow()] arrayByAddingObjectsFromArray:SGOnDeviceTranslatorRows()]),
+        SGSection(nil, @[
+            SGIndexedPageRow(@"ИИ-переводчик", ^UIViewController *{ return plain(@"ИИ-переводчик", @[SGSection(nil, SGAITranslatorRows())]); }),
+            SGSavedTranslationsRow(),
+        ]),
     ]);
 }
 
@@ -323,7 +326,7 @@ UIViewController *SGHandPage(void) {
         namedRow(SGHubRow(@"Касания плеера", nil, @"hand.tap", ^UIViewController *{ return SGGesturesSettingsPage(); }), @[@"Gestures", @"Double tap the player", @"Seek step"]),
         SGHubRow(@"AirPods gestures", nil, @"airpods", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
         // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
-        SGHubRow(@"Vibrations", nil, @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
+        SGHubRow(@"Vibrations", nil, @"waveform.path", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
     ])]);
 }
 
