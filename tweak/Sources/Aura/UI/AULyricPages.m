@@ -290,19 +290,21 @@ SGModSection *AULyricStyleSection(void) {
     SGModRow *cards = SGCardsRow(@"Стиль текста", nil, @[@"Строками", @"По буквам", @"По одному слову"], 3, 1.0,
                                  ^UIView *(NSUInteger index, CGSize size) { return stylePicture(index, size); },
                                  ^NSInteger { return styleNow(); }, ^(NSInteger index) { setStyle(index); });
-    SGModRow *(^link)(AULyricStyle, NSString *, NSArray *, UIViewController *(^)(void)) = ^SGModRow *(AULyricStyle style, NSString *title, NSArray *terms, UIViewController *(^page)(void)) {
+    // The names of before, on the row that is there whichever style is on.
+    cards.searchTerms = [cards.searchTerms ?: @[] arrayByAddingObjectsFromArray:@[@"Обычный", @"Печатная машинка", @"Плакат"]];
+    SGModRow *(^link)(AULyricStyle, NSString *, UIViewController *(^)(void)) = ^SGModRow *(AULyricStyle style, NSString *title, UIViewController *(^page)(void)) {
         SGModRow *row = AURowSymbol(AURowPage(title, page), @"slider.horizontal.3");
         row.searchChildren = YES;
-        row.searchTerms = terms;
         row.visible = ^BOOL { return styleNow() == style; };
         return row;
     };
-    SGModRow *lines = link(AULyricStyleLines, @"Вид строк", @[@"Lyrics Style"], ^UIViewController *{ return SGRLyricsLinesPage(AULyricStageView()); });
+    SGModRow *lines = link(AULyricStyleLines, @"Вид строк", ^UIViewController *{ return SGRLyricsLinesPage(AULyricStageView()); });
+    lines.searchTerms = @[@"Lyrics Style"];
     lines.value = ^NSString *{ return SGRLyricsLookName(); };
     return AUSection(nil, @[
         cards, lines,
-        link(AULyricStyleTyped, @"Шрифт, цвет и движение", @[@"По буквам", @"Печатная машинка"], ^UIViewController *{ return typedPage(); }),   // what it was called before
-        link(AULyricStylePoster, @"Шрифт, цвет и размер", @[@"По одному слову", @"Плакат"], ^UIViewController *{ return posterPage(); }),
+        link(AULyricStyleTyped, @"Шрифт, цвет и движение", ^UIViewController *{ return typedPage(); }),
+        link(AULyricStylePoster, @"Шрифт, цвет и размер", ^UIViewController *{ return posterPage(); }),
     ], nil);
 }
 
