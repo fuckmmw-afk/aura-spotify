@@ -77,7 +77,7 @@ NSArray<AUTuneSection *> *AUTuneSections(void) {
                 item(@"orbitX", @"Орбита по горизонтали", nil, 1.0, 0, 1.5, 0.05, AUTunePlain, AUTuneLock),
                 item(@"orbitY", @"Орбита по вертикали", nil, 0.7, 0, 1.5, 0.05, AUTunePlain, AUTuneLock),
                 item(@"loop", @"Длина круга", nil, 6, 2, 16, 0.5, AUTuneSeconds, AUTuneLock),
-                item(@"fps", @"Кадров в секунду", nil, 24, 15, 60, 1, AUTuneCount, AUTuneLock),
+                item(@"fps", @"Кадров в секунду", @"Облёт обложки. Строки текста рисуются до 30, а на горячем телефоне реже, чтобы успевать за песней", 24, 15, 60, 1, AUTuneCount, AUTuneLock),
                 item(@"lockBlurFrom", @"Блюр: начало", @"Доля высоты кадра", 0.74, 0.3, 1, 0.01, AUTunePercent, AUTuneLock),
                 item(@"lockBlurTo", @"Блюр: полностью", nil, 1.0, 0.4, 1.3, 0.01, AUTunePercent, AUTuneLock),
                 item(@"lockBlur", @"Сила блюра", nil, 1.0, 0, 4, 0.1, AUTuneTimes, AUTuneLock),

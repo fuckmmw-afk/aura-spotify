@@ -56,7 +56,7 @@ NS_ASSUME_NONNULL_BEGIN
 // The lyrics clips hold the lock screen (UI/AULockScreen offers its plain clip only when they do not).
 BOOL AUTypeLockShowing(void);
 NSArray *AUTypeLockRows(void);   // SGModRow, for the lock screen's section
-BOOL AUTypeLockTestClip(NSURL *file, NSURL *_Nullable background, NSArray *sourceLines, NSInteger index);   // the harness
+BOOL AUTypeLockTestClip(NSURL *file, NSURL *_Nullable background, BOOL still, NSArray *sourceLines, NSInteger index);   // the harness
 
 // The settings and the background ear, once Taurus is found (Hooks/AUHooks.x).
 void AUTypeLyricsStart(void);

@@ -28,6 +28,7 @@ BOOL AULockScreenTurn(void);
 CGSize AULockClipSize(void);
 NSString *_Nullable AULockArtworkKey(void);
 NSURL *_Nullable AULockScreenClipFor(NSString *uri);
+BOOL AULockScreenClipStill(NSString *uri);   // that clip is the cover, not moving
 void AULockScreenOfferPlain(void);
 
 NS_ASSUME_NONNULL_END

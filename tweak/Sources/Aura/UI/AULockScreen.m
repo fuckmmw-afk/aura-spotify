@@ -459,12 +459,22 @@ static UIImage *filled(UIImage *image, CGSize size) {
 
 // The plain clip written for each track, by URI: the typewriter's lyrics clips loop it behind the words.
 static NSMutableDictionary<NSString *, NSURL *> *gClips;
+static NSMutableSet<NSString *> *gStills;   // of them, the covers that stand still
 
-static void rememberClip(NSString *uri, NSURL *file) {
+static void rememberClip(NSString *uri, NSURL *file, BOOL moving) {
     if (!uri.length || !file) return;
     @synchronized (NSURL.class) {
         if (!gClips) gClips = [NSMutableDictionary dictionary];
+        if (!gStills) gStills = [NSMutableSet set];
         gClips[uri] = file;
+        if (moving) [gStills removeObject:uri];
+        else [gStills addObject:uri];
+    }
+}
+
+BOOL AULockScreenClipStill(NSString *uri) {
+    @synchronized (NSURL.class) {
+        return uri.length && [gStills containsObject:uri];
     }
 }
 
@@ -674,7 +684,7 @@ static AULockMaterial *waitForMaterial(NSString *uri, BOOL moving, double patien
                         ready = AULockClipWrite(file, material.scene, size, material.moving);
                         pruneClips();
                     }
-                    if (ready && !material.partial) rememberClip(uri, file);
+                    if (ready && !material.partial) rememberClip(uri, file, material.moving);
                     AULog(@"lock screen: video for %@ %@", [uri substringFromIndex:uri.length > 8 ? uri.length - 8 : 0], ready ? @"handed over" : @"failed");
                     completion(ready ? file : nil);
                 });
@@ -689,7 +699,7 @@ static AULockMaterial *waitForMaterial(NSString *uri, BOOL moving, double patien
                 pruneClips();
                 AULog(@"lock screen: clip for %@ made ahead", [uriNow substringFromIndex:uriNow.length > 8 ? uriNow.length - 8 : 0]);
             }
-            if (file && !material.partial && [NSFileManager.defaultManager fileExistsAtPath:file.path]) rememberClip(uriNow, file);
+            if (file && !material.partial && [NSFileManager.defaultManager fileExistsAtPath:file.path]) rememberClip(uriNow, file, material.moving);
         });
         // The typewriter's lyrics clips hold the lock screen while a line is on: this one is made, and offered when
         // they give it back (AULockScreenOfferPlain).
@@ -749,6 +759,7 @@ void AULockScreenOfferPlain(void) {
 void AULockScreenStart(void) {}
 void AULockScreenOfferPlain(void) {}
 NSURL *AULockScreenClipFor(NSString *uri) { return nil; }
+BOOL AULockScreenClipStill(NSString *uri) { return NO; }
 NSString *AULockArtworkKey(void) { return nil; }
 CGSize AULockClipSize(void) { return CGSizeMake(768, 1024); }
 #endif

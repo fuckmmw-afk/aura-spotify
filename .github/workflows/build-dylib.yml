@@ -13,6 +13,10 @@ on:
         description: "Mock pages in the simulator, light and dark"
         type: boolean
         default: false
+      lock_clips:
+        description: "The lock screen's lyrics clips, drawn in the simulator and checked"
+        type: boolean
+        default: false
       built_run:
         description: "Screenshots only, with the dylib of this run"
         default: ""
@@ -118,6 +122,30 @@ jobs:
         with:
           name: light-screenshots
           path: shots
+
+  lock-clips:
+    if: "!cancelled() && inputs.lock_clips && (inputs.built_run || needs.build.result == 'success')"
+    needs: build
+    permissions:
+      contents: read
+      actions: read
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: aura-dylib
+          path: built
+          run-id: ${{ inputs.built_run || github.run_id }}
+          github-token: ${{ github.token }}
+      - run: harness/lock-type/build.sh built/Aura2.dylib clips
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: lock-clips
+          path: clips
+          retention-days: 3
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')

@@ -1794,6 +1794,8 @@ void AUTypeLyricsWriteOutSwitches(void) {
 
 static const double kLockSegmentMs = 8000;   // a long line is handed over in clips of this length, the typing going on
 static const double kLockTick = 0.25;
+static const double kLockMostFPS = 30;       // the background clip may run at 60; the lines need no more than this
+static const double kLockBudget = 0.5;       // a clip is drawn in this share of the time it plays, so the next one is ready in time
 
 // One clip: a stretch of a line over the track's own lock clip.
 @interface AUTLockPlan : NSObject
@@ -1803,6 +1805,9 @@ static const double kLockTick = 0.25;
 @property (nonatomic) double pageStart;                  // song ms the page starts on, empty (the line's start − lead)
 @property (nonatomic) double clipStart, clipMs;          // the stretch this clip shows
 @property (nonatomic, strong) NSURL *background;
+@property (nonatomic) BOOL still;                        // the background is one picture
+@property (nonatomic, copy) NSString *artworkID;         // what it is offered under; nil in the harness
+@property (nonatomic, copy) NSString *after;             // the artwork it is drawn ahead of, if it is
 @property (nonatomic) AUTSettings set;
 @property (nonatomic, strong) UIColor *text, *glow;
 @property (nonatomic, copy) NSString *colorKey;
@@ -1840,6 +1845,15 @@ static NSURL *lockFolder(void) {
 static BOOL lockStillShown(NSString *artworkID) {
     @synchronized (gLockGuard) {
         return [artworkID isEqualToString:gLockShown];
+    }
+}
+
+// Whether a clip being drawn can still be shown. One drawn ahead is kept through a break, when nothing is offered.
+static BOOL lockStillWanted(AUTLockPlan *plan) {
+    if (!plan.artworkID) return YES;
+    @synchronized (gLockGuard) {
+        if ([plan.artworkID isEqualToString:gLockShown]) return YES;
+        return plan.after && (!gLockShown || [plan.after isEqualToString:gLockShown]);
     }
 }
 
@@ -1924,12 +1938,26 @@ static CGImageRef imageOfSample(CMSampleBufferRef sample) {
     return image;
 }
 
+// What a frame of the last clips took to draw and encode here. A phone that is hot, or has the screen's own work to do,
+// takes twice as long, so it is measured and not assumed. The clip queue's only.
+static double gLockFrameMs;
+
+// How many frames of the background go by for each one drawn. A clip that takes longer to draw than its line is sung
+// is handed over when the line is gone, and the lock screen never shows a word.
+static int lockStride(double fps) {
+    double cost = gLockFrameMs > 0 ? gLockFrameMs : 20;
+    double most = MAX(12, MIN(kLockMostFPS, kLockBudget * 1000 / cost));
+    return MAX(1, (int)ceil(fps / most - 0.05));
+}
+
 static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
     if ([NSFileManager.defaultManager fileExistsAtPath:file.path]) return YES;
     double started = AUNowMs();
     AVURLAsset *asset = plan.background ? [AVURLAsset URLAssetWithURL:plan.background options:nil] : nil;
     AVAssetTrack *track = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
-    double fps = track.nominalFrameRate > 1 ? track.nominalFrameRate : 24;
+    double sourceFPS = track.nominalFrameRate > 1 ? track.nominalFrameRate : 24;
+    int stride = lockStride(sourceFPS);
+    double fps = sourceFPS / stride;
     double loop = asset ? CMTimeGetSeconds(asset.duration) : 0;
     CGSize size = plan.size;
     int32_t width = (int32_t)size.width, height = (int32_t)size.height;
@@ -1963,21 +1991,25 @@ static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
     AVAssetReaderTrackOutput *output = nil;
     AVAssetReader *reader = track ? readerFrom(asset, track, loop > 0.05 ? fmod(plan.clipStart / 1000, loop) : 0, &output) : nil;
     int32_t frames = (int32_t)ceil(plan.clipMs / step);
-    BOOL ok = YES;
-    CGImageRef held = NULL;   // the background's last frame, for a still clip that runs out
+    BOOL ok = YES, over = NO;
+    CGImageRef held = NULL;   // the background's last frame: all there is of a still one
     for (int32_t index = 0; index < frames && ok; index++) {
         @autoreleasepool {
-            if (index % 8 == 0 && AUHoldBack()) {
+            if (index % 8 == 0 && (AUHoldBack() || (over = !lockStillWanted(plan)))) {
                 ok = NO;
                 break;
             }
-            double ms = plan.clipStart + index * step;
-            stepTo(engine, plan, times, ms, 1 / fps);
-            CMSampleBufferRef sample = output ? [output copyNextSampleBuffer] : NULL;
-            if (!sample && track) {   // the loop goes round
-                [reader cancelReading];
-                reader = readerFrom(asset, track, 0, &output);
+            stepTo(engine, plan, times, plan.clipStart + index * step, 1 / fps);
+            CMSampleBufferRef sample = NULL;
+            for (int pass = index ? stride : 1; pass > 0 && track && !(plan.still && held); pass--) {
+                if (sample) CFRelease(sample);
                 sample = output ? [output copyNextSampleBuffer] : NULL;
+                if (!sample) {   // the loop goes round
+                    [reader cancelReading];
+                    output = nil;
+                    reader = readerFrom(asset, track, 0, &output);
+                    sample = output ? [output copyNextSampleBuffer] : NULL;
+                }
             }
             CGImageRef background = imageOfSample(sample);
             if (sample) CFRelease(sample);
@@ -2003,7 +2035,7 @@ static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
             }
             CVPixelBufferUnlockBaseAddress(buffer, 0);
             CGImageRelease(background);
-            ok = context && [adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMake(index * 600 / (int32_t)lround(fps), 600)];
+            ok = context && [adaptor appendPixelBuffer:buffer withPresentationTime:CMTimeMakeWithSeconds(index / fps, 6000)];
             CVPixelBufferRelease(buffer);
         }
     }
@@ -2012,11 +2044,11 @@ static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
     if (!ok) {
         [writer cancelWriting];
         [NSFileManager.defaultManager removeItemAtURL:partial error:nil];
-        AULog(@"lock type: clip not written: %@", writer.error.localizedDescription ?: @"?");
+        if (!over) AULog(@"lock type: clip not written: %@", writer.error.localizedDescription ?: @"?");
         return NO;
     }
     [video markAsFinished];
-    [writer endSessionAtSourceTime:CMTimeMake(frames * 600 / (int32_t)lround(fps), 600)];
+    [writer endSessionAtSourceTime:CMTimeMakeWithSeconds(frames / fps, 6000)];
     dispatch_semaphore_t written = dispatch_semaphore_create(0);
     [writer finishWritingWithCompletionHandler:^{ dispatch_semaphore_signal(written); }];
     dispatch_semaphore_wait(written, DISPATCH_TIME_FOREVER);
@@ -2026,8 +2058,14 @@ static BOOL writeLockClip(NSURL *file, AUTLockPlan *plan) {
     }
     [NSFileManager.defaultManager removeItemAtURL:file error:nil];
     BOOL moved = [NSFileManager.defaultManager moveItemAtURL:partial toURL:file error:nil];
+    double took = AUNowMs() - started;
+    gLockFrameMs = gLockFrameMs > 0 ? (gLockFrameMs + took / frames) / 2 : took / frames;
     static NSUInteger told;
-    if (told++ < 8) AULog(@"lock type: %@ %d frames in %.0f ms", file.lastPathComponent, frames, AUNowMs() - started);
+    if (told < 12 || (took > plan.clipMs && told < 60)) {
+        told++;
+        AULog(@"lock type: line %ld%@, %.1f s at %.0f fps of %.0f drawn in %.0f ms, %.1f a frame%@", (long)plan.index, plan.after ? @" ahead" : @"",
+              plan.clipMs / 1000, fps, sourceFPS, took, took / frames, took > plan.clipMs ? @", slower than it plays" : @"");
+    }
     return moved;
 }
 
@@ -2062,8 +2100,8 @@ static UIImage *lockPreview(AUTLockPlan *plan) {
     return preview;
 }
 
-// A clip written from Taurus-like lines, for the Mac harness (Tests/AUTypeHarness.m): line `index`, its first stretch.
-BOOL AUTypeLockTestClip(NSURL *file, NSURL *background, NSArray *sourceLines, NSInteger index) {
+// For harness/lock-type: line `index`, its first stretch, over `background`, which is one picture when `still`.
+BOOL AUTypeLockTestClip(NSURL *file, NSURL *background, BOOL still, NSArray *sourceLines, NSInteger index) {
     NSArray<AUTLine *> *lines = typedLines(sourceLines);
     if (index < 0 || index >= (NSInteger)lines.count) return NO;
     AUTLockPlan *p = [AUTLockPlan new];
@@ -2074,6 +2112,7 @@ BOOL AUTypeLockTestClip(NSURL *file, NSURL *background, NSArray *sourceLines, NS
     p.clipStart = p.pageStart;
     p.clipMs = MIN(kLockSegmentMs, (p.next ? p.next.start - 350 : p.line.end + 2500) - p.clipStart + 400);
     p.background = background;
+    p.still = still;
     p.set = *settings();
     p.text = p.glow = UIColor.whiteColor;
     p.colorKey = @"white";
@@ -2089,8 +2128,30 @@ static NSURL *lockFile(NSString *artworkID) {
     return [lockFolder() URLByAppendingPathComponent:[AUSHA1(artworkID) stringByAppendingPathExtension:@"mp4"]];
 }
 
+static NSUInteger gLockReady, gLockDrawn, gLockLate;   // clips asked for: there already, drawn then, over before their turn. The clip queue's
+
+static void countLock(NSUInteger *what) {
+    dispatch_async(lockQueue(), ^{
+        (*what)++;
+        NSUInteger all = gLockReady + gLockDrawn + gLockLate;
+        if (all == 5 || all % 25 == 0) {
+            AULog(@"lock type: of %lu clips the lock screen asked for, %lu were ready, %lu drawn as it waited, %lu too late", (unsigned long)all,
+                  (unsigned long)gLockReady, (unsigned long)gLockDrawn, (unsigned long)gLockLate);
+        }
+    });
+}
+
+static void drawAhead(AUTLockPlan *plan) {
+    if (!plan) return;
+    dispatch_async(lockQueue(), ^{
+        if (lockStillWanted(plan)) writeLockClip(lockFile(plan.artworkID), plan);
+    });
+}
+
+// The next clip is drawn once the lock screen has this one: queued any sooner, it stood before the line being sung.
 API_AVAILABLE(ios(26.0))
-static id lockArtwork(NSString *artworkID, AUTLockPlan *plan) {
+static id lockArtwork(AUTLockPlan *plan, AUTLockPlan *ahead) {
+    NSString *artworkID = plan.artworkID;
     Class artworkClass = NSClassFromString(@"MPMediaItemAnimatedArtwork");
     __block UIImage *preview = nil;
     return [[artworkClass alloc] initWithArtworkID:artworkID
@@ -2102,13 +2163,19 @@ static id lockArtwork(NSString *artworkID, AUTLockPlan *plan) {
         }
         videoAssetFileURLRequestHandler:^(CGSize wanted, void (^completion)(NSURL *)) {
             gLockAskedAt = CFAbsoluteTimeGetCurrent();
+            NSURL *file = lockFile(artworkID);
+            if ([NSFileManager.defaultManager fileExistsAtPath:file.path]) {   // moved into place whole
+                completion(file);
+                countLock(&gLockReady);
+                drawAhead(ahead);
+                return;
+            }
             dispatch_async(lockQueue(), ^{
                 // A stretch already over by the time its turn comes is not drawn.
-                if (!lockStillShown(artworkID)) {
-                    completion(nil);
-                    return;
-                }
-                completion(writeLockClip(lockFile(artworkID), plan) ? lockFile(artworkID) : nil);
+                BOOL ready = lockStillShown(artworkID) && writeLockClip(file, plan);
+                completion(ready ? file : nil);
+                countLock(ready ? &gLockDrawn : &gLockLate);
+                drawAhead(ahead);
             });
         }];
 }
@@ -2164,11 +2231,15 @@ static void lockTick(void) {
         double now = raw - SGKaraokeDelayMs() + lead;
         NSInteger index = -1;
         for (NSInteger i = 0; i < (NSInteger)typed.count && typed[(NSUInteger)i].start <= now; i++) index = i;
-        if (index < 0) return releaseLock();
-        AUTLine *line = typed[(NSUInteger)index];
+        // Before the first line, if the lock screen showed lines a moment ago: it is drawn ahead too.
+        static NSArray *openedFor;
+        BOOL opening = index < 0 && openedFor != typed && typed.firstObject.start - now < kLockSegmentMs && CFAbsoluteTimeGetCurrent() - gLockAskedAt < 60;
+        if (index < 0 && !opening) return releaseLock();
+        AUTLine *line = typed[(NSUInteger)MAX(0, index)];
         AUTLine *next = index + 1 < (NSInteger)typed.count ? typed[(NSUInteger)index + 1] : nil;
         double lineEnd = next ? next.start : line.end + set->hold * 1000;
-        if (now > line.end + set->hold * 1000 && (!next || next.start - now > 1500)) return releaseLock();   // a break
+        if (index >= 0 && now > line.end + set->hold * 1000 && (!next || next.start - now > 1500)) return releaseLock();   // a break
+        BOOL still = AULockScreenClipStill(uri);
         NSInteger segment = (NSInteger)floor(MAX(0, now - line.start) / kLockSegmentMs);
 
         AUTLockPlan *(^plan)(AUTLine *, AUTLine *, NSInteger, NSInteger) = ^AUTLockPlan *(AUTLine *l, AUTLine *n, NSInteger i, NSInteger seg) {
@@ -2182,6 +2253,7 @@ static void lockTick(void) {
             double end = n ? n.start - lead : l.end + set->hold * 1000;
             p.clipMs = MIN(kLockSegmentMs, MAX(2000, end - p.clipStart + 400));
             p.background = background;
+            p.still = still;
             AUTSettings lockSet = *set;
             lockSet.size *= MIN(1.5, MAX(0.5, AUNumber(AUKeyTypeLockSize, 1.0)));
             lockSet.lift = MIN(0.3, MAX(-0.3, AUNumber(AUKeyTypeLockLift, 0)));
@@ -2194,25 +2266,30 @@ static void lockTick(void) {
             p.colorKey = colorKey;
             p.size = AULockClipSize();
             p.visible = visibleRect(p.size);
+            p.artworkID = [NSString stringWithFormat:@"aura-type-%@-%ld-%ld-%@", AUSHA1(track), (long)i, (long)seg, lockLook(p)];
             return p;
         };
+        if (opening) {
+            openedFor = typed;
+            releaseLock();
+            AUTLockPlan *first = plan(line, next, 0, 0);
+            first.after = @"";   // wanted while nothing is offered
+            drawAhead(first);
+            return;
+        }
         AUTLockPlan *current = plan(line, next, index, segment);
-        NSString *artworkID = [NSString stringWithFormat:@"aura-type-%@-%ld-%ld-%@", AUSHA1(track), (long)index, (long)segment, lockLook(current)];
+        NSString *artworkID = current.artworkID;
         if ([artworkID isEqualToString:gLockShown] && gLockOwns) return;
         if (!gLockOwns) AULog(@"lock type: lines offered for \"%@\"", title);
         @synchronized (gLockGuard) {
             gLockShown = artworkID;
         }
         gLockOwns = YES;
-        AUHostSetExtras(@"motion", @{key: lockArtwork(artworkID, current)}, title);
-        // The next stretch drawn while this one shows, if the lock screen has been asking lately.
+        // The next stretch, drawn while this one shows.
         BOOL longer = line.start + (segment + 1) * kLockSegmentMs < lineEnd - lead - 400;
         AUTLockPlan *ahead = longer ? plan(line, next, index, segment + 1) : next ? plan(next, index + 2 < (NSInteger)typed.count ? typed[(NSUInteger)index + 2] : nil, index + 1, 0) : nil;
-        if (ahead && CFAbsoluteTimeGetCurrent() - gLockAskedAt < 20) {
-            NSString *aheadID = [NSString stringWithFormat:@"aura-type-%@-%ld-%ld-%@", AUSHA1(track), (long)ahead.index,
-                                 (long)(longer ? segment + 1 : 0), lockLook(ahead)];
-            dispatch_async(lockQueue(), ^{ writeLockClip(lockFile(aheadID), ahead); });
-        }
+        ahead.after = artworkID;
+        AUHostSetExtras(@"motion", @{key: lockArtwork(current, ahead)}, title);
     }
 }
 
