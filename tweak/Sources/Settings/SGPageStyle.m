@@ -358,7 +358,9 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
 @interface SGRowCell : UITableViewCell
 @end
 
-@implementation SGRowCell
+@implementation SGRowCell {
+    __weak UIView *_placed;
+}
 - (void)layoutSubviews {
     [super layoutSubviews];
     UIView *accessory = self.accessoryView;
@@ -368,7 +370,12 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
     // The chevron's glyph is narrower than its box, so the box goes over the edge by what is empty of it.
     CGFloat over = [accessory.subviews.lastObject isKindOfClass:UIImageView.class] || [accessory isKindOfClass:UIImageView.class] ? 3 : 0;
     frame.origin.x = rtl ? SGRowEdge - over : self.bounds.size.width - SGRowEdge - frame.size.width + over;
-    accessory.frame = frame;
+    if (!CGRectEqualToRect(accessory.frame, frame)) accessory.frame = frame;
+    // The pass an accessory first comes in is not the last word on where it stands.
+    if (_placed == accessory) return;
+    _placed = accessory;
+    __weak SGRowCell *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf setNeedsLayout]; });
 }
 @end
 

@@ -65,7 +65,10 @@ if [ "$WHAT" = quick ]; then
   shot AuraSettings settings-warm menu light
   export WAIT=6
   shot AuraSettings scene AUScenePage dark
-  shot AuraSettings camera AUCameraPage light
+  shot AuraSettings camera AUCameraPage light scroll=300
+  shot AuraSettings player SGPlayerSettingsPage light
+  shot AuraSettings system SGSystemPage dark
+  shot AuraSettings covers-foot AUDepthPage light scroll=700
   shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
   shot AuraSettings lock-light AULockScreenPage light
   shot AuraSettings lock-blur AULockScreenPage dark aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500

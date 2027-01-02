@@ -45,7 +45,7 @@ void SGDressPageBar(UIViewController *page) {
     if (!redesignBars(page) || !onSpotifyStack(page)) return;
     // Per-item appearance is installed before the first scroll-edge pass;
     // the shared bar code also masks UIKit's background if it is recreated.
-    if (SGUseLegacyGlass()) SGRClearPageNavigationAppearance(page);
+    SGRClearPageNavigationAppearance(page);
     SGRDressBarPageBackOnly(page);
     UIView *back = SGRPinnedBackIn(page.viewIfLoaded);
     // Over the fade the page draws at the top of the screen.

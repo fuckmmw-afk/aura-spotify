@@ -36,7 +36,7 @@ static BOOL sg_pagesConform;
 }
 @end
 
-static const CGFloat kHeadTop = 6, kHeadGap = 4, kHeadFoot = 14, kTopOverhang = 18;
+static const CGFloat kHeadTop = 6, kHeadGap = 4, kHeadFoot = 14, kTopOverhang = 18, kPinnedGap = 6;
 
 static CGFloat fitted(UILabel *label, CGFloat width) {
     return label.hidden || !label.text.length ? 0 : ceil([label sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
@@ -196,14 +196,16 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     _headTitle.transform = CGAffineTransformMakeScale(grow, grow);
     CGFloat shown = MAX(0, MIN(1, (gone - names * 0.8) / 14));
     BOOL owns = SGPageOwnsBar(self);
-    CGFloat height = safe + kTopOverhang;
+    // Back's circle is taller than the bar it stands in, and what is pinned goes under both.
+    CGFloat roomy = owns ? MAX(safe, table.window.safeAreaInsets.top + 44) : safe;
+    CGFloat height = roomy + (self.pagePinned ? kPinnedGap : kTopOverhang);
     _top.hidden = !owns;
     _top.frame = CGRectMake(0, y, table.bounds.size.width, height);
     _top.alpha = MAX(0, MIN(1, gone / 12));
     _top.title.font = SGCappedFont([UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], 20);
     _top.title.text = self.title;
     _top.title.alpha = shown;
-    _top.title.frame = CGRectMake(64, safe - 44 + (1 - shown) * 6, MAX(1, table.bounds.size.width - 128), 44);
+    _top.title.frame = CGRectMake(64, roomy - 44 + (1 - shown) * 6, MAX(1, table.bounds.size.width - 128), 44);
     NSString *bar = owns || shown < 0.5 ? @"" : self.title;
     if (![self.navigationItem.title ?: @"" isEqualToString:bar ?: @""]) self.navigationItem.title = bar;
 
@@ -211,7 +213,7 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     if (!pinned) return;
     CGFloat least = self.pinnedLeast > 0 ? MIN(self.pinnedLeast, _pinnedFull) : _pinnedFull;
     CGFloat rest = -_pinnedFull - 8;   // where it lies with the page at its top
-    CGFloat roof = y + safe + 4;
+    CGFloat roof = y + roomy + kPinnedGap;
     CGFloat past = roof - rest;
     CGFloat now = past <= 0 ? _pinnedFull : MAX(least, _pinnedFull - past);
     CGRect frame = CGRectMake(0, MAX(rest, roof), table.bounds.size.width, now);
@@ -254,7 +256,10 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     [super viewDidAppear:animated];
     SGDressPageBar(self);
     // Rows that come after this are scrolled to, and are simply there.
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ self->_arrived = YES; });
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        self->_arrived = YES;
+        for (UITableViewCell *cell in self.tableView.visibleCells) [cell setNeedsLayout];
+    });
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -278,6 +283,9 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     }
     // No card under a row, whatever the table's style would put there; opaque, so a row being dragged hides what it passes.
     cell.backgroundColor = SGPageBackground();
+    // A cell of the height the table had guessed is laid out once, before it stands in the table, and the system then puts
+    // its accessory back where it wants it; a second pass is the one that lasts (SGRowCell).
+    [cell setNeedsLayout];
     if (_arrived || [_risen containsObject:path]) return;
     [_risen addObject:path];
     SGRiseIn(cell, _risen.count);

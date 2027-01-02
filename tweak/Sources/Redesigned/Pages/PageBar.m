@@ -415,7 +415,8 @@ static void dressBarPage(UIViewController *page, BOOL clearBackground) {
     // The bar is above the page and would take the touches meant for the buttons pinned to it.
     if (bar.userInteractionEnabled) bar.userInteractionEnabled = NO;
 
-    BOOL clearEntireBackground = clearBackground || (SGUseLegacyGlass() && [page isKindOfClass:SGPage.class]);
+    // The mod's pages draw the top of the screen themselves (SGPage.m); the bar's own ground was a gray strip over it.
+    BOOL clearEntireBackground = clearBackground || [page isKindOfClass:SGPage.class];
     UIView *back = SGRChildNamed(content, @"_UIButtonBarButton");
     UIView *item = back ? nil : leadingItemOf(content);
     conceal(back ?: item);

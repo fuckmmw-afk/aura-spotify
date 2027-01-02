@@ -45,7 +45,7 @@ SGRPlayerBackgroundKind SGRPlayerBackground(void) {
 }
 
 NSArray<NSString *> *SGRPlayerBackgroundNames(void) {
-    return @[@"Still", @"Colors", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Photo", @"Fill"];
+    return @[@"Still", @"Colors", @"Fluid", @"Видео", @"Visualizer", @"Black", @"Photo", @"Fill"];
 }
 
 // A paused song holds the colors still, the way it rests the cover (PlayerArtwork.x), and so does what lies over

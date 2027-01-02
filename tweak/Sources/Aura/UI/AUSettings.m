@@ -233,7 +233,7 @@ static UIImage *smallCover(void) {
     }];
 }
 
-NSString *AUDepthSummary(void) { return AUEnabled(AUKeyDepth) ? @"Вкл" : @"Выкл"; }
+NSString *AUDepthSummary(void) { return AUEnabled(AUKeyDepth) ? @"Вкл." : @"Выкл."; }
 
 UIViewController *AUDepthPage(void) {
     AUSceneDemo *demo = [[AUSceneDemo alloc] initWithMode:AUDemoCover height:240];
@@ -285,7 +285,7 @@ SGModSection *AUFillSection(void) {
 // 0 nothing, 1 the buttons, 2 the glass, 3 both.
 static NSInteger painted(void) { return (AUFlag(AUHostKeyFollowsCover) ? 1 : 0) + (AUEnabled(AUKeyTheme) ? 2 : 0); }
 
-NSString *AUThemeSummary(void) { return @[@"Выкл", @"Кнопки", @"Стекло", @"Всё"][(NSUInteger)painted()]; }
+NSString *AUThemeSummary(void) { return @[@"Выкл.", @"Кнопки", @"Стекло", @"Всё"][(NSUInteger)painted()]; }
 
 // A little player in the colours of the track: its buttons and its glass as the page sets them.
 @interface AUThemeDemo : UIView
