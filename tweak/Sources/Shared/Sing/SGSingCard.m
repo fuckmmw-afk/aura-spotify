@@ -317,7 +317,7 @@ static CGFloat height(float rms) {
     _title.text = title;
     _artist.text = artist;
     SGSingState state = SGSingCurrentState();
-    NSString *words = SGSingStatusText();
+    NSString *words = SGL(SGSingStatusText());
     float stored = SGSingLevel();
     if (state == SGSingStateSinging) {
         words = stored > 0.001 && stored < 0.999 ? [NSString stringWithFormat:SGL(@"%@ · vocals at %@"), words, SGSingLevelText(stored)]

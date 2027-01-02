@@ -16,7 +16,7 @@ on:
       pages:
         description: "Which of them"
         type: choice
-        options: [all, pages, settings]
+        options: [all, pages, settings, quick]
         default: all
       lock_clips:
         description: "The lock screen's lyrics clips, drawn in the simulator and checked"

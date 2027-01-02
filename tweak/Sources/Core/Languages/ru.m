@@ -848,6 +848,7 @@ const char *const SGLanguage_ru[] = {
     "Search finds any SF Symbol.", "Поиск находит любой SF Symbol.",
     "Search headphones", "Поиск наушников",
     "Search icons", "Поиск значков",
+    "Search", "Поиск",
     "Search mod settings", "Поиск по настройкам мода",
     "Search results take the color of the first result", "Результаты поиска окрашиваются в цвет первого результата",
     "Search settings", "Поиск по настройкам",

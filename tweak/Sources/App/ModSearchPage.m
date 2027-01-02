@@ -165,7 +165,7 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
             appendEntry(entries, row, row.title, crumbs, path, symbol, tint, NO);
             // The numbers of a pad, a band or a shelf of dials are settings of their own.
             for (SGModRow *part in row.parts) if (![part.title isEqualToString:row.title]) {
-                appendEntry(entries, part, part.title, row.title.length ? [crumbs arrayByAddingObject:row.title] : crumbs, path, row.symbol ?: symbol, tint, NO);
+                appendEntry(entries, part, part.searchTerms.firstObject ?: part.title, row.title.length ? [crumbs arrayByAddingObject:row.title] : crumbs, path, row.symbol ?: symbol, tint, NO);
             }
             for (NSString *alias in row.searchAliases) appendEntry(entries, row, alias, crumbs, path, symbol, tint, YES);
             if (!row.searchChildren || !row.page) return;

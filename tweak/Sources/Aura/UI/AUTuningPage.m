@@ -130,7 +130,7 @@ static UIView *characterPicture(NSInteger index, CGSize size) {
 
 SGModRow *AUCharacterRow(AUSceneDemo *demo) {
     __weak AUSceneDemo *weakDemo = demo;
-    return SGCardsRow(@"Характер движения", nil, characterNames(), CGSizeMake(76, 76),
+    return SGCardsRow(@"Характер движения", nil, characterNames(), CGSizeMake(66, 70),
                       ^UIView *(NSUInteger index, CGSize size) { return characterPicture((NSInteger)index, size); },
                       ^NSInteger { return characterNow(); }, ^(NSInteger index) {
         NSDictionary<NSString *, NSNumber *> *numbers = character(index);
@@ -156,6 +156,7 @@ SGModRow *AUCharacterRow(AUSceneDemo *demo) {
     UIScrollView *_strip;
     UIView *_lit;
     NSArray<UIButton *> *_tabs;
+    CGFloat _shownFor;
 }
 
 - (instancetype)initWithNames:(NSArray<NSString *> *)names {
@@ -205,6 +206,10 @@ SGModRow *AUCharacterRow(AUSceneDemo *demo) {
     }
     _strip.contentSize = CGSizeMake(MAX(0, x - 4), self.bounds.size.height);
     [self mark];
+    if (_shownFor == self.bounds.size.width) return;
+    _shownFor = self.bounds.size.width;   // the chosen one in sight from the start
+    _strip.contentOffset = CGPointMake(-16, 0);
+    [_strip scrollRectToVisible:CGRectInset(_tabs[(NSUInteger)_index].frame, -16, 0) animated:NO];
 }
 
 - (void)setIndex:(NSInteger)index {

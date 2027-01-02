@@ -212,7 +212,7 @@ static UIView *lockWordsPicture(NSUInteger index, CGSize size) {
         line.numberOfLines = 3;
         line.textColor = UIColor.whiteColor;
         line.textAlignment = index == 1 ? NSTextAlignmentCenter : NSTextAlignmentLeft;
-        line.font = [UIFont systemFontOfSize:index == 1 ? 17 : 12 weight:UIFontWeightHeavy];
+        line.font = [UIFont systemFontOfSize:index == 1 ? 13 : 10 weight:UIFontWeightHeavy];
         line.text = index == 1 ? @"каждую\nбукву|" : @"Строка песни\nцеликом";
         [view addSubview:line];
     }
@@ -261,7 +261,7 @@ UIViewController *AUDepthPage(void) {
     SGModRow *upscale = AURowSymbol(live(AURowSwitch(@"Апскейл обложек", @"Обложки меньше 600 px дотягивает нейросеть на телефоне", AUKeyUpscale)), @"arrow.up.left.and.arrow.down.right");
     return demoPage(@"Живые обложки", demo, 190, @[
         AUSection(nil, @[depth], nil),
-        AUSection(@"Характер", @[when(moving, AUCharacterRow(demo)), when(moving, AUStrengthRow(demo)),
+        AUSection(nil, @[when(moving, AUCharacterRow(demo)), when(moving, AUStrengthRow(demo)),
                                  when(moving, linkTo(@"Тонкая настройка", @"Камера, наклон, Fill, блокировка", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPage(); }))], nil),
         AUSection(nil, @[cards, cutout, people], @"Сплошная — вся обложка одной объёмной поверхностью, без щелей. По объектам — каждый отдельным слоем над дорисованным фоном. "
                                                  @"Одним слоем — картинка сдвигается целиком, легче всего для телефона."),
@@ -513,11 +513,11 @@ UIViewController *AULockScreenPage(void) {
     BOOL (^plain)(void) = ^BOOL { return lockWords() != 2; };
     BOOL (^typed)(void) = ^BOOL { return lockWords() == 1; };
 
-    SGModRow *grounds = when(plain, SGCardsRow(@"Фон", nil, @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"], CGSizeMake(72, 130),
+    SGModRow *grounds = when(plain, SGCardsRow(@"Фон", nil, @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"], CGSizeMake(66, 122),
                              ^UIView *(NSUInteger index, CGSize size) { return lockGroundPicture(index, size); }, ^NSInteger { return lockGround(); }, ^(NSInteger index) {
         set(index, 0, lockClipFirst());
     }));
-    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"Печатная машинка", @"Строками"], CGSizeMake(72, 130),
+    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"Печатная машинка", @"Строками"], CGSizeMake(66, 122),
                                  ^UIView *(NSUInteger index, CGSize size) { return lockWordsPicture(index, size); }, ^NSInteger { return lockWords(); }, ^(NSInteger index) {
         NSInteger ground = lockGround();
         BOOL clip = lockClipFirst();

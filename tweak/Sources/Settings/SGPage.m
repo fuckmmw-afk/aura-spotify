@@ -58,6 +58,7 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     UILabel *_headTitle, *_headNote;
     SGPageTop *_top;
     CGFloat _inset, _pinnedFull;
+    UIView *_pinnedLid;   // the page's ground over the gap between the bar and what is pinned, where rows would show
     BOOL _arrived;
     NSMutableSet<NSIndexPath *> *_risen;
 }
@@ -114,6 +115,11 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     [_pagePinned removeFromSuperview];
     _pagePinned = pinned;
     _pinnedFull = pinned.bounds.size.height;
+    [_pinnedLid removeFromSuperview];
+    _pinnedLid = [UIView new];
+    _pinnedLid.backgroundColor = SGPageBackground();
+    _pinnedLid.hidden = YES;
+    [pinned insertSubview:_pinnedLid atIndex:0];
     if (self.isViewLoaded) [self layOutHead];
 }
 
@@ -207,6 +213,8 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     CGFloat now = past <= 0 ? _pinnedFull : MAX(least, _pinnedFull - past);
     CGRect frame = CGRectMake(0, MAX(rest, roof), table.bounds.size.width, now);
     if (!CGRectEqualToRect(pinned.frame, frame)) pinned.frame = frame;
+    _pinnedLid.hidden = past <= 0;
+    _pinnedLid.frame = CGRectMake(0, -16, frame.size.width, 16);
     // Drawn over the rows by its zPosition; a touch goes by the order of the views, which the table adds its rows to.
     NSArray<UIView *> *views = table.subviews;
     NSUInteger mine = [views indexOfObjectIdenticalTo:pinned];

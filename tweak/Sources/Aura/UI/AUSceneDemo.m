@@ -29,7 +29,8 @@ static void paint(CGContextRef c, CGFloat s, CGFloat top, CGFloat high, BOOL dep
         CGFloat colors[16] = {0.07, 0.06, 0.20, 1, 0.34, 0.15, 0.44, 1, 0.91, 0.42, 0.38, 1, 1, 0.79, 0.52, 1};
         CGFloat stops[4] = {0, 0.45, 0.82, 1};
         CGGradientRef sky = CGGradientCreateWithColorComponents(space, colors, stops, 4);
-        CGContextDrawLinearGradient(c, sky, CGPointMake(0, MIN(0, top - 0.2 * s)), CGPointMake(0, top + 0.68 * s), kCGGradientDrawsAfterEndLocation);
+        CGContextDrawLinearGradient(c, sky, CGPointMake(0, top - 0.2 * s), CGPointMake(0, top + 0.68 * s),
+                                    kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation);
         CGGradientRelease(sky);
         CGColorSpaceRelease(space);
         for (int i = 0; i < 46; i++) {
@@ -58,9 +59,9 @@ static void paint(CGContextRef c, CGFloat s, CGFloat top, CGFloat high, BOOL dep
     ridge(0.63, 0.045, 7.2, 0.6);
     ink(0x6A2E74, 0.45);
     ridge(0.74, 0.05, 5.1, 2.3);
-    if (behind) return;
-    ink(0x351A50, 0.68);
+    ink(0x351A50, 0.62);
     ridge(0.86, 0.035, 6.0, 4.0);
+    if (behind) return;
     ink(0x150B2A, 0.92);
     ridge(1.0, 0.03, 4.0, 1.2);
     CGContextFillRect(c, CGRectMake(0.185 * s, top + 0.5 * s, 0.035 * s, 0.52 * s));
@@ -101,9 +102,9 @@ static AUScene *sampleScene(void) {
     scene.tall = painted(side, top, high, NO, YES);
     scene.tallness = high / side;
     scene.tallTop = top / side;
-    scene.plateDepth = painted(64, top / 8, round(high / 8), YES, YES);
+    scene.plateDepth = painted(128, top / 4, round(high / 4), YES, YES);
     scene.front = painted(side, top, high, NO, NO);
-    scene.frontDepth = painted(side / 2, top / 2, high / 2, YES, NO);
+    scene.frontDepth = painted(side, top, high, YES, NO);
     scene.square = CGRectMake(0, 0, side, side);
     scene.layers = @[];
     scene.backgroundDepth = 0.24;

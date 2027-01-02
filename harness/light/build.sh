@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
-#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings]      (Apple silicon, full Xcode)
+#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings|quick]      (Apple silicon, full Xcode)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; WHAT="${3:-all}"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)"
@@ -60,7 +60,19 @@ shot() {   # app picture words...
 }
 
 SCENE="$ROOT/harness/scene.m"
-if [ "$WHAT" != pages ]; then
+if [ "$WHAT" = quick ]; then
+  make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
+  shot AuraSettings settings-warm menu light
+  export WAIT=6
+  shot AuraSettings tuning-scene AUTuningPageAt dark tab=4
+  shot AuraSettings tuning-light AUTuningPage light
+  shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
+  shot AuraSettings lock-light AULockScreenPage light
+  shot AuraSettings lock-blur AULockScreenPage dark aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500
+  shot AuraSettings look-light SGAppearancePage light
+  shot AuraSettings search menu dark search=размытие
+  unset WAIT
+elif [ "$WHAT" != pages ]; then
   make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
   shot AuraSettings settings-warm menu dark
   export WAIT=6
@@ -100,7 +112,7 @@ if [ "$WHAT" != pages ]; then
   shot AuraSettings whatsnew-light whatsnew light
   unset WAIT
 fi
-if [ "$WHAT" != settings ]; then
+if [ "$WHAT" = all ] || [ "$WHAT" = pages ]; then
 make_app LightLibrary "$ROOT/harness/light/main.m" "$SCENE"
 shot LightLibrary library-warm light
 shot LightLibrary library-light light

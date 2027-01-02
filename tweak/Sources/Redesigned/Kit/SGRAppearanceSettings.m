@@ -68,6 +68,10 @@ static UIView *pageOf(BOOL light, CGSize size) {
     UIView *page = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
     page.backgroundColor = light ? UIColor.whiteColor : [UIColor colorWithWhite:0.07 alpha:1];
     page.clipsToBounds = YES;
+    page.layer.borderWidth = 1;
+    page.layer.borderColor = [UIColor colorWithWhite:0.5 alpha:0.35].CGColor;
+    page.layer.cornerRadius = 16;
+    page.layer.cornerCurve = kCACornerCurveContinuous;
     UIColor *ink = light ? UIColor.blackColor : UIColor.whiteColor;
     void (^add)(CGRect, UIColor *, CGFloat) = ^(CGRect frame, UIColor *color, CGFloat radius) {
         UIView *view = [[UIView alloc] initWithFrame:frame];
