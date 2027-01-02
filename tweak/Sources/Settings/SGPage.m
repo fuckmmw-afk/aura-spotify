@@ -26,7 +26,7 @@ static BOOL sg_pagesConform;
     self.accessibilityElementsHidden = YES;
     UIColor *ground = SGPageTone(SGPageBackground());
     CAGradientLayer *fade = (CAGradientLayer *)self.layer;
-    fade.colors = @[(id)ground.CGColor, (id)[ground colorWithAlphaComponent:0.96].CGColor, (id)[ground colorWithAlphaComponent:0].CGColor];
+    fade.colors = @[(id)ground.CGColor, (id)ground.CGColor, (id)[ground colorWithAlphaComponent:0].CGColor];
     fade.locations = @[@0, @0.78, @1];
     _title = [UILabel new];
     _title.textAlignment = NSTextAlignmentCenter;
@@ -200,6 +200,9 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     CGFloat roomy = owns ? MAX(safe, table.window.safeAreaInsets.top + 44) : safe;
     CGFloat height = roomy + (self.pagePinned ? kPinnedGap : kTopOverhang);
     _top.hidden = !owns;
+    // Solid down to the bar's foot, so no row reads through under the small title; only the overhang fades.
+    NSArray *solid = @[@0, @(roomy / MAX(1, height)), @1];
+    if (![((CAGradientLayer *)_top.layer).locations isEqualToArray:solid]) ((CAGradientLayer *)_top.layer).locations = solid;
     _top.frame = CGRectMake(0, y, table.bounds.size.width, height);
     _top.alpha = MAX(0, MIN(1, gone / 12));
     _top.title.font = SGCappedFont([UIFont systemFontOfSize:17 weight:UIFontWeightSemibold], 20);
