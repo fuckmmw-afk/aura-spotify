@@ -1,8 +1,8 @@
 #!/bin/bash
 # Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
-#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir>      (Apple silicon, full Xcode)
+#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings]      (Apple silicon, full Xcode)
 set -euo pipefail
-ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; WHAT="${3:-all}"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)"
 SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
 CC=(xcrun -sdk iphonesimulator clang -target arm64-apple-ios17.0-simulator -isysroot "$SDK" -fobjc-arc -g -Wno-deprecated-declarations)
@@ -53,13 +53,54 @@ shot() {   # app picture words...
   local app="$1" picture="$2"; shift 2
   xcrun simctl terminate "$UDID" "aura.harness.$app" 2>/dev/null || true
   xcrun simctl launch --stdout="$OUT/$picture.out.txt" --stderr="$OUT/$picture.txt" "$UDID" "aura.harness.$app" "$@" || true
-  sleep 12
+  sleep "${WAIT:-12}"
   # A page still blank by now is stuck rather than slow: where.
   sample "$app" 1 -file "$OUT/$picture.sample" >/dev/null 2>&1 || true
   xcrun simctl io "$UDID" screenshot "$OUT/$picture.png" || true
 }
 
 SCENE="$ROOT/harness/scene.m"
+if [ "$WHAT" != pages ]; then
+  make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
+  shot AuraSettings settings-warm menu dark
+  export WAIT=6
+  for theme in dark light; do
+    shot AuraSettings menu-$theme menu $theme
+    shot AuraSettings menu-foot-$theme menu $theme scroll=900
+    shot AuraSettings covers-$theme AUDepthPage $theme
+    shot AuraSettings covers-foot-$theme AUDepthPage $theme scroll=700
+    shot AuraSettings tuning-$theme AUTuningPage $theme
+    shot AuraSettings color-$theme AUThemePage $theme
+    shot AuraSettings lock-$theme AULockScreenPage $theme
+    shot AuraSettings lyrics-$theme SGLyricsSettingsPage $theme
+    shot AuraSettings look-$theme SGAppearancePage $theme
+    shot AuraSettings player-$theme SGPlayerSettingsPage $theme spotifyglass.redesign.player.background:7
+  done
+  shot AuraSettings tuning-lean AUTuningPageAt dark tab=1
+  shot AuraSettings tuning-fill AUTuningPageAt dark tab=2
+  shot AuraSettings tuning-lock AUTuningPageAt light tab=3
+  shot AuraSettings tuning-scene AUTuningPageAt dark tab=4
+  shot AuraSettings tuning-scroll AUTuningPage light scroll=500
+  shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
+  shot AuraSettings lock-lines AULockScreenPage dark spotifyglass.lockscreen.artwork:4 scroll=200
+  shot AuraSettings lock-blur AULockScreenPage light aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500
+  shot AuraSettings lyrics-typed SGLyricsSettingsPage light aura.poster.on:0 "row=Настроить машинку"
+  shot AuraSettings lyrics-poster SGLyricsSettingsPage dark aura.poster.on:1 "row=Настроить плакат"
+  shot AuraSettings lyrics-lines SGLyricsSettingsPage light aura.type.on:0
+  shot AuraSettings timing AULyricTimingPage light
+  shot AuraSettings models AUModelsPage dark
+  shot AuraSettings load AUDiagnosticsPage light
+  shot AuraSettings search menu dark search=размытие
+  shot AuraSettings audio SGDSPSettingsPage light
+  shot AuraSettings karaoke SGSingSettingsPage light
+  shot AuraSettings mod SGAboutPage light
+  shot AuraSettings tabbar SGNavbarPage light
+  shot AuraSettings flags SGAllFlagsPage light
+  shot AuraSettings whatsnew-dark whatsnew dark
+  shot AuraSettings whatsnew-light whatsnew light
+  unset WAIT
+fi
+if [ "$WHAT" != settings ]; then
 make_app LightLibrary "$ROOT/harness/light/main.m" "$SCENE"
 shot LightLibrary library-warm light
 shot LightLibrary library-light light
@@ -96,6 +137,7 @@ if make_app LightMenus "$ROOT/harness/light/menus.m" "$ROOT/harness/tabbar/touch
   shot LightMenus menu-dark menu dark
   shot LightMenus queue-light queue
   shot LightMenus queue-dark queue dark
+fi
 fi
 xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'eventMessage CONTAINS "harness" OR eventMessage CONTAINS "light:" OR eventMessage CONTAINS "redesign"' > "$OUT/log.txt" 2>/dev/null || true
 find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer "$WORK" -exec cp {} "$OUT/" \; 2>/dev/null || true

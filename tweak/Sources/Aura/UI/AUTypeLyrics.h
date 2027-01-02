@@ -46,6 +46,16 @@ NS_ASSUME_NONNULL_BEGIN
 #define AUKeyTypeLyricsOffset @"aura.type.offset"    // ms added to what is heard
 #define AUKeyTypeLyricsFPS @"aura.type.fps"          // the animation's frame rate: index of 24 / 30 / 60 / 120, 60 unset
 
+// «Плакат»: a word at a time, tall, in the middle; off until switched on, and before the typewriter when it is.
+#define AUKeyPoster @"aura.poster.on"
+#define AUKeyPosterBuild @"aura.poster.build"
+#define AUKeyPosterInvert @"aura.poster.invert"
+#define AUKeyPosterBlack @"aura.poster.black"
+#define AUKeyPosterColor @"aura.poster.color"
+#define AUKeyPosterHeight @"aura.poster.height"
+#define AUKeyPosterWidth @"aura.poster.width"
+#define AUKeyPosterLift @"aura.poster.lift"
+
 // The lock screen (iOS 26, under the 3D flight or the stretched cover): a clip per line, the line typed over that
 // track's own lock clip, drawn ahead while the line before shows. Timing from the lines remembered by ear, else the
 // source's words; the clip is handed over `lead` ms before the line so the lock screen has it on time.
@@ -55,17 +65,18 @@ NS_ASSUME_NONNULL_BEGIN
 #define AUKeyTypeLockLead @"aura.lock.type.lead"     // ms, −500…1500, 350 unset
 // The lyrics clips hold the lock screen (UI/AULockScreen offers its plain clip only when they do not).
 BOOL AUTypeLockShowing(void);
-NSArray *AUTypeLockRows(void);   // SGModRow, for the lock screen's section
 BOOL AUTypeLockTestClip(NSURL *file, NSURL *_Nullable background, BOOL still, NSArray *sourceLines, NSInteger index);   // the harness
 
 // The settings and the background ear, once Taurus is found (Hooks/AUHooks.x).
 void AUTypeLyricsStart(void);
 // A SGRKaraokeView laid out or moved to a window (Hooks/AUHooks.x).
 void AUTypeLyricsKaraokeLaidOut(UIView *karaoke);
-UIViewController *AUTypePage(void);
-UIViewController *AUCaptionPage(void);
-UIViewController *AUEarPage(void);
-UIViewController *AUPosterPage(void);
+// For the settings (UI/AULyricPages): the look read again now rather than at its next half second, what the ear has heard
+// and remembered, and all of it forgotten.
+void AUTypeLyricsReread(void);
+NSString *AUTypeLyricsHeard(void);
+NSUInteger AUTypeLyricsRemembered(void);
+void AUTypeLyricsForget(void);
 
 // The typeface itself, at a size, narrowed as the lyrics set it.
 CTFontRef _Nullable AUTypeFont(CGFloat size) CF_RETURNS_NOT_RETAINED;

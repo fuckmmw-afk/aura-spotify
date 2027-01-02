@@ -103,8 +103,8 @@ static NSString *signedNumber(double value, int decimals) {
     _touched = _dragging = -1;
     _detent = [UISelectionFeedbackGenerator new];
 
-    _grid = [self lineLayer:[UIColor colorWithWhite:1 alpha:0.08]];
-    _zero = [self lineLayer:[UIColor colorWithWhite:1 alpha:0.24]];
+    _grid = [self lineLayer:SGInkAlpha(0.08)];
+    _zero = [self lineLayer:SGInkAlpha(0.24)];
     _plot = [CALayer layer];
     _plot.mask = [CALayer layer];
     _plot.mask.backgroundColor = UIColor.blackColor.CGColor;
@@ -170,7 +170,7 @@ static NSString *signedNumber(double value, int decimals) {
     [_reset addTarget:self action:@selector(resetTapped) forControlEvents:UIControlEventTouchUpInside];
     _reset.accessibilityHint = SGL(_equalizer ? @"Every band back to zero." : @"Every point back to zero.");
     if (_equalizer) {
-        _presets = [self barButton:SGL(@"Custom") color:UIColor.whiteColor];
+        _presets = [self barButton:SGL(@"Custom") color:SGInk()];
         UIButtonConfiguration *config = _presets.configuration;
         config.image = [UIImage systemImageNamed:@"chevron.up.chevron.down" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:10 weight:UIImageSymbolWeightSemibold]];
         config.imagePlacement = NSDirectionalRectEdgeTrailing;
@@ -181,7 +181,7 @@ static NSString *signedNumber(double value, int decimals) {
     } else {
         _name = [UILabel new];
         _name.text = SGL(@"Amount");
-        _name.textColor = UIColor.whiteColor;
+        _name.textColor = SGInk();
         _name.accessibilityTraits = UIAccessibilityTraitHeader;
         [self addSubview:_name];
     }
@@ -506,7 +506,7 @@ static NSString *signedNumber(double value, int decimals) {
     [CATransaction setAnimationDuration:0.18];
     handle.transform = on ? CATransform3DMakeScale(1.6, 1.6, 1) : CATransform3DIdentity;
     [CATransaction commit];
-    _bandLabels[(NSUInteger)band].textColor = on ? UIColor.whiteColor : SGGrey();
+    _bandLabels[(NSUInteger)band].textColor = on ? SGInk() : SGGrey();
     [UIView animateWithDuration:0.18 animations:^{ self->_bubble.alpha = on ? 1 : 0; }];
 }
 

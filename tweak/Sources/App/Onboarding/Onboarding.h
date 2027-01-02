@@ -39,5 +39,5 @@ NSString *SGSpotifyVersion(void);
 NSArray<SGModRow *> *SGEnvironmentWarningRows(void);
 void SGCheckEnvironmentOnce(void);
 
-// The tour's prominent glass button, also What's new's Continue.
+// The filled capsule at the foot of the tour and of What's new.
 UIButton *SGOnboardingButton(NSString *title);

@@ -54,7 +54,7 @@ static UITableViewCell *tiledCell(UITableView *table, NSString *title, NSString 
     UITableViewCell *cell = SGDequeueCell(table, @"action");
     SGFillCell(cell, title, subtitle, color, nil);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-    content.image = SGTileImage(symbol);
+    content.image = SGRowSymbol(symbol);
     content.imageToTextPadding = 14;
     cell.contentConfiguration = content;
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
@@ -315,7 +315,7 @@ typedef NS_ENUM(NSInteger, SGGraphicEqRow) {
 
     _text = [UITextView new];
     _text.font = [UIFont monospacedSystemFontOfSize:12 weight:UIFontWeightRegular];
-    _text.textColor = UIColor.whiteColor;
+    _text.textColor = SGInk();
     _text.backgroundColor = UIColor.clearColor;
     _text.textContainerInset = UIEdgeInsetsMake(12, 16, 12, 16);
     _text.textContainer.lineFragmentPadding = 0;

@@ -21,6 +21,8 @@ NSString *SGRMusicName(NSString *text);
 void SGRLightPage(UIView *page);
 // The same for a sheet with a pane of the mod's own under it: the wide greys of its rows and bars go clear.
 void SGRLightSheet(UIView *pane);
+// One control of a page that paints itself for white (the mod's settings): its glass and glyph go light, and nothing else.
+void SGRLightControl(UIView *control);
 // Whether `view` stands in a light page or sheet. The player, and sheets and pages never marked, answer NO.
 BOOL SGRLightIn(UIView *view);
 // `light` in a light page, `dark` anywhere else; `dark` itself in the dark theme.

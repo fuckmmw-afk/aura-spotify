@@ -1,4 +1,5 @@
 #import "Core/SGCore.h"
+#import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Onboarding.h"
 #import "App/About/About.h"
@@ -25,7 +26,18 @@ static NSString *symbolFor(NSString *kind) {
         @"Performance": @"gauge.with.dots.needle.67percent",
         @"Reverts": @"arrow.uturn.backward",
     };
-    return symbols[kind] ?: @"circle.fill";
+    return symbols[kind] ?: @"circle";
+}
+
+// The kinds as Release Please writes them, as the sheet heads them.
+static NSString *headingFor(NSString *kind) {
+    NSDictionary<NSString *, NSString *> *names = @{
+        @"Features": @"Новое",
+        @"Fixes": @"Исправления",
+        @"Performance": @"Быстрее",
+        @"Reverts": @"Возвращено",
+    };
+    return names[kind] ?: kind;
 }
 
 static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight, UIColor *color) {
@@ -46,22 +58,25 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
 @interface SGWhatsNewController : UIViewController
 @end
 
-@implementation SGWhatsNewController
+@implementation SGWhatsNewController {
+    UIStackView *_column;
+    BOOL _shown;
+}
 
 - (instancetype)init {
     if (!(self = [super initWithNibName:nil bundle:nil])) return nil;
     self.modalPresentationStyle = UIModalPresentationPageSheet;
-    SGPresentDark(self);
+    SGPresentPage(self);
     self.sheetPresentationController.prefersGrabberVisible = YES;
     return self;
 }
 
 - (UIView *)rowFor:(SGUpdateChange *)change {
-    UIImageView *icon = SGSymbolView(symbolFor(change.kind), 20, UIImageSymbolWeightSemibold, 30);
-    icon.tintColor = SGGreen();
+    UIImageView *icon = SGSymbolView(symbolFor(change.kind), 20, UIImageSymbolWeightRegular, 30);
+    icon.tintColor = SGInk();
     // Commit titles start in lower case; a sentence on a sheet does not.
     NSString *line = change.text.length ? [[change.text substringToIndex:1].uppercaseString stringByAppendingString:[change.text substringFromIndex:1]] : @"";
-    UILabel *text = label(line, UIFontTextStyleBody, UIFontWeightRegular, UIColor.whiteColor);
+    UILabel *text = label(line, UIFontTextStyleBody, UIFontWeightRegular, SGInk());
     [text setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[icon, text]];
     row.alignment = UIStackViewAlignmentFirstBaseline;
@@ -72,16 +87,16 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    // iOS 26 gives a sheet its own material; before it the sheet takes the mod's page color.
-    if (@available(iOS 26.0, *)) {} else self.view.backgroundColor = SGPageBackground();
+    self.view.backgroundColor = SGPageBackground();
 
-    UILabel *title = label(@"What's New in Vitrine", UIFontTextStyleLargeTitle, UIFontWeightBold, UIColor.whiteColor);
+    UILabel *title = label(@"Что нового в Aura", UIFontTextStyleLargeTitle, UIFontWeightBold, SGInk());
     title.textAlignment = NSTextAlignmentCenter;
     title.accessibilityTraits = UIAccessibilityTraitHeader;
-    UILabel *version = label([NSString stringWithFormat:@"Version %s", SG_VERSION], UIFontTextStyleSubheadline, UIFontWeightRegular, SGGrey());
+    UILabel *version = label([NSString stringWithFormat:@"Версия %s", SG_VERSION], UIFontTextStyleSubheadline, UIFontWeightRegular, SGGrey());
     version.textAlignment = NSTextAlignmentCenter;
 
     UIStackView *column = [[UIStackView alloc] initWithArrangedSubviews:@[title, version]];
+    _column = column;
     column.axis = UILayoutConstraintAxisVertical;
     column.spacing = 6;
     [column setCustomSpacing:32 afterView:version];
@@ -89,7 +104,7 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
     for (SGUpdateChange *change in SGWhatsNewChanges()) {
         if (![change.kind isEqualToString:kind]) {
             kind = change.kind;
-            UILabel *heading = label(kind, UIFontTextStyleTitle3, UIFontWeightSemibold, UIColor.whiteColor);
+            UILabel *heading = label(headingFor(kind), UIFontTextStyleTitle3, UIFontWeightBold, SGInk());
             heading.accessibilityTraits = UIAccessibilityTraitHeader;
             if (column.arrangedSubviews.count > 2) [column setCustomSpacing:28 afterView:column.arrangedSubviews.lastObject];
             [column addArrangedSubview:heading];
@@ -107,7 +122,7 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
     [scroll addSubview:column];
     [self.view addSubview:scroll];
 
-    UIButton *done = SGOnboardingButton(@"Continue");
+    UIButton *done = SGOnboardingButton(@"Продолжить");
     [done addAction:[UIAction actionWithHandler:^(UIAction *action) {
         [self dismissViewControllerAnimated:YES completion:nil];
     }] forControlEvents:UIControlEventTouchUpInside];
@@ -130,6 +145,14 @@ static UILabel *label(NSString *text, UIFontTextStyle style, UIFontWeight weight
         [done.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-24],
         [done.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
     ]];
+}
+
+// The changes come up one after another, as the rows of the settings do.
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    if (_shown) return;
+    _shown = YES;
+    [_column.arrangedSubviews enumerateObjectsUsingBlock:^(UIView *view, NSUInteger i, BOOL *stop) { SGRiseIn(view, i); }];
 }
 
 // Continue and a swipe down both end here; the signing sheet waits for whatever held the screen.

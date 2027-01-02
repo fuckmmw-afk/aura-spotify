@@ -33,8 +33,6 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     _search = [UISearchBar new];
     _search.placeholder = [NSString stringWithFormat:SGL(@"Search %lu flags"), (unsigned long)SGFlagCount];
@@ -111,7 +109,7 @@ static NSString *flagState(const SGFlagDef *flag, id value) {
         control.selectedSegmentTintColor = SGGreen();
         // Capped, so the segments leave the flag's name its room at the accessibility sizes.
         UIFont *font = SGCappedFont(SGSubtitleFont(), 15);
-        [control setTitleTextAttributes:@{NSForegroundColorAttributeName: UIColor.whiteColor, NSFontAttributeName: font} forState:UIControlStateNormal];
+        [control setTitleTextAttributes:@{NSForegroundColorAttributeName: SGInk(), NSFontAttributeName: font} forState:UIControlStateNormal];
         [control setTitleTextAttributes:@{NSForegroundColorAttributeName: SGOnAccent(), NSFontAttributeName: font} forState:UIControlStateSelected];
         control.tag = path.row;
         [control addTarget:self action:@selector(segmentChanged:) forControlEvents:UIControlEventValueChanged];

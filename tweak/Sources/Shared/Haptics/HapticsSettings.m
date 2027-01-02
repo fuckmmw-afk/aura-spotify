@@ -227,7 +227,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *(^preview)(void), 
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Background Haptics Unavailable")
             message:message
             preferredStyle:UIAlertControllerStyleAlert];
-        SGPresentDark(alert);
+        SGPresentPage(alert);
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"OK") style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
     });
@@ -298,7 +298,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *(^preview)(void), 
     // message gives the path from there.
     NSString *message = SGL(@"In the Background needs iOS's Music Haptics. Settings opens on Spotify's page: go back to Settings, then Accessibility > Music Haptics, and turn it on.");
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"Turn On Music Haptics") message:message preferredStyle:UIAlertControllerStyleAlert];
-    SGPresentDark(alert);
+    SGPresentPage(alert);
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Not Now") style:UIAlertActionStyleCancel handler:nil]];
     UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil];

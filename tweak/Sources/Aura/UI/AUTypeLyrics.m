@@ -24,15 +24,6 @@
 #import <MediaPlayer/MediaPlayer.h>
 #endif
 
-#define AUKeyPoster @"aura.poster.on"
-#define AUKeyPosterBuild @"aura.poster.build"
-#define AUKeyPosterInvert @"aura.poster.invert"
-#define AUKeyPosterBlack @"aura.poster.black"
-#define AUKeyPosterColor @"aura.poster.color"
-#define AUKeyPosterHeight @"aura.poster.height"
-#define AUKeyPosterWidth @"aura.poster.width"
-#define AUKeyPosterLift @"aura.poster.lift"
-
 // The look, matched frame by frame against the reference video: sizes are shares of the view's width, the line pitch
 // and the gaps in em. The rest are settings (AUTSettings).
 static const CGFloat kMargin = 0.045;    // each side
@@ -1651,117 +1642,17 @@ void AUTypeLyricsStart(void) {
 
 #pragma mark - settings
 
-static void addRow(NSMutableArray *rows, id row) {
-    if (row) [rows addObject:row];
+void AUTypeLyricsReread(void) { gSetRead = 0; }
+
+NSString *AUTypeLyricsHeard(void) {
+    return [NSString stringWithFormat:@"%llu слогов · %@", AUVoiceOnsetCount(), AUVoiceHearing() ? @"слушает" : AUVoiceInstalled() ? @"тишина" : @"звук не подключён"];
 }
 
-static void addSlider(NSMutableArray *rows, NSString *title, NSString *subtitle, NSString *key, double low, double high,
-                      double step, double fallback, NSString *format, double multiplier, NSString *waitsOn) {
-    SGModRow *slider = AURowSlider(title, subtitle, low, high, step, ^double { return AUNumber(key, fallback); },
-                                   ^(double value) { AUSetNumber(key, value); },
-                                   ^NSString *(double value) { return [NSString stringWithFormat:format, value * multiplier]; });
-    slider.waitsOn = waitsOn;
-    addRow(rows, slider);
-}
+NSUInteger AUTypeLyricsRemembered(void) { return AUTTracker.shared.rememberedTracks; }
 
-UIViewController *AUPosterPage(void) {
-    NSMutableArray *rows = [NSMutableArray array];
-    SGModRow *on = AURowOption(@"Плакат", @"Одно слово по центру в такт вокалу. При включении заменяет печатную машинку в плеере.", AUKeyPoster);
-    on.changed = ^(BOOL value) { gSetRead = 0; AUSettingsChanged(); };
-    addRow(rows, on);
-    addRow(rows, AURowChoice(@"Цвет букв", nil, AUKeyPosterColor, @[@"Красный", @"Белый", @"Розовый"], 0));
-    addRow(rows, AURowSwitch(@"Чёрный фон", @"Если выключить, будет видна обложка.", AUKeyPosterBlack));
-    addRow(rows, AURowSwitch(@"По буквам", @"Если выключить, каждое слово появляется целиком.", AUKeyPosterBuild));
-    addRow(rows, AURowSwitch(@"Инверсия в начале строки", @"Первая часть слова на цветной полосе, затем узкие буквы.", AUKeyPosterInvert));
-    addSlider(rows, @"Высота букв", nil, AUKeyPosterHeight, 0.12, 0.50, 0.01, 0.30, @"%.0f%%", 100, nil);
-    addSlider(rows, @"Ширина букв", nil, AUKeyPosterWidth, 0.12, 0.70, 0.01, 0.24, @"%.0f%%", 100, nil);
-    addSlider(rows, @"Положение по вертикали", nil, AUKeyPosterLift, -0.18, 0.18, 0.01, 0, @"%+.0f%%", 100, nil);
-    return AUMakePage(@"Плакат", nil, @[AUSection(nil, rows, @"Требуется синхронизированный текст. При уменьшении движения слова появляются целиком без инверсии.")], nil);
-}
-
-UIViewController *AUTypePage(void) {
-    AUTypeLyricsWriteOutSwitches();
-    NSMutableArray *sections = [NSMutableArray array];
-    SGModRow *on = AURowSwitch(@"Печатная машинка", @"Печать в такт голосу. Чтобы увидеть её, выключи «Плакат».", AUKeyTypeLyrics);
-    on.changed = ^(BOOL value) { gSetRead = 0; AUSettingsChanged(); };
-    addRow(sections, AUSection(nil, @[on], nil));
-    NSMutableArray *where = [NSMutableArray array];
-    SGModRow *cursor = AURowSwitch(@"Курсор", @"Тонкая черта за последней буквой, мигает в паузах", AUKeyTypeLyricsCursor);
-    cursor.waitsOn = AUKeyTypeLyrics;
-    addRow(where, cursor);
-    addRow(sections, AUSection(@"Где", where, nil));
-
-    NSMutableArray *look = [NSMutableArray array];
-    addSlider(look, @"Размер", nil, AUKeyTypeLyricsSize, 0.5, 1.5, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLyrics);
-    addSlider(look, @"Ширина букв", @"Как в видео — 80%", AUKeyTypeLyricsWidth, 0.6, 1.0, 0.02, 0.80, @"%.0f%%", 100, AUKeyTypeLyrics);
-    addSlider(look, @"Вытянуть вверх", @"Буквы выше при той же ширине", AUKeyTypeLyricsStretch, 1.0, 1.8, 0.05, 1.3, @"×%.2f", 1, AUKeyTypeLyrics);
-    addSlider(look, @"Высота блока", @"Сколько места текст может занять по высоте (от ширины экрана); больше — крупнее и больше строк", AUKeyTypeLyricsBlock, 0.3, 1.2, 0.05, 0.7, @"%.0f%%", 100, AUKeyTypeLyrics);
-    addSlider(look, @"Межстрочный интервал", nil, AUKeyTypeLyricsPitch, 0.8, 1.3, 0.01, 0.95, @"%.2f em", 1, AUKeyTypeLyrics);
-    addSlider(look, @"Высота на экране", @"Выше или ниже середины", AUKeyTypeLyricsLift, -0.3, 0.3, 0.01, 0, @"%+.0f%%", 100, AUKeyTypeLyrics);
-    addSlider(look, @"Свечение", nil, AUKeyTypeLyricsGlow, 0, 1, 0.05, 0.35, @"%.0f%%", 100, AUKeyTypeLyrics);
-    addSlider(look, @"Цвет под обложку", @"0 — чисто белый; свечение красится сильнее букв", AUKeyTypeLyricsTint, 0, 1, 0.05, 0.5, @"%.0f%%", 100, AUKeyTypeLyrics);
-    addRow(sections, AUSection(@"Вид", look, nil));
-
-    NSMutableArray *motion = [NSMutableArray array];
-    SGModRow *fps = AURowChoice(@"Частота кадров", @"Анимации текста; 120 — только на ProMotion и если Spotify её разрешает", AUKeyTypeLyricsFPS, @[@"24", @"30", @"60", @"120"], 2);
-    fps.waitsOn = AUKeyTypeLyrics;
-    addRow(motion, AURowSymbol(fps, @"speedometer"));
-    addSlider(motion, @"Резкость", @"Как быстро и жёстко буквы прыгают на новое место", AUKeyTypeLyricsSnap, 0, 1, 0.05, 0.75, @"%.0f%%", 100, AUKeyTypeLyrics);
-    addSlider(motion, @"Растяжка пробелов", @"За сколько раздвигаются пробелы строки, ставшей по ширине", AUKeyTypeLyricsGaps, 0, 2, 0.05, 0.8, @"%.2f с", 1, AUKeyTypeLyrics);
-    addSlider(motion, @"Проявление буквы", @"Сколько новая буква выходит из размытия", AUKeyTypeLyricsAppear, 0, 0.4, 0.01, 0.11, @"%.0f мс", 1000, AUKeyTypeLyrics);
-    addSlider(motion, @"Скорость печати", @"Не медленнее стольких мс на букву", AUKeyTypeLyricsSpeed, 15, 150, 5, 60, @"%.0f мс", 1, AUKeyTypeLyrics);
-    addSlider(motion, @"Плавание в 3D", @"Наклон и дрейф страницы, у каждой строки свой", AUKeyTypeLyricsMotion, 0, 2, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLyrics);
-    addSlider(motion, @"Линза", @"Буквы у краёв крупнее, строки выгнуты (минус — наоборот)", AUKeyTypeLyricsLens, -1, 2, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLyrics);
-    addSlider(motion, @"Держать строку", @"Сколько спетая строка стоит, если следующая не скоро", AUKeyTypeLyricsHold, 0.5, 15, 0.5, 2.5, @"%.1f с", 1, AUKeyTypeLyrics);
-    addRow(sections, AUSection(@"Движение", motion, nil));
-
-    return AUMakePage(@"Печатная машинка", nil, sections, nil);
-}
-
-UIViewController *AUCaptionPage(void) {
-    NSMutableArray *sections = [NSMutableArray array];
-    NSMutableArray *captions = [NSMutableArray array];
-    SGModRow *automatic = AURowSwitch(@"Распознавать без текста", @"Если источники не нашли текст, распознавать слова на iPhone при открытом Spotify", AUCaptionKey);
-
-    addRow(captions, automatic);
-    SGModRow *language = AURowChoice(@"Язык песни", @"Выберите язык вокала", AUCaptionLanguage,
-                                    @[@"Как на iPhone", @"Русский", @"Английский"], 0);
-    language.waitsOn = AUCaptionKey;
-    addRow(captions, language);
-    addRow(captions, AURowStat(@"Состояние", ^NSString *{ return AUCaptionStatus(); }));
-    addRow(sections, AUSection(@"Распознавание", captions, @"Без микрофона и отправки звука на сервер. Слова появляются с задержкой и могут содержать ошибки."));
-    return AUMakePage(@"Распознавание слов", nil, sections, nil);
-}
-
-UIViewController *AUEarPage(void) {
-    NSMutableArray *sections = [NSMutableArray array];
-    NSMutableArray *ear = [NSMutableArray array];
-    SGModRow *byEar = AURowSwitch(@"Тайминг на слух", @"Подстраивать печать слогов под звук в пределах строки", AUKeyTypeLyricsEar);
-
-    addRow(ear, AURowSymbol(byEar, @"waveform"));
-    SGModRow *align = AURowSwitch(@"Синхронизация по словам", @"Сопоставлять текст с вокалом на iPhone и запоминать время строк и слов. Для потоков точнее со второго прослушивания.", AUAlignKey);
-    align.waitsOn = AUKeyTypeLyricsEar;
-    addRow(ear, align);
-    addRow(ear, AURowStat(@"Слова с таймингами", ^NSString *{ return AUAlignStatus(); }));
-    SGModRow *learn = AURowSwitch(@"Учиться в фоне", @"Слушать и запоминать строки, даже когда текст не открыт", AUKeyTypeLyricsLearn);
-    learn.waitsOn = AUKeyTypeLyricsEar;
-    addRow(ear, learn);
-    SGModRow *words = AURowOption(@"Даже при пословном тайминге", @"Обычно, если источник сам знает время каждого слова, берётся оно", AUKeyTypeLyricsEarWords);
-    words.waitsOn = AUKeyTypeLyricsEar;
-    addRow(ear, words);
-    addSlider(ear, @"Чувствительность", @"Больше — слышит больше слогов (и шума)", AUKeyTypeLyricsSensitivity, 0.5, 2, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLyricsEar);
-    addSlider(ear, @"Сдвиг", @"Если буквы спешат, ставьте плюс. Если опаздывают, минус", AUKeyTypeLyricsOffset, -400, 400, 10, 0, @"%+.0f мс", 1, AUKeyTypeLyricsEar);
-    addRow(ear, AURowStat(@"Услышано", ^NSString *{
-        return [NSString stringWithFormat:@"%llu слогов · %@ · запомнено треков: %lu", AUVoiceOnsetCount(),
-                AUVoiceHearing() ? @"слушает" : AUVoiceInstalled() ? @"тишина" : @"звук не подключён",
-                (unsigned long)AUTTracker.shared.rememberedTracks];
-    }));
-    SGModRow *forget = AURowAction(@"Забыть тайминги", @"Все запомненные строки услышатся заново", ^{ [AUTTracker.shared forget]; AUAlignForget(); });
-    forget.color = UIColor.systemRedColor;
-    addRow(ear, forget);
-    addRow(sections, AUSection(@"На слух", ear, @"Распознавание работает локально при открытом Spotify. Проверенный файл Lossless анализируется заранее, поток — по ходу песни. Сохраняются только тайминги. Без разрешения iOS или при нехватке совпадений остаётся прежний режим."));
-    return AUMakePage(@"Тайминг на слух", nil, sections, nil);
-
+void AUTypeLyricsForget(void) {
+    [AUTTracker.shared forget];
+    AUAlignForget();
 }
 
 // Taurus dims and locks a row whose waitsOn key is unset (SGFlag reads unset as off), while Aura's switches are on
@@ -2307,15 +2198,3 @@ static void startLockLyrics(void) {
 #else
 static void startLockLyrics(void) {}
 #endif
-
-NSArray *AUTypeLockRows(void) {
-    NSMutableArray *rows = [NSMutableArray array];
-    AUTypeLyricsWriteOutSwitches();
-    SGModRow *on = AURowSwitch(@"Печатная машинка", @"Строка текста печатается поверх 3D-облёта или растянутой обложки: свой клип на каждую строку. В лёгком режиме не работает", AUKeyTypeLock);
-    on.changed = ^(BOOL value) { AUSettingsChanged(); };
-    addRow(rows, AURowSymbol(on, @"character.cursor.ibeam"));
-    addSlider(rows, @"Размер текста", @"От размера в приложении", AUKeyTypeLockSize, 0.5, 1.5, 0.05, 1.0, @"×%.2f", 1, AUKeyTypeLock);
-    addSlider(rows, @"Высота текста", @"Выше или ниже середины между часами и кнопками", AUKeyTypeLockLift, -0.3, 0.3, 0.01, 0, @"%+.0f%%", 100, AUKeyTypeLock);
-    addSlider(rows, @"Опережение", @"На сколько раньше строки клип отдаётся экрану блокировки; если текст опаздывает — больше", AUKeyTypeLockLead, -500, 1500, 50, 350, @"%.0f мс", 1, AUKeyTypeLock);
-    return rows;
-}

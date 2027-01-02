@@ -17,7 +17,7 @@
 // width, and every choice stays one tap away with the card showing it at once. A note under the control says what the
 // choice does; it is given the room of the longest note, so the rows under it hold still as it changes.
 //
-// Under the header: the rows that follow the choice (Animated's sources and its Low Data Mode switch; Fluid's
+// Under the header: the rows that follow the choice (Animated's downloads; Fill's own, which the caller brings; Fluid's
 // five sliders and their Reset, which the card and the player follow as they move, SGRFluid.h), the Mini
 // player section (Redesigned/NowPlayingBar/NowPlayingBarSettings.m), then the sections either look shares.
 //
@@ -48,7 +48,7 @@ static NSArray<NSString *> *backgroundNotes(void) {
         @"The song's sound as gentle hills in the cover's colors, over Fluid held still. They settle while a song is paused.",
         @"Plain black, with nothing moving.",
         @"A picture from your photos, held still under a dark veil. Without one, the player is black.",
-        @"The cover across the whole screen, melting into its color, with the 3D scene from the Aura page.",
+        @"The cover across the whole screen, melting into its color, moving with the phone.",
     ];
 }
 
@@ -363,11 +363,10 @@ SGModRow *SGRLyricsHideRow(void) {
     return row;
 }
 
-UIViewController *SGRPlayerSettingsPage(NSArray *more) {
-    SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData);
-    lowData.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
-    SGModRow *sources = SGMotionSourcesRow();
-    sources.visible = lowData.visible;
+UIViewController *SGRPlayerSettingsPage(SGModSection *fill, NSArray *more) {
+    SGModRow *downloads = SGMotionDownloadsRow();
+    downloads.searchChildren = NO;   // found under the lock screen's
+    downloads.visible = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundAnimated; };
 
     __block __weak UITableViewController *weakPage;
     SGModRow *reset = SGActionRow(@"Reset", nil, ^{
@@ -394,20 +393,19 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
         SGRPlayerRefreshConnect();
     };
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:
-        SGSection(nil, @[choosePhoto, sources, lowData]),
+        SGSection(nil, @[choosePhoto, downloads]),
         SGNotedSection(nil, fluid, @"Brightness above 100% can make white text harder to read. A paused song holds the "
                                    @"background still. Animated and Visualizer use these where they show Fluid."),
         SGSection(nil, @[SGWithTile(remember, @"speedometer", UIColor.systemOrangeColor)]),
         SGNotedSection(@"Controls", @[SGSwitchRow(@"Volume", nil, SGRKeyPlayerVolume),
-                                      SGOptionRow(@"Follow the cover", nil, SGRKeyPlayerFollowsCover),
                                       litDevice,
                                       SGOptionRow(@"Spotify's icons", @"Lyrics, device, queue and the AI DJ's button", SGRKeyPlayerSpotifyIcons)],
                        @"Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. "
-                       @"Follow the cover paints the like, shuffle, repeat, device and queue buttons, and the mini player's device and like, in the color of the song playing. "
                        @"Color the device button lights it in the accent instead of keeping it with the rest of the row, as Spotify does. "
                        @"Spotify's icons keeps Spotify's own glyphs in the row under the controls instead of the Music app's."),
         SGNotedSection(@"Mini player", SGRNowPlayingBarRows(),
                        @"Apple Music style moves the now playing bar in between two tabs as you scroll down."), nil];
+    if (fill) [sections insertObject:fill atIndex:1];
     [sections addObjectsFromArray:more];
     NSString *footer = @"Hide on the player and Spotify's icons apply after you restart Spotify.";
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:@"Player" intro:nil sections:sections footer:footer];

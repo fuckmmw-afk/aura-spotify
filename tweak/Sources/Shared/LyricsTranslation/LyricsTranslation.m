@@ -1192,7 +1192,7 @@ static void askForKey(void) {
     NSString *message = [p->keyNote stringByAppendingString:@"\n\nCopy the key, then tap Paste Key."];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"%@ API key", p->name]
                                                                    message:message preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // over the dark settings, whatever the system's
+    SGPresentPage(alert);
     __weak UIAlertController *weakAlert = alert;
     void (^saveServer)(void) = ^{
         if (!server) return;
@@ -1209,7 +1209,7 @@ static void askForKey(void) {
             UIAlertController *none = [UIAlertController alertControllerWithTitle:@"No key on the clipboard"
                                                                           message:@"Copy the API key, then tap Paste Key again."
                                                                    preferredStyle:UIAlertControllerStyleAlert];
-            none.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+            SGPresentPage(none);
             [none addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleCancel handler:nil]];
             [SGTopController() presentViewController:none animated:YES completion:nil];
             return;
@@ -1419,7 +1419,7 @@ static void askForModel(void) {
     NSString *example = p->models[1] ?: p->models[0] ?: @"gpt-6-astra, or a model your server lists";
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:@"%@ model", p->name]
         message:[NSString stringWithFormat:@"A model id, such as %@.", example] preferredStyle:UIAlertControllerStyleAlert];
-    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGPresentPage(alert);
     __weak UIAlertController *weakAlert = alert;
     UIAlertAction *save = [UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSString *modelID = modelIDIn(weakAlert.textFields.firstObject.text, p);
@@ -1475,7 +1475,7 @@ static NSArray<NSString *> *modelMenu(const SGAIProvider *p) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = _batch ? @"Batch prompt" : @"Translation prompt";
-    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.view.backgroundColor = SGPageBackground();
     _text = [UITextView new];
     _text.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     _text.adjustsFontForContentSizeCategory = YES;
@@ -1590,7 +1590,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
                                        ^NSString *{ return storedString(SGKeyAIPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[SGPromptEditor new]];
         nav.modalPresentationStyle = UIModalPresentationPageSheet;
-        SGPresentDark(nav);
+        SGPresentPage(nav);
         [SGTopController() presentViewController:nav animated:YES completion:nil];
     });
     // Low first: 3.8 Flash refuses minimal.
@@ -1629,7 +1629,7 @@ NSArray<SGModRow *> *SGAITranslatorRows(void) {
                                                ^NSString *{ return storedString(SGKeyLyricsBatchPrompt) ? @"Edited" : @"Default"; }, ^{
         UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[[SGPromptEditor alloc] initWithBatch:YES]];
         nav.modalPresentationStyle = UIModalPresentationPageSheet;
-        SGPresentDark(nav);
+        SGPresentPage(nav);
         [SGTopController() presentViewController:nav animated:YES completion:nil];
     });
     SGModRow *skipSavedRow = SGSwitchRow(@"Skip saved translations", @"Skip songs that already have a saved translation", SGKeyLyricsBatchSkipSaved);

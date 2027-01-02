@@ -318,14 +318,14 @@ static UIFont *tabular(UIFont *font) {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
     self.selectionStyle = UITableViewCellSelectionStyleNone;
     _title = [UILabel new];
-    _title.textColor = UIColor.whiteColor;
+    _title.textColor = SGInk();
     _title.isAccessibilityElement = NO;
     _value = [UILabel new];
     _value.textColor = SGGrey();
     _value.textAlignment = NSTextAlignmentRight;
     _value.isAccessibilityElement = NO;
     _slider = [SGDSPSlider new];
-    _slider.maximumTrackTintColor = [UIColor colorWithWhite:1 alpha:0.16];
+    _slider.maximumTrackTintColor = SGInkAlpha(0.16);
     [_slider addTarget:self action:@selector(moved) forControlEvents:UIControlEventValueChanged];
     [_slider addTarget:self action:@selector(released) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
     for (UIView *view in @[_title, _value, _slider]) [self.contentView addSubview:view];
@@ -520,7 +520,7 @@ static UIFont *tabular(UIFont *font) {
     _creditsText.backgroundColor = UIColor.clearColor;
     _creditsText.textContainerInset = UIEdgeInsetsZero;
     _creditsText.textContainer.lineFragmentPadding = 0;
-    _creditsText.linkTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
+    _creditsText.linkTextAttributes = @{NSForegroundColorAttributeName: SGInk()};
     _credits = [UIView new];
     [_credits addSubview:_creditsText];
 }

@@ -29,8 +29,8 @@
 @property (nonatomic, copy) void (^changed)(BOOL on);   // after the switch is stored; the page reloads
 @property (nonatomic, strong) UIColor *color;   // title, subtitle and symbol, for a warning row
 @property (nonatomic, copy) NSString *symbol;
-@property (nonatomic) BOOL forceTile; // Show a tile for this row independently of the page.
-@property (nonatomic, strong) UIColor *tint;   // the square under the symbol, gray when nil (SGWithTile)
+@property (nonatomic) BOOL forceTile; // Show the symbol for this row independently of the page.
+@property (nonatomic, strong) UIColor *tint;   // kept for search; the symbols are drawn in the page's ink (SGWithTile)
 // A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
 @property (nonatomic) BOOL glows;
 // The switch shows the opposite of what is stored under its key (SGShownRow).
@@ -71,6 +71,28 @@
 // not when search builds the page to index it.
 @property (nonatomic, copy) BOOL (^isNew)(void);
 @property (nonatomic, copy) void (^opened)(void);
+// A row drawn by a cell class of its own (SGModControls.h), which answers SGModControl.
+@property (nonatomic) Class cell;
+// The numbers a control of several sets at once, each a slider row (SGSliderRow): a pad's two axes, a band's two ends,
+// a shelf of dials.
+@property (nonatomic, copy) NSArray<SGModRow *> *parts;
+// What a number is until it is touched: marked on its control, and put back by a double tap on it.
+@property (nonatomic, copy) NSNumber *standard;
+// A view the row shows in place of text, `viewHeight` tall: a live demo. Made once, the first time the row is drawn.
+@property (nonatomic, copy) UIView *(^view)(void);
+@property (nonatomic) CGFloat viewHeight;
+// The row's action on a filled capsule across the page, for the one thing a page is there to do.
+@property (nonatomic) BOOL prominent;
+@end
+
+// What a cell of SGModRow.cell answers. `readRow` takes the row's numbers again after something else changed them, and
+// leaves a control under a finger alone.
+@protocol SGModControl <NSObject>
++ (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width;
+- (void)showRow:(SGModRow *)row;
+@optional
+- (void)readRow;
+- (BOOL)isHeld;
 @end
 
 @interface SGModSection : NSObject
@@ -83,7 +105,7 @@
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Asks every row's `visible` again, after something other than a switch on the page changed what it reads.
 - (void)refreshVisibility;
-// Rows draw their symbol on a colored tile; off, the default, they show none. Mod Settings' main page has them.
+// Every row of the page draws its symbol. Elsewhere a section's rows do when each of them has one.
 @property (nonatomic) BOOL tiles;
 // The root settings search reads the same descriptors the page draws, without loading its view.
 @property (nonatomic, readonly) NSArray<SGModSection *> *settingsSections;
@@ -134,9 +156,15 @@ SGModRow *SGLinkRow(NSString *title, NSString *subtitle, NSString *url);
 SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void));
 SGModSection *SGSection(NSString *title, NSArray<SGModRow *> *rows);
 SGModSection *SGNotedSection(NSString *title, NSArray<SGModRow *> *rows, NSString *footer);
-// Gives a row its leading symbol, drawn on a gray tile unless the row has a color of its own.
+// A demo as a row of its own, `height` tall, made by `make` once.
+SGModRow *SGViewRow(CGFloat height, UIView *(^make)(void));
+// An action on a filled capsule (SGModRow.prominent).
+SGModRow *SGButtonRow(NSString *title, void (^action)(void));
+// Gives a row its leading symbol, an outline in the page's ink.
 SGModRow *SGWithSymbol(SGModRow *row, NSString *symbol);
-// The same on a tile of `color`, the way Settings colors the icon of each of its rows.
+// The same, with the color the row had when the symbols sat on tiles.
 SGModRow *SGWithTile(SGModRow *row, NSString *symbol, UIColor *color);
 
+// After a control on the page set something: the page it is on asks its rows' `visible` again.
+void SGModPageRefreshAround(UIView *control);
 BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections);

@@ -58,13 +58,14 @@ static CGFloat height(float rms) {
     // Glass over the card's flat gray shows little of itself, so a light wash gives the track its shape.
     UIView *glass = SGGlassFor(self, @selector(initWithFrame:));
     glass.userInteractionEnabled = NO;
-    self.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
+    glass.hidden = SGPageLight();   // dark glass, for the dark page
+    self.backgroundColor = SGInkAlpha(0.1);
     _fill = [UIView new];
-    _fill.backgroundColor = [UIColor colorWithWhite:0.94 alpha:1];
+    _fill.backgroundColor = SGInk();
     _fill.userInteractionEnabled = NO;
     [self addSubview:_fill];
     _mark = [UIView new];
-    _mark.backgroundColor = [UIColor colorWithWhite:1 alpha:0.35];
+    _mark.backgroundColor = SGInkAlpha(0.35);
     _mark.userInteractionEnabled = NO;
     [self addSubview:_mark];
     _glyph = SGSymbolView(@"music.mic", 20, UIImageSymbolWeightSemibold, 28);
@@ -86,10 +87,10 @@ static CGFloat height(float rms) {
     CGFloat filled = size.height * self.level / 2;
     _fill.frame = CGRectMake(0, size.height - filled, size.width, filled);
     _mark.frame = CGRectMake(size.width * 0.3, size.height / 2 - 0.5, size.width * 0.4, 1);
-    _mark.backgroundColor = self.level > 1 ? [UIColor colorWithWhite:0 alpha:0.25] : [UIColor colorWithWhite:1 alpha:0.35];
+    _mark.backgroundColor = self.level > 1 ? [SGPageBackground() colorWithAlphaComponent:0.35] : SGInkAlpha(0.35);
     _glyph.center = CGPointMake(size.width / 2, size.height - size.width / 2);
     // Dark over the fill, light over the glass.
-    _glyph.tintColor = filled > size.width / 2 + 12 ? UIColor.blackColor : UIColor.whiteColor;
+    _glyph.tintColor = filled > size.width / 2 + 12 ? SGPageBackground() : SGInk();
 }
 
 - (void)setLevel:(float)level {
@@ -171,7 +172,7 @@ static CGFloat height(float rms) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _card = [UIView new];
-    _card.backgroundColor = SGCardBackground();
+    _card.backgroundColor = SGFieldBackground();
     _card.layer.cornerRadius = 26;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.clipsToBounds = YES;
@@ -179,7 +180,7 @@ static CGFloat height(float rms) {
 
     _title = [SGMarqueeLabel new];
     _title.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:20 weight:UIFontWeightSemibold] maximumPointSize:26];
-    _title.textColor = UIColor.whiteColor;
+    _title.textColor = SGInk();
     _artist = [SGMarqueeLabel new];
     _artist.font = [UIFontMetrics.defaultMetrics scaledFontForFont:[UIFont systemFontOfSize:15] maximumPointSize:20];
     _artist.textColor = SGGrey();
@@ -196,7 +197,7 @@ static CGFloat height(float rms) {
     _graph.accessibilityElementsHidden = YES;
     _graph.layer.masksToBounds = YES;
     _rest = [CAShapeLayer layer];
-    _rest.strokeColor = [UIColor colorWithWhite:1 alpha:0.38].CGColor;
+    _rest.strokeColor = SGInkLayer(0.38);
     _vocals = [CAShapeLayer layer];
     _vocals.strokeColor = SGGreen().CGColor;
     _vocals.lineWidth = 2.5;
@@ -216,10 +217,11 @@ static CGFloat height(float rms) {
     [_card addSubview:_graph];
 
     _play = [UIButton buttonWithType:UIButtonTypeSystem];
-    _play.tintColor = UIColor.whiteColor;
+    _play.tintColor = SGInk();
     SGGlassFor(_play, @selector(addSubview:)).userInteractionEnabled = NO;
     SGGlassInteractive(_play, SGGlassFor(_play, @selector(addSubview:)));
-    _play.backgroundColor = [UIColor colorWithWhite:1 alpha:0.1];
+    SGGlassFor(_play, @selector(addSubview:)).hidden = SGPageLight();
+    _play.backgroundColor = SGInkAlpha(0.1);
     _play.layer.cornerRadius = 24;
     [_play addTarget:self action:@selector(playTapped) forControlEvents:UIControlEventTouchUpInside];
     [_card addSubview:_play];

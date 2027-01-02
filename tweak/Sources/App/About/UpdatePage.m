@@ -275,7 +275,7 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
     SGFillCell(cell, row.title, row.subtitle, nil, nil);
     if (row.symbol) {
         UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-        content.image = SGTileImage(row.symbol);
+        content.image = SGRowSymbol(row.symbol);
         content.imageToTextPadding = 14;
         cell.contentConfiguration = content;
     }

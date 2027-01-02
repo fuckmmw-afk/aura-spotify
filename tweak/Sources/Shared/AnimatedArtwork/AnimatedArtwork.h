@@ -116,7 +116,7 @@ void SGMotionClipFor(NSString *uri, NSURL *canvas, NSString *artist, NSString *a
 // The track is walked again from the player's last state: a setting it depends on changed.
 - (void)restart;
 @end
-// The row that opens the ordered list, for the Player page and the lock screen's.
+// The row that opens the ordered list, on the downloads' page (SGMotionDownloadsRow).
 @class SGModRow;
 SGModRow *SGMotionSourcesRow(void);
 
@@ -129,8 +129,11 @@ NSURL *SGMotionMadeFile(NSString *key);
 // The first frame of a local video. Main queue.
 void SGMotionPoster(NSURL *file, void (^done)(UIImage *poster));
 
-// Settings: what the lock screen shows, the lyrics' style and Low Data Mode; below iOS 26 the one row
-// SGLockScreenArtworkNeedsRow, which says the setting needs iOS 26 and, tapped, why.
+// Settings: the lock screen's lyrics style and its star, the downloads' page, and what there is below iOS 26: the add-on's
+// rows, or SGLockScreenArtworkNeedsRow, which says the setting needs iOS 26 and, tapped, why.
+SGModRow *SGLockScreenLyricsStyleRow(void);
+SGModRow *SGLockScreenStarRow(void);
+SGModRow *SGMotionDownloadsRow(void);
 NSArray *SGLockScreenMotionRows(void);
 SGModRow *SGLockScreenArtworkNeedsRow(void);
 

@@ -28,12 +28,13 @@ static char kPaneKey;
 @end
 
 UIButton *SGOnboardingButton(NSString *title) {
-    UIButtonConfiguration *config;
-    if (@available(iOS 26.0, *)) config = [UIButtonConfiguration prominentGlassButtonConfiguration];
-    else config = [UIButtonConfiguration filledButtonConfiguration];
+    UIButtonConfiguration *config = [UIButtonConfiguration filledButtonConfiguration];
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
-    config.baseBackgroundColor = SGGreen();
-    config.baseForegroundColor = SGOnAccent();
+    // White with black words in the dark, black with white ones on a light page.
+    config.baseBackgroundColor = SGInk();
+    config.baseForegroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleLight ? UIColor.whiteColor : UIColor.blackColor;
+    }];
     config.contentInsets = NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
     config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{NSFontAttributeName: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]}];
     UIButton *button = [UIButton buttonWithConfiguration:config primaryAction:nil];
@@ -190,7 +191,7 @@ static const CGFloat kLogoRadius = 22;
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.isAccessibilityElement = YES;
-    self.accessibilityLabel = @"Vitrine";
+    self.accessibilityLabel = @"Aura";
     self.accessibilityTraits = UIAccessibilityTraitImage;
 
     _pane = [UIView new];

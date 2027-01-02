@@ -1,18 +1,14 @@
 #import "ModSearchPage.h"
 #import "Core/SGCore.h"
 #import "Settings/SGPageStyle.h"
-#import "Redesigned/Kit/SGRGlass.h"
 
-static const CGFloat kSearchHeight = 38, kSearchHeaderHeight = 48, kRevealPull = 36;
-static char kSearchPane, kSearchDim, kCancelPane;
+static const CGFloat kSearchHeight = 42;
 
-// Compact field with Search's glass material. Like playlist Find, the inactive field
-// belongs to the scrolling content; the dismiss button belongs only to active search.
+// The field under the page's title: a capsule off the page's ground, and Cancel beside it while it is typed in.
 @interface SGModSearchHeader : UIView
 @property (nonatomic, strong, readonly) UITextField *field;
 @property (nonatomic, strong, readonly) UIButton *cancel;
 @property (nonatomic) BOOL active;
-@property (nonatomic) UIEdgeInsets cardInsets;
 @end
 
 @implementation SGModSearchHeader {
@@ -21,83 +17,61 @@ static char kSearchPane, kSearchDim, kCancelPane;
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
-    self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    self.backgroundColor = UIColor.clearColor;
-    _cardInsets = UIEdgeInsetsMake(0, 20, 0, 20);
     _capsule = [UIView new];
-    _capsule.backgroundColor = UIColor.clearColor;
+    _capsule.backgroundColor = SGFieldBackground();
+    _capsule.layer.cornerRadius = kSearchHeight / 2;
+    _capsule.layer.cornerCurve = kCACornerCurveContinuous;
     [self addSubview:_capsule];
     _field = [UITextField new];
-    _field.backgroundColor = UIColor.clearColor;
-    _field.borderStyle = UITextBorderStyleNone;
-    _field.font = [UIFont systemFontOfSize:15 weight:UIFontWeightRegular];
-    _field.textColor = UIColor.whiteColor;
-    _field.tintColor = SGGreen();
-    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"Search settings")
-        attributes:@{NSForegroundColorAttributeName:[UIColor colorWithWhite:1 alpha:0.66]}];
+    _field.font = [UIFont systemFontOfSize:16];
+    _field.textColor = SGInk();
+    _field.tintColor = SGAccentMark();
+    _field.keyboardAppearance = SGPageLight() ? UIKeyboardAppearanceLight : UIKeyboardAppearanceDark;
+    _field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:SGL(@"Search settings") attributes:@{NSForegroundColorAttributeName: SGInkAlpha(0.45)}];
     _field.autocorrectionType = UITextAutocorrectionTypeNo;
     _field.autocapitalizationType = UITextAutocapitalizationTypeNone;
     _field.clearButtonMode = UITextFieldViewModeWhileEditing;
     _field.returnKeyType = UIReturnKeySearch;
     _field.accessibilityLabel = SGL(@"Search mod settings");
-    _field.accessibilityIdentifier = @"vitrine.settings.search.field";
-    UIView *iconBox = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 27, kSearchHeight)];
-    UIImageView *icon = SGSymbolView(@"magnifyingglass", 16, UIImageSymbolWeightMedium, 19);
-    icon.tintColor = UIColor.whiteColor;
-    icon.center = CGPointMake(13.5, kSearchHeight / 2);
-    [iconBox addSubview:icon];
-    _field.leftView = iconBox;
+    _field.accessibilityIdentifier = @"aura.settings.search.field";
+    UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 30, kSearchHeight)];
+    UIImageView *icon = SGSymbolView(@"magnifyingglass", 16, UIImageSymbolWeightMedium, 20);
+    icon.tintColor = SGInkAlpha(0.45);
+    icon.center = CGPointMake(12, kSearchHeight / 2);
+    [box addSubview:icon];
+    _field.leftView = box;
     _field.leftViewMode = UITextFieldViewModeAlways;
     [_capsule addSubview:_field];
     _cancel = [UIButton buttonWithType:UIButtonTypeSystem];
-    [_cancel setImage:[UIImage systemImageNamed:@"xmark" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:15 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
-    _cancel.tintColor = UIColor.whiteColor;
+    [_cancel setTitle:SGL(@"Cancel") forState:UIControlStateNormal];
+    _cancel.titleLabel.font = [UIFont systemFontOfSize:16];
+    _cancel.tintColor = SGInk();
     _cancel.accessibilityLabel = SGL(@"Close settings search");
-    _cancel.accessibilityIdentifier = @"vitrine.settings.search.close";
+    _cancel.accessibilityIdentifier = @"aura.settings.search.close";
+    _cancel.alpha = 0;
     [self addSubview:_cancel];
-    _cancel.hidden = YES;
     return self;
 }
 
 - (void)setActive:(BOOL)active {
     if (_active == active) return;
     _active = active;
-    _cancel.hidden = !active;
     [self setNeedsLayout];
-}
-
-- (void)setCardInsets:(UIEdgeInsets)insets {
-    if (UIEdgeInsetsEqualToEdgeInsets(_cardInsets, insets)) return;
-    _cardInsets = insets;
-    [self setNeedsLayout];
+    [UIView animateWithDuration:SGMenuMotion() ? 0.38 : 0 delay:0 usingSpringWithDamping:0.9 initialSpringVelocity:0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
+        self->_cancel.alpha = active ? 1 : 0;
+        [self layoutIfNeeded];
+    } completion:nil];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.bounds.size.width;
+    CGFloat width = self.bounds.size.width, margin = 20;
     if (width < 110) return;
-    CGFloat left = _cardInsets.left, right = _cardInsets.right, gap = 8, side = 36;
-    CGFloat available = MAX(1, width - left - right);
-    _capsule.frame = CGRectMake(left, 5, MAX(1, available - (_active ? gap + side : 0)), kSearchHeight);
-    _field.frame = CGRectInset(_capsule.bounds, 6, 0);
-    _cancel.frame = CGRectMake(width - right - side, 6, side, side);
-    UIView *glass = SGGlassFor(_capsule, &kSearchPane);
-    glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    glass.accessibilityIdentifier = @"vitrine.settings.search.glass";
-    glass.frame = _capsule.bounds;
-    SGShapeGlass(glass, kSearchHeight / 2, YES);
-    // Search's pre-26 material, not the thin playlist Find pill. Respect the legacy-glass switch;
-    // SGGlassFor uses UIGlassEffect itself on 26+, and its usual blur fallback if glass is unavailable.
-    if (SGBelowiOS26()) {
-        SGRDarkenGlass(glass, &kSearchDim, kSearchHeight / 2, SGRBarDim);
-        SGRGlassSetFilm(glass, YES, kSearchHeight / 2);
-    }
-    if (!_active) return;
-    UIView *cancelGlass = SGGlassFor(_cancel, &kCancelPane);
-    cancelGlass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-    cancelGlass.frame = _cancel.bounds;
-    SGShapeGlass(cancelGlass, side / 2, YES);
-    if (SGBelowiOS26()) SGRGlassSetFilm(cancelGlass, YES, side / 2);
+    CGFloat button = ceil([_cancel sizeThatFits:CGSizeMake(width / 2, kSearchHeight)].width) + 12;
+    _capsule.frame = CGRectMake(margin, 0, width - 2 * margin - (_active ? button : 0), kSearchHeight);
+    _field.frame = CGRectInset(_capsule.bounds, 12, 0);
+    _cancel.frame = CGRectMake(_active ? width - margin - button + 12 : width, 0, button, kSearchHeight);
 }
 @end
 
@@ -178,7 +152,7 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
     if (prefix.count >= 8) return;
     [sections enumerateObjectsUsingBlock:^(SGModSection *section, NSUInteger s, BOOL *stop) {
         [section.rows enumerateObjectsUsingBlock:^(SGModRow *row, NSUInteger r, BOOL *stopRow) {
-            if (!row.title.length || !rowVisible(row)) return;
+            if ((!row.title.length && !row.parts.count) || !rowVisible(row)) return;
             SGModSearchStep *step = [SGModSearchStep new];
             step.section = s;
             step.row = r;
@@ -189,6 +163,10 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
             NSArray *crumbs = parents;
             if (section.title.length && ![section.title isEqualToString:parents.lastObject]) crumbs = [parents arrayByAddingObject:section.title];
             appendEntry(entries, row, row.title, crumbs, path, symbol, tint, NO);
+            // The numbers of a pad, a band or a shelf of dials are settings of their own.
+            for (SGModRow *part in row.parts) if (![part.title isEqualToString:row.title]) {
+                appendEntry(entries, part, part.title, row.title.length ? [crumbs arrayByAddingObject:row.title] : crumbs, path, row.symbol ?: symbol, tint, NO);
+            }
             for (NSString *alias in row.searchAliases) appendEntry(entries, row, alias, crumbs, path, symbol, tint, YES);
             if (!row.searchChildren || !row.page) return;
             // Only explicit descriptor factories are walked. No view loading, row action, value block,
@@ -255,254 +233,55 @@ static NSInteger score(SGModSearchEntry *entry, NSArray<NSString *> *words, NSSt
     SGModSearchHeader *_searchHeader;
     NSArray<SGModSection *> *_original;
     NSArray<SGModSearchEntry *> *_catalog, *_results;
-    BOOL _searchOpen, _pullArmed, _revealOnRelease, _filtering, _changingHeader, _hideScheduled;
-    CGFloat _keyboardBottom, _baseSearchTop, _baseIndicatorTop;
-    UIEdgeInsets _searchCardInsets;
+    BOOL _searchOpen, _filtering;   // the field is being used; the page shows what it found
+    CGFloat _keyboardBottom;
 }
 
 - (void)viewDidLoad {
-    [super viewDidLoad];
     _original = self.settingsSections;
-    self.tableView.accessibilityIdentifier = @"vitrine.settings.root";
+    _searchHeader = [[SGModSearchHeader alloc] initWithFrame:CGRectMake(0, 0, 320, kSearchHeight)];
+    _searchHeader.field.delegate = self;
+    [_searchHeader.field addTarget:self action:@selector(queryChanged) forControlEvents:UIControlEventEditingChanged];
+    [_searchHeader.cancel addTarget:self action:@selector(closeSearch) forControlEvents:UIControlEventTouchUpInside];
+    self.pageAccessory = _searchHeader;
+    [super viewDidLoad];
+    self.tableView.accessibilityIdentifier = @"aura.settings.root";
     self.tableView.alwaysBounceVertical = YES;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
-    __weak typeof(self) weakSelf = self;
-    self.tableView.accessibilityCustomActions = @[[[UIAccessibilityCustomAction alloc] initWithName:@"Search settings" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
-        return [weakSelf accessibleSearch:action];
-    }]];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillChangeFrameNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(keyboardChanged:) name:UIKeyboardWillHideNotification object:nil];
 }
 
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 
-// Use the card's real outer edges when available, not the text-field's own fixed margins.
-// The cached geometry is also used for the empty black search page (which has no rows).
-- (void)updateSearchMargins {
-    // Runs on every layout of the table, which is every step of a scroll: nothing until the field has been pulled out.
-    if (!_searchHeader) return;
-    UITableView *table = self.tableView;
-    CGFloat width = CGRectGetWidth(table.bounds);
-    if (width <= 0) return;
-    CGFloat left = MAX(16, table.layoutMargins.left), right = MAX(16, table.layoutMargins.right);
-    if (_filtering && _searchCardInsets.left > 0) {
-        left = _searchCardInsets.left;
-        right = _searchCardInsets.right;
-    }
-    for (UITableViewCell *cell in table.visibleCells) {
-        CGRect frame = [cell convertRect:cell.bounds toView:table];
-        CGFloat l = CGRectGetMinX(frame) - CGRectGetMinX(table.bounds);
-        CGFloat r = CGRectGetMaxX(table.bounds) - CGRectGetMaxX(frame);
-        if (l > 0 && r > 0 && l + r < width / 2) { left = l; right = r; break; }
-    }
-    _searchCardInsets = UIEdgeInsetsMake(0, left, 0, right);
-    _searchHeader.cardInsets = _searchCardInsets;
-}
-
-- (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];
-    [self updateSearchMargins];
-    [self placeActiveSearch];
-}
-
-- (void)ensureSearchHeader {
-    if (_searchHeader) {
-        if (!_searchOpen && !_searchHeader.superview) [self.tableView addSubview:_searchHeader];
-        return;
-    }
-    _searchHeader = [[SGModSearchHeader alloc] initWithFrame:CGRectMake(0, -kSearchHeaderHeight, self.tableView.bounds.size.width, kSearchHeaderHeight)];
-    _searchHeader.autoresizingMask = UIViewAutoresizingFlexibleWidth;
-    _searchHeader.field.delegate = self;
-    [_searchHeader.field addTarget:self action:@selector(queryChanged) forControlEvents:UIControlEventEditingChanged];
-    [_searchHeader.cancel addTarget:self action:@selector(closeSearch) forControlEvents:UIControlEventTouchUpInside];
-    _searchHeader.hidden = YES;
-    [self.tableView addSubview:_searchHeader];
-    [self updateSearchMargins];
-    [self placeActiveSearch];
-}
-
-- (void)scrollViewWillBeginDragging:(UIScrollView *)scrollView {
-    _revealOnRelease = NO;
-    _pullArmed = !_searchOpen && scrollView.contentOffset.y <= -scrollView.adjustedContentInset.top + 2;
-}
-
-- (void)hideScrolledSearch {
-    if (!_searchOpen || _filtering || _changingHeader || self.tableView.dragging || self.tableView.decelerating) return;
-    UITableView *table = self.tableView;
-    CGFloat offset = table.contentOffset.y + table.adjustedContentInset.top;
-    if (offset < kSearchHeaderHeight - 0.5) return;
-    // The header has already left the screen. Remove its height from the content offset as
-    // well, so the same settings row stays under the finger when scrolling finishes.
-    CGPoint position = table.contentOffset;
-    position.y -= kSearchHeaderHeight;
-    _changingHeader = YES;
-    _searchOpen = _pullArmed = _revealOnRelease = NO;
-    [UIView performWithoutAnimation:^{
-        table.tableHeaderView = nil;
-        self->_searchHeader.hidden = YES;
-        self->_searchHeader.alpha = 1;
-        self->_searchHeader.frame = CGRectMake(0, -kSearchHeaderHeight, table.bounds.size.width, kSearchHeaderHeight);
-        [table addSubview:self->_searchHeader];
-        [table setContentOffset:position animated:NO];
-    }];
-    _changingHeader = NO;
-}
-
-- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    [super scrollViewDidScroll:scrollView];
-    if (_filtering) { [self placeActiveSearch]; return; }
-    if (_changingHeader) return;
-    CGFloat offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
-    if (_searchOpen) {
-        // Unlike active search, the revealed field is just another piece of scroll content.
-        // Fade as it leaves the top so it cannot remain visible through the floating page bar.
-        _searchHeader.alpha = MAX(0, MIN(1, 1 - offset / kSearchHeaderHeight));
-        _searchHeader.userInteractionEnabled = _searchHeader.alpha > 0.5;
-        _searchHeader.accessibilityElementsHidden = !_searchHeader.userInteractionEnabled;
-        if (offset >= kSearchHeaderHeight - 0.5 && !_hideScheduled && !scrollView.dragging && !scrollView.decelerating) {
-            _hideScheduled = YES;
-            __weak typeof(self) weak = self;
-            dispatch_async(dispatch_get_main_queue(), ^{
-                SGModSearchPage *page = weak;
-                if (!page) return;
-                page->_hideScheduled = NO;
-                [page hideScrolledSearch];
-            });
-        }
-        return;
-    }
-    CGFloat pull = -offset;
-    if (_pullArmed && pull > 0) {
-        [self ensureSearchHeader];
-        _searchHeader.hidden = NO;
-        _searchHeader.alpha = MIN(1, pull / kRevealPull);
-        _searchHeader.userInteractionEnabled = NO;
-        _searchHeader.accessibilityElementsHidden = YES;
-    } else if (pull <= 0) {
-        _searchHeader.hidden = YES;
-    }
-}
-
-- (void)scrollViewWillEndDragging:(UIScrollView *)scrollView withVelocity:(CGPoint)velocity targetContentOffset:(inout CGPoint *)target {
-    CGFloat pull = -(scrollView.contentOffset.y + scrollView.adjustedContentInset.top);
-    _revealOnRelease = _pullArmed && !_searchOpen && pull >= kRevealPull;
-    if (_revealOnRelease) target->y = -scrollView.adjustedContentInset.top;
-}
-
-- (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
-    BOOL reveal = _revealOnRelease;
-    _pullArmed = _revealOnRelease = NO;
-    if (reveal) [self openSearch];
-    else if (!_searchOpen) _searchHeader.hidden = YES;
-    else if (!decelerate) [self hideScrolledSearch];
-}
-
-- (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView { [self hideScrolledSearch]; }
-- (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView { [self hideScrolledSearch]; }
-
-- (void)openSearch {
-    if (_searchOpen) return;
-    [self ensureSearchHeader];
-    UITableView *table = self.tableView;
-    CGPoint previous = table.contentOffset;
-    CGFloat pull = MAX(0, -(previous.y + table.adjustedContentInset.top));
-    _searchOpen = _changingHeader = YES;
-    [UIView performWithoutAnimation:^{
-        [self->_searchHeader removeFromSuperview];
-        self->_searchHeader.frame = CGRectMake(0, 0, table.bounds.size.width, kSearchHeaderHeight);
-        self->_searchHeader.hidden = NO;
-        self->_searchHeader.alpha = 1;
-        self->_searchHeader.userInteractionEnabled = YES;
-        self->_searchHeader.accessibilityElementsHidden = NO;
-        table.tableHeaderView = self->_searchHeader;
-        // Transfer the overscroll into an actual header without adding its height twice.
-        [table setContentOffset:CGPointMake(previous.x, -table.adjustedContentInset.top + kSearchHeaderHeight - pull) animated:NO];
-    }];
-    [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : 0.22 delay:0
-                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut
-                     animations:^{
-        [table setContentOffset:CGPointMake(previous.x, -table.adjustedContentInset.top) animated:NO];
-    } completion:^(BOOL finished) { self->_changingHeader = NO; [self hideScrolledSearch]; }];
-}
-
-- (BOOL)accessibleSearch:(UIAccessibilityCustomAction *)action {
-    [self openSearch];
-    [_searchHeader.field becomeFirstResponder];
-    return YES;
-}
-
-- (void)placeActiveSearch {
-    if (!_filtering) return;
-    UITableView *table = self.tableView;
-    CGFloat y = CGRectGetMinY(table.bounds) + table.adjustedContentInset.top - kSearchHeaderHeight;
-    _searchHeader.frame = CGRectMake(0, y, table.bounds.size.width, kSearchHeaderHeight);
-    if (table.subviews.lastObject != _searchHeader) [table bringSubviewToFront:_searchHeader];
-}
-
-- (BOOL)textFieldShouldBeginEditing:(UITextField *)field {
-    if (!_searchOpen) return NO;
-    if (_filtering) return YES;
-    // A focused, empty field is a real search state, not the normal settings page.
-    _filtering = YES;
-    _results = nil;
-    _searchHeader.active = YES;
-    UITableView *table = self.tableView;
-    _baseSearchTop = table.contentInset.top;
-    _baseIndicatorTop = table.verticalScrollIndicatorInsets.top;
-    table.tableHeaderView = nil;
-    _searchHeader.backgroundColor = UIColor.blackColor;
-    [table addSubview:_searchHeader];
-    [self updateSettingsInsets];
-    [self placeActiveSearch];
-    [self replaceSettingsSections:@[]];
+- (void)toTop {
     [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
-    [self.tableView layoutIfNeeded];
-    return YES;
+}
+
+// The title gives its room to what is found.
+- (void)textFieldDidBeginEditing:(UITextField *)field {
+    if (_searchOpen) return;
+    _searchOpen = YES;
+    _searchHeader.active = YES;
+    self.headFolded = YES;
 }
 
 - (void)closeSearch {
     if (!_searchOpen) return;
     [_searchHeader.field resignFirstResponder];
     _searchHeader.field.text = @"";
-    BOOL wasActive = _filtering;
+    BOOL filtered = _filtering;
     _catalog = _results = nil;
-    _filtering = _searchOpen = _pullArmed = _revealOnRelease = NO;
-    _changingHeader = YES;
+    _searchOpen = _filtering = NO;
+    _searchHeader.active = NO;
+    self.headFolded = NO;
     _keyboardBottom = 0;
     [self updateSettingsInsets];
-    UITableView *table = self.tableView;
-    if (wasActive) {
-        UIEdgeInsets inset = table.contentInset;
-        UIEdgeInsets indicator = table.verticalScrollIndicatorInsets;
-        inset.top = _baseSearchTop;
-        indicator.top = _baseIndicatorTop;
-        table.contentInset = inset;
-        table.verticalScrollIndicatorInsets = indicator;
-    }
-    table.tableHeaderView = nil;
-    _searchHeader.hidden = YES;
-    _searchHeader.alpha = 1;
-    _searchHeader.active = NO;
-    _searchHeader.backgroundColor = UIColor.clearColor;
-    _searchHeader.frame = CGRectMake(0, -kSearchHeaderHeight, table.bounds.size.width, kSearchHeaderHeight);
-    if (_searchHeader.superview != table) [table addSubview:_searchHeader];
-    if (wasActive) [self replaceSettingsSections:_original];
-    [table setContentOffset:CGPointMake(0, -table.adjustedContentInset.top) animated:NO];
-    [table layoutIfNeeded];
-    _changingHeader = NO;
-    // Only the restored settings rows fade in; the real glass/navigation stays live.
-    if (wasActive && !UIAccessibilityIsReduceMotionEnabled()) {
-        NSMutableArray<UIView *> *content = [NSMutableArray arrayWithArray:table.visibleCells];
-        for (NSInteger section = 0; section < table.numberOfSections; section++) {
-            UIView *header = [table headerViewForSection:section], *footer = [table footerViewForSection:section];
-            if (header) [content addObject:header];
-            if (footer) [content addObject:footer];
-        }
-        for (UIView *view in content) view.alpha = 0;
-        [UIView animateWithDuration:0.23 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut animations:^{
-            for (UIView *view in content) view.alpha = 1;
-        } completion:nil];
-    }
+    if (!filtered) return;
+    [self replaceSettingsSections:_original];
+    [self toTop];
+    [self.tableView layoutIfNeeded];
+    [self.tableView.visibleCells enumerateObjectsUsingBlock:^(UITableViewCell *cell, NSUInteger i, BOOL *stop) { SGRiseIn(cell, i); }];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -519,7 +298,7 @@ static NSInteger score(SGModSearchEntry *entry, NSArray<NSString *> *words, NSSt
 }
 
 - (void)keyboardChanged:(NSNotification *)note {
-    if (!_searchOpen || !self.isViewLoaded || !self.view.window || self.navigationController.topViewController != self) return;
+    if (!self.isViewLoaded || !self.view.window || self.navigationController.topViewController != self) return;
     BOOL hiding = [note.name isEqualToString:UIKeyboardWillHideNotification];
     if (!hiding && !_searchHeader.field.isFirstResponder) return;
     CGRect screenFrame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
@@ -533,18 +312,13 @@ static NSInteger score(SGModSearchEntry *entry, NSArray<NSString *> *words, NSSt
 }
 
 - (void)updateSettingsInsets {
-    if (_keyboardBottom <= 0) [super updateSettingsInsets];
-    if (!_filtering) return;
+    if (_keyboardBottom <= 0) { [super updateSettingsInsets]; return; }
     UITableView *table = self.tableView;
-    UIEdgeInsets inset = table.contentInset;
-    inset.top = _baseSearchTop + kSearchHeaderHeight;
-    if (_keyboardBottom > 0) inset.bottom = _keyboardBottom;
-    if (!UIEdgeInsetsEqualToEdgeInsets(table.contentInset, inset)) table.contentInset = inset;
-    UIEdgeInsets indicator = table.verticalScrollIndicatorInsets;
-    indicator.top = _baseIndicatorTop + kSearchHeaderHeight;
-    indicator.bottom = inset.bottom;
-    if (!UIEdgeInsetsEqualToEdgeInsets(table.verticalScrollIndicatorInsets, indicator))
-        table.verticalScrollIndicatorInsets = indicator;
+    UIEdgeInsets inset = table.contentInset, indicator = table.verticalScrollIndicatorInsets;
+    if (fabs(inset.bottom - _keyboardBottom) < 0.5) return;
+    inset.bottom = indicator.bottom = _keyboardBottom;
+    table.contentInset = inset;
+    table.verticalScrollIndicatorInsets = indicator;
 }
 
 - (BOOL)textFieldShouldReturn:(UITextField *)field {
@@ -555,16 +329,17 @@ static NSInteger score(SGModSearchEntry *entry, NSArray<NSString *> *words, NSSt
 - (void)queryChanged {
     NSString *query = [_searchHeader.field.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     NSArray<NSString *> *words = tokens(query);
-    if (!_filtering) return;
     if (!words.count) {
         _results = nil;
-        [self replaceSettingsSections:@[]];
-        [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
+        if (!_filtering) return;
+        _filtering = NO;
+        [self replaceSettingsSections:_original];
+        [self toTop];
         return;
     }
     if (!_catalog) {
         NSMutableArray *catalog = [NSMutableArray array];
-        collectEntries(_original, @[@"Vitrine"], @[], nil, nil, catalog);
+        collectEntries(_original, @[@"Aura"], @[], nil, nil, catalog);
         _catalog = [catalog copy];
     }
     NSString *phrase = normalized(query);
@@ -590,7 +365,7 @@ static NSInteger score(SGModSearchEntry *entry, NSArray<NSString *> *words, NSSt
     if (!rows.count) [rows addObject:SGStatRow(@"No settings found", ^NSString *{ return @""; })];
     _filtering = YES;
     [self replaceSettingsSections:@[SGSection(nil, rows)]];
-    [self.tableView setContentOffset:CGPointMake(0, -self.tableView.adjustedContentInset.top) animated:NO];
+    [self toTop];
 }
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {

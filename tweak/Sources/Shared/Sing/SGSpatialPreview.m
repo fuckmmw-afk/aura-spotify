@@ -140,7 +140,7 @@ static CAGradientLayer *floorLight(CGPoint at, CGFloat size, UIColor *color, CGF
     [_stage addSublayer:_plane];
 
     // The listener's own faint light on the floor, which never turns, as the head is the camera.
-    [_plane addSublayer:floorLight(CGPointMake(_radius, _radius), 0.4 * _radius, UIColor.whiteColor, 0.16)];
+    [_plane addSublayer:floorLight(CGPointMake(_radius, _radius), 0.4 * _radius, SGPageTone(SGInk()), 0.16)];
 
     _field = [CALayer layer];
     _field.frame = _plane.bounds;
@@ -160,7 +160,7 @@ static CAGradientLayer *floorLight(CGPoint at, CGFloat size, UIColor *color, CGF
         CAShapeLayer *layer = [CAShapeLayer layer];
         layer.frame = _field.bounds;
         layer.path = dots.CGPath;
-        layer.fillColor = UIColor.whiteColor.CGColor;
+        layer.fillColor = SGInkLayer(1);
         layer.opacity = 0.46 * (1 - 0.6 * pow((double)ring / kRings, 1.4));
         layer.contentsScale = scale;
         [_field addSublayer:layer];
@@ -182,13 +182,13 @@ static CAGradientLayer *floorLight(CGPoint at, CGFloat size, UIColor *color, CGF
     [_ripples addSublayer:ring];
     [_field addSublayer:_ripples];
 
-    _listener = glowDot(8, [UIColor colorWithWhite:1 alpha:0.95]);
+    _listener = glowDot(8, SGPageTone(SGInk()));
     _listener.shadowOpacity = 0.5;
     CGPoint head = [self project:CGPointZero height:kVoiceHeight turn:0 scale:NULL];
     _listener.position = CGPointMake(middle.x + head.x, middle.y + head.y);
     [_stage addSublayer:_listener];
     _voice = glowDot(10, accent);
-    _voice.borderColor = [UIColor colorWithWhite:1 alpha:0.7].CGColor;
+    _voice.borderColor = SGInkLayer(0.7);
     _voice.borderWidth = 1.5;
     _voice.position = [self voiceAt:_angle];
     [_stage addSublayer:_voice];

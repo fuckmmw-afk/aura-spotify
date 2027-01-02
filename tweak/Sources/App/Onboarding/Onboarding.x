@@ -27,8 +27,6 @@ static BOOL newVersion(void) {
 
 %ctor {
     SGCheckEnvironmentOnce();
-    // Here, not with the sheet: the sheet waits for a Home that some accounts never get, and stores the version.
-    SGSettingsNewVersionStarted(SGFlag(SGKeyOnboardingSeen, NO) && newVersion());
     if (SGFlag(SGKeyOnboardingSeen, NO) && !newVersion()) return;
     %init;
     SGRequireClasses(@[@"_TtC19Home_FunkisPageImpl20FunkisViewController"]);

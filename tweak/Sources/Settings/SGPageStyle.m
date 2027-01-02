@@ -4,19 +4,94 @@
 // The rows' title font of Spotify's settings list ([0]) and of its side drawer ([1]).
 static UIFont *sg_spotifyFont[2];
 
-// The dark appearance's secondary label, fixed rather than dynamic so a view that is not set dark reads it too.
-UIColor *SGGrey(void) { return [UIColor colorWithRed:0xEB / 255.0 green:0xEB / 255.0 blue:0xF5 / 255.0 alpha:0.6]; }
+// The redesign's theme (Redesigned/Kit/SGRMusic.x), read by its key so the pages depend on no layer.
+static NSString *const kThemeKey = @"spotifyglass.redesign.music.theme";
 
-// Spotify's typeface at the sizes of its own lists, asked for by name so the app font of Shared/Fonts follows,
-// and the system font before Spotify has registered it. Grown with Dynamic Type through the accessibility
-// sizes, with no cap: the rows laid out by hand measure their text from these fonts.
-static UIFont *scaled(UIFontTextStyle style, CGFloat size) {
-    UIFont *font = [UIFont fontWithName:@"SpotifyMixUI-Regular" size:size] ?: [UIFont systemFontOfSize:size];
-    return [[UIFontMetrics metricsForTextStyle:style] scaledFontForFont:font];
+BOOL SGPageLight(void) {
+    static BOOL light;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSInteger choice = SGInt(kThemeKey, 0);
+        light = SGRedesignedUI() && (choice == 1 || (choice == 0 && UIScreen.mainScreen.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight));
+    });
+    return light;
 }
 
-UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 13); }
-UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 11); }
+// Made from components rather than from a system color: a view nobody set light or dark reads the dark one.
+static UIColor *pair(UIColor *light, UIColor *dark) {
+    if (!SGPageLight()) return dark;
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleLight ? light : dark;
+    }];
+}
+
+UIColor *SGInkAlpha(CGFloat alpha) {
+    // Black film on white reads weaker than white film on black, so the faint ones come a little stronger.
+    CGFloat black = alpha >= 0.9 ? alpha : MIN(0.9, alpha * 0.85 + 0.02);
+    return pair([UIColor colorWithWhite:0 alpha:black], [UIColor colorWithWhite:1 alpha:alpha]);
+}
+
+UIColor *SGInk(void) {
+    static UIColor *ink;
+    if (!ink) ink = pair([UIColor colorWithWhite:0.06 alpha:1], UIColor.whiteColor);
+    return ink;
+}
+
+static UITraitCollection *pageTraits(void) {
+    return [UITraitCollection traitCollectionWithUserInterfaceStyle:SGPageLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark];
+}
+
+UIColor *SGPageTone(UIColor *color) { return [color resolvedColorWithTraitCollection:pageTraits()]; }
+
+CGColorRef SGInkLayer(CGFloat alpha) {
+    return (CGColorRef)CFAutorelease(CGColorRetain(SGPageTone(alpha >= 1 ? SGInk() : SGInkAlpha(alpha)).CGColor));
+}
+
+UIColor *SGFieldBackground(void) {
+    return pair([UIColor colorWithRed:0xF1 / 255.0 green:0xF1 / 255.0 blue:0xF4 / 255.0 alpha:1],
+                [UIColor colorWithRed:0x2C / 255.0 green:0x2C / 255.0 blue:0x2E / 255.0 alpha:1]);
+}
+
+void SGDressPage(UIView *view) {
+    view.overrideUserInterfaceStyle = SGPageLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+}
+
+void SGPresentPage(UIViewController *controller) {
+    controller.overrideUserInterfaceStyle = SGPageLight() ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    controller.presentationController.overrideTraitCollection = pageTraits();
+}
+
+BOOL SGMenuMotion(void) { return !UIAccessibilityIsReduceMotionEnabled() && SGFlag(SGKeyMenuMotion, YES); }
+
+void SGMenuTap(void) {
+    if (!SGFlag(SGKeyMenuTaps, YES)) return;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+}
+
+void SGMenuTick(void) {
+    if (!SGFlag(SGKeyMenuTaps, YES)) return;
+    static UISelectionFeedbackGenerator *tick;
+    if (!tick) tick = [UISelectionFeedbackGenerator new];
+    [tick selectionChanged];
+}
+
+UIColor *SGGrey(void) {
+    static UIColor *grey;
+    if (!grey) grey = pair([UIColor colorWithRed:0x3C / 255.0 green:0x3C / 255.0 blue:0x43 / 255.0 alpha:0.66],
+                           [UIColor colorWithRed:0xEB / 255.0 green:0xEB / 255.0 blue:0xF5 / 255.0 alpha:0.6]);
+    return grey;
+}
+
+// The system's typeface, grown with Dynamic Type through the accessibility sizes, with no cap: the rows laid out by
+// hand measure their text from these fonts.
+static UIFont *scaled(UIFontTextStyle style, CGFloat size, UIFontWeight weight) {
+    return [[UIFontMetrics metricsForTextStyle:style] scaledFontForFont:[UIFont systemFontOfSize:size weight:weight]];
+}
+
+UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 17, UIFontWeightRegular); }
+UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 13, UIFontWeightRegular); }
+UIFont *SGHeadingFont(void) { return scaled(UIFontTextStyleTitle3, 20, UIFontWeightBold); }
+UIFont *SGPageTitleFont(void) { return scaled(UIFontTextStyleLargeTitle, 32, UIFontWeightBold); }
 UIFont *SGCappedFont(UIFont *font, CGFloat largest) {
     return font.pointSize > largest ? [font fontWithSize:largest] : font;
 }
@@ -25,7 +100,7 @@ BOOL SGAccessibilityTextSize(void) {
     return UIContentSizeCategoryIsAccessibilityCategory(UIApplication.sharedApplication.preferredContentSizeCategory);
 }
 
-static CGFloat textHeight(NSString *text, UIFont *font, CGFloat width) {
+CGFloat SGTextHeight(NSString *text, UIFont *font, CGFloat width) {
     if (!text.length) return 0;
     return ceil([text boundingRectWithSize:CGSizeMake(MAX(1, width), CGFLOAT_MAX) options:NSStringDrawingUsesLineFragmentOrigin
                                 attributes:@{NSFontAttributeName: font} context:nil].size.height);
@@ -33,17 +108,19 @@ static CGFloat textHeight(NSString *text, UIFont *font, CGFloat width) {
 
 CGFloat SGSliderTextHeight(NSString *title, NSString *subtitle, CGFloat width) {
     CGFloat line = ceil(SGTitleFont().lineHeight);
-    CGFloat height = SGAccessibilityTextSize() ? textHeight(title, SGTitleFont(), width) + line : line;
-    return height + textHeight(subtitle, SGSubtitleFont(), width);
+    CGFloat height = SGAccessibilityTextSize() ? SGTextHeight(title, SGTitleFont(), width) + line : line;
+    return height + SGTextHeight(subtitle, SGSubtitleFont(), width);
 }
 
 CGFloat SGLayOutSliderText(UILabel *title, UILabel *value, UILabel *subtitle, CGFloat x, CGFloat y, CGFloat width) {
     CGFloat line = ceil(title.font.lineHeight);
     BOOL stacked = SGAccessibilityTextSize();
     title.numberOfLines = stacked ? 0 : 1;
+    title.adjustsFontSizeToFitWidth = !stacked;
+    title.minimumScaleFactor = 0.8;
     value.textAlignment = stacked ? NSTextAlignmentNatural : NSTextAlignmentRight;
     if (stacked) {
-        CGFloat height = textHeight(title.text, title.font, width);
+        CGFloat height = SGTextHeight(title.text, title.font, width);
         title.frame = CGRectMake(x, y, width, height);
         y += height;
         value.frame = CGRectMake(x, y, width, line);
@@ -56,7 +133,7 @@ CGFloat SGLayOutSliderText(UILabel *title, UILabel *value, UILabel *subtitle, CG
     y += line;
     if (subtitle && !subtitle.hidden && subtitle.text.length) {
         subtitle.numberOfLines = 0;
-        CGFloat height = textHeight(subtitle.text, subtitle.font, width);
+        CGFloat height = SGTextHeight(subtitle.text, subtitle.font, width);
         subtitle.frame = CGRectMake(x, y, width, height);
         y += height;
     }
@@ -68,7 +145,7 @@ UIFont *SGSpotifyListFont(BOOL drawer) { return sg_spotifyFont[drawer] ?: [UIFon
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box) {
     UIImage *image = [UIImage systemImageNamed:name withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:size weight:weight]];
     UIImageView *view = [[UIImageView alloc] initWithImage:image];
-    view.tintColor = UIColor.whiteColor;
+    view.tintColor = SGInk();
     view.contentMode = UIViewContentModeCenter;
     view.frame = CGRectMake(0, 0, box, box);
     return view;
@@ -152,64 +229,71 @@ UIColor *SGOnAccent(void) {
 }
 
 UIColor *SGAccentMark(void) {
-    CGFloat contrast = (luminance(SGGreen()) + 0.05) / (luminance(SGCardBackground()) + 0.05);
-    return contrast >= (UIAccessibilityDarkerSystemColorsEnabled() ? 4.5 : 3) ? SGGreen() : UIColor.whiteColor;
+    CGFloat a = luminance(SGGreen()) + 0.05, b = luminance(SGPageTone(SGPageBackground())) + 0.05;
+    CGFloat contrast = a > b ? a / b : b / a;
+    return contrast >= (UIAccessibilityDarkerSystemColorsEnabled() ? 4.5 : SGPageLight() ? 2.2 : 3) ? SGGreen() : SGInk();
 }
 
-// The dark appearance's system red, and its grouped background and the cards on it, whichever look runs.
-UIColor *SGRed(void) { return [UIColor colorWithRed:0xFF / 255.0 green:0x45 / 255.0 blue:0x3A / 255.0 alpha:1]; }
-UIColor *SGPageBackground(void) { return UIColor.blackColor; }
-UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x1C / 255.0 green:0x1C / 255.0 blue:0x1E / 255.0 alpha:1]; }
+UIColor *SGRed(void) {
+    return pair([UIColor colorWithRed:0xD7 / 255.0 green:0x26 / 255.0 blue:0x1C / 255.0 alpha:1],
+                [UIColor colorWithRed:0xFF / 255.0 green:0x45 / 255.0 blue:0x3A / 255.0 alpha:1]);
+}
+// One ground for the page and everything on it: a row is not on a card.
+UIColor *SGPageBackground(void) {
+    static UIColor *ground;
+    if (!ground) ground = pair(UIColor.whiteColor, [UIColor colorWithRed:0x1C / 255.0 green:0x1C / 255.0 blue:0x1E / 255.0 alpha:1]);
+    return ground;
+}
+UIColor *SGCardBackground(void) { return SGPageBackground(); }
 
-// 29pt with a 7pt continuous corner and the glyph at 16pt, the size Settings draws its own; a row's title
-// starts 13pt after it, as before the tiles grew, so the pages' own separator insets still line up.
-const CGFloat SGTileRowInset = 16 + 29 + 13;
+const CGFloat SGTileRowInset = 16 + 30 + 14;
 
-UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
-    UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
-    CGRect box = CGRectMake(0, 0, 29, 29);
-    // A system color is drawn in its dark appearance, the one the pages wear, whatever the phone's.
-    color = [color resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
-    UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [color setFill];
-        [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:7] fill];
-        // A wide glyph is fitted inside the square's padding rather than over its edge.
-        CGSize size = glyph.size;
-        CGFloat fit = MIN(1, MIN(21 / size.width, 21 / size.height));
-        size = CGSizeMake(size.width * fit, size.height * fit);
-        [glyph drawInRect:CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height)];
-    }];
-    return [tile imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+NSString *SGOutlineSymbol(NSString *name) {
+    NSRange fill = [name rangeOfString:@".fill"];
+    if (fill.location == NSNotFound) return name;
+    static NSMutableDictionary<NSString *, NSString *> *known;
+    if (!known) known = [NSMutableDictionary dictionary];
+    NSString *plain = known[name];
+    if (!plain) {
+        plain = [name stringByReplacingCharactersInRange:fill withString:@""];
+        if (![UIImage systemImageNamed:plain]) plain = name;
+        known[name] = plain;
+    }
+    return plain;
 }
 
-UIImage *SGTileImage(NSString *symbol) {
-    return SGTileImageTinted(symbol, [UIColor colorWithRed:0x8E / 255.0 green:0x8E / 255.0 blue:0x93 / 255.0 alpha:1]);
+UIImage *SGRowSymbol(NSString *name) {
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightRegular];
+    return [UIImage systemImageNamed:SGOutlineSymbol(name) withConfiguration:config] ?: [UIImage systemImageNamed:@"gearshape" withConfiguration:config];
 }
 
 UIImageView *SGChevronView(void) {
-    return SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightBold, 16);
+    UIImageView *chevron = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+    chevron.tintColor = SGInkAlpha(0.35);
+    return chevron;
 }
 
-CGFloat SGSectionHeaderHeight(void) { return MAX(38, ceil(SGSubtitleFont().lineHeight) + 14); }
-const CGFloat SGSectionGap = 20;
+static const CGFloat kHeadingFoot = 8;
+CGFloat SGSectionHeaderHeight(void) { return ceil(SGHeadingFont().lineHeight) + 28 + kHeadingFoot; }
+const CGFloat SGSectionGap = 16;
 
-// Every page below draws the same row: a 13pt white title over an 11pt gray subtitle in Spotify's typeface,
-// with an optional symbol in the leading slot.
+// Every page below draws the same row: a 17pt title over a 13pt gray subtitle, with an optional outlined symbol in the
+// leading slot.
 void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UIColor *color, NSString *symbolName) {
     UIListContentConfiguration *content = [UIListContentConfiguration subtitleCellConfiguration];
     content.text = title;
     content.secondaryText = subtitle;
     content.textProperties.font = SGTitleFont();
-    content.textProperties.color = color ?: UIColor.whiteColor;
+    content.textProperties.color = color ?: SGInk();
     content.secondaryTextProperties.font = SGSubtitleFont();
     content.secondaryTextProperties.color = SGGrey();
-    content.textToSecondaryTextVerticalPadding = 2;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11, 16, 11, 16);
+    content.textToSecondaryTextVerticalPadding = 3;
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
     if (symbolName) {
-        content.image = [UIImage systemImageNamed:symbolName withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightRegular]];
-        content.imageProperties.tintColor = color ?: UIColor.whiteColor;
-        content.imageToTextPadding = 13;
+        content.image = SGRowSymbol(symbolName);
+        content.imageProperties.tintColor = color ?: SGInk();
+        content.imageProperties.reservedLayoutSize = CGSizeMake(30, 0);
+        content.imageToTextPadding = 14;
     }
     cell.contentConfiguration = content;
     cell.backgroundColor = SGCardBackground();
@@ -223,13 +307,16 @@ UIView *SGSectionHeader(UITableView *table, NSString *title) {
 
 UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title) {
     UILabel *label = [UILabel new];
-    label.text = title.uppercaseString;
-    label.font = SGSubtitleFont();
+    label.text = title;
+    label.font = SGHeadingFont();
     label.adjustsFontForContentSizeCategory = YES;
-    label.textColor = SGGrey();
-    // On the header's foot, 7pt over the card, however tall Dynamic Type makes the line.
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.75;
+    label.accessibilityTraits = UIAccessibilityTraitHeader;
+    label.textColor = SGInk();
+    // On the header's foot, however tall Dynamic Type makes the line.
     CGFloat height = ceil(label.font.lineHeight);
-    label.frame = CGRectMake(16, SGSectionHeaderHeight() - 7 - height, table.bounds.size.width - 32, height);
+    label.frame = CGRectMake(16, SGSectionHeaderHeight() - kHeadingFoot - height, table.bounds.size.width - 32, height);
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight())];
     [header addSubview:label];

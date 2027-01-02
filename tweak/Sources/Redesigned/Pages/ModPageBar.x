@@ -3,9 +3,9 @@
 //
 // Tree: the page is a UITableView the size of the screen on #000000, directly on the SPNavigationController's
 // stack (no hosting controller), so the list already runs under the bar. Over it the navigation controller's blur
-// (a plain 390x91 view holding a UIVisualEffectView), then SPNavigationBar with Back, the title ("Vitrine") and an
-// empty trailing stack. So the blur goes, Back is pinned to the page as a glass circle and the title sits on a
-// glass capsule; there is no ⋯ to carry (SGRDressBarPageBackOnly).
+// (a plain 390x91 view holding a UIVisualEffectView), then SPNavigationBar with Back, the title and an
+// empty trailing stack. So the blur goes and Back is pinned to the page as a glass circle; the page draws its title
+// itself, large and then small (Settings/SGPage.m), so the bar's is left empty. There is no ⋯ to carry.
 //
 // The page is the mod's own, so it dresses its own bar (SGDressPageBar, called from SGPage's passes) instead of
 // being found by a hook on Spotify's controllers.
@@ -18,6 +18,7 @@
 // Threading: main thread only.
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRMusic.h"
 #import "Settings/SGModPage.h"
 #import "Pages.h"
 
@@ -30,10 +31,14 @@ static BOOL onSpotifyStack(UIViewController *page) {
 
 static BOOL redesignBars(UIViewController *page) {
     if (!SGRedesignedUI() || !SGBelowiOS26()) return NO;
-    // Preserve the existing SGModPage blur-fallback chrome when Legacy Glass
-    // is off. Extend it to all settings subclasses only with Legacy Glass on.
-    return [page isKindOfClass:SGModPage.class] ||
-           (SGUseLegacyGlass() && [page isKindOfClass:SGPage.class]);
+    if (![page isKindOfClass:SGPage.class]) return NO;
+    // A page with buttons or a search field of its own in the bar keeps the bar.
+    UINavigationItem *item = page.navigationItem;
+    return !item.rightBarButtonItems.count && !item.leftBarButtonItems.count && !item.searchController && !item.titleView;
+}
+
+BOOL SGPageOwnsBar(UIViewController *page) {
+    return redesignBars(page) && onSpotifyStack(page);
 }
 
 void SGDressPageBar(UIViewController *page) {
@@ -42,6 +47,10 @@ void SGDressPageBar(UIViewController *page) {
     // the shared bar code also masks UIKit's background if it is recreated.
     if (SGUseLegacyGlass()) SGRClearPageNavigationAppearance(page);
     SGRDressBarPageBackOnly(page);
+    UIView *back = SGRPinnedBackIn(page.viewIfLoaded);
+    // Over the fade the page draws at the top of the screen.
+    if (back.layer.zPosition < 8) back.layer.zPosition = 8;
+    SGRLightControl(back);
 }
 
 void SGPlacePageBar(UIViewController *page) {

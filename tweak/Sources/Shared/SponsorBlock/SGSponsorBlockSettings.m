@@ -174,8 +174,8 @@ static SGModRow *categorySegmentRow(const SGCategorySpec *spec) {
     return row;
 }
 
-static void presentDarkAlert(UIAlertController *alert) {
-    SGPresentDark(alert);
+static void presentAlert(UIAlertController *alert) {
+    SGPresentPage(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
@@ -204,7 +204,7 @@ static UIViewController *sponsorBlockAdvancedPage(void) {
             [weakPage.tableView reloadData];
         }]];
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-        presentDarkAlert(alert);
+        presentAlert(alert);
     }), @"network");
     serverRow.value = ^NSString *{
         return SGSponsorBlockServerURL();
@@ -256,7 +256,7 @@ static UIViewController *sponsorBlockAdvancedPage(void) {
         sheet.popoverPresentationController.sourceView = source;
         sheet.popoverPresentationController.sourceRect = CGRectMake(CGRectGetMidX(source.bounds), CGRectGetMidY(source.bounds), 1, 1);
         sheet.popoverPresentationController.permittedArrowDirections = 0;
-        presentDarkAlert(sheet);
+        presentAlert(sheet);
     }), @"arrow.counterclockwise");
     resetAction.color = SGRed();
 
@@ -298,7 +298,7 @@ UIViewController *SGSponsorBlockSettingsPage(void) {
             [weakPage.tableView reloadData];
         }]];
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-        presentDarkAlert(alert);
+        presentAlert(alert);
     }), @"arrow.counterclockwise");
     [categories addObject:resetCategoriesRow];
 
@@ -321,7 +321,7 @@ UIViewController *SGSponsorBlockSettingsPage(void) {
             [weakPage.tableView reloadData];
         }]];
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-        presentDarkAlert(alert);
+        presentAlert(alert);
     }), @"trash");
 
     SGModRow *eeveeLink = SGWithSymbol(SGLinkRow(@"EeveeSpotify Reincarnated on GitHub", nil, @"https://github.com/SideloadLabs/EeveeSpotifyReincarnated"), @"link");

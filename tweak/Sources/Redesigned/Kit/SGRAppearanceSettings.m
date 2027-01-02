@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGModControls.h"
 #import "Settings/SGPageStyle.h"
 #import "SGRAccent.h"
 #import "SGRGlassLook.h"
@@ -62,6 +63,42 @@ static void choosePreset(NSInteger index) {
     SGSetInt(SGRKeyAccent, index == 0 ? -1 : index == 1 ? SGAppleMusicRed : custom);
 }
 
+// A page of the app as a theme draws it, with the accent in effect; «Как на iPhone» is half of each.
+static UIView *pageOf(BOOL light, CGSize size) {
+    UIView *page = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    page.backgroundColor = light ? UIColor.whiteColor : [UIColor colorWithWhite:0.07 alpha:1];
+    page.clipsToBounds = YES;
+    UIColor *ink = light ? UIColor.blackColor : UIColor.whiteColor;
+    void (^add)(CGRect, UIColor *, CGFloat) = ^(CGRect frame, UIColor *color, CGFloat radius) {
+        UIView *view = [[UIView alloc] initWithFrame:frame];
+        view.backgroundColor = color;
+        view.layer.cornerRadius = radius;
+        [page addSubview:view];
+    };
+    CGFloat width = size.width;
+    add(CGRectMake(10, 14, width * 0.46, 8), ink, 4);
+    for (int i = 0; i < 2; i++) add(CGRectMake(10 + (width - 14) / 2 * i, 30, (width - 26) / 2, (width - 26) / 2), [UIColor colorWithHue:i ? 0.58 : 0.96 saturation:0.5 brightness:0.85 alpha:1], 6);
+    for (int i = 0; i < 2; i++) add(CGRectMake(10, 72 + 9 * i, width * (i ? 0.34 : 0.58), 4), [ink colorWithAlphaComponent:i ? 0.3 : 0.7], 2);
+    UIColor *accent = SGColorRGB(SGRAccentRGB());
+    for (int i = 0; i < 4; i++) add(CGRectMake(14 + (width - 36) / 3 * i, size.height - 15, 8, 8), i ? [ink colorWithAlphaComponent:0.3] : accent, 4);
+    return page;
+}
+
+static UIView *themePicture(NSUInteger index, CGSize size) {
+    if (index) return pageOf(index == 1, size);
+    UIView *both = pageOf(YES, size), *dark = pageOf(NO, size);
+    CAShapeLayer *half = [CAShapeLayer layer];
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    [path moveToPoint:CGPointMake(size.width, 0)];
+    [path addLineToPoint:CGPointMake(size.width, size.height)];
+    [path addLineToPoint:CGPointMake(0, size.height)];
+    [path closePath];
+    half.path = path.CGPath;
+    dark.layer.mask = half;
+    [both addSubview:dark];
+    return both;
+}
+
 // The redesign's rows of the Appearance page (App/Pages.m): the preset from a menu, then the color in effect,
 // which opens the picker; a color stored from there is Custom. AMOLED has no row: the redesign is always black.
 NSArray<SGModRow *> *SGRAppearanceRows(void) {
@@ -74,17 +111,18 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
         });
     });
     colour.swatch = ^UIColor *{ return SGColorRGB(SGRAccentRGB()); };
-    NSArray<NSString *> *themes = @[@"Automatic", @"Light", @"Dark"];
-    SGModRow *theme = SGMenuRow(@"Library theme", themes, ^NSString *{
+    SGModRow *theme = SGCardsRow(@"Тема", nil, @[@"Как на iPhone", @"Светлая", @"Тёмная"], CGSizeMake(88, 112), ^UIView *(NSUInteger index, CGSize size) {
+        return themePicture(index, size);
+    }, ^NSInteger {
         NSInteger index = SGInt(SGRKeyMusicTheme, 0);
-        return themes[index >= 0 && index < 3 ? index : 0];
+        return index >= 0 && index < 3 ? index : 0;
     }, ^(NSInteger index) {
-        if (index == SGInt(SGRKeyMusicTheme, 0)) return;
         SGSetInt(SGRKeyMusicTheme, index);
         SGOfferRestart(@"The new appearance applies when Spotify starts again.");
     });
+    theme.searchAliases = @[@"Library theme"];
     NSMutableArray<SGModRow *> *rows = [@[
-        SGWithSymbol(theme, @"circle.lefthalf.filled"),
+        theme,
         SGWithSymbol(menu, @"paintpalette"),
         SGWithSymbol(colour, @"eyedropper"),
         SGWithSymbol(appleIconsRow(), @"apple.logo"),

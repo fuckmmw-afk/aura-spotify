@@ -41,7 +41,7 @@ static NSString *iconSummary(SGTabDraft *draft) {
 // An icon at `size`, centered in a box of that size, for the right of a row.
 static UIView *previewOf(NSString *name, BOOL symbols, CGFloat size) {
     UIView *box = [[UIView alloc] initWithFrame:CGRectMake(0, 0, size, size)];
-    UIView *icon = SGTabIconView(name, symbols, UIColor.whiteColor);
+    UIView *icon = SGTabIconView(name, symbols, SGInk());
     // Encore's views lay themselves out from constraints; this one is placed by frame.
     icon.translatesAutoresizingMaskIntoConstraints = YES;
     icon.frame = box.bounds;
@@ -416,7 +416,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
     _name.placeholder = SGL(@"Name");
     _name.accessibilityLabel = SGL(@"Name");
     _name.font = SGTitleFont();
-    _name.textColor = UIColor.whiteColor;
+    _name.textColor = SGInk();
     _name.clearButtonMode = UITextFieldViewModeWhileEditing;
     _name.autocorrectionType = UITextAutocorrectionTypeNo;
     _name.returnKeyType = UIReturnKeyDone;
@@ -570,7 +570,7 @@ typedef NS_ENUM(NSInteger, SGAddTabSection) {
 static void presentSheet(UIViewController *owner, SGAddTabPage *page) {
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
-    SGPresentDark(nav);
+    SGPresentPage(nav);
     UISheetPresentationController *sheet = nav.sheetPresentationController;
     // Tall enough for the name and the two rows under the navigation bar, and Remove Tab while editing; the
     // keyboard lifts it.

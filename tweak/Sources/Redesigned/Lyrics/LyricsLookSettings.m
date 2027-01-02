@@ -35,7 +35,7 @@ static const CGFloat kChipHeight = 36, kChipGap = 8, kStripGap = 12, kStripPad =
 // The sheet rests as tall as its sliders and note, measured once the table has laid them out.
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
-    CGFloat height = self.tableView.contentSize.height;
+    CGFloat height = self.tableView.contentSize.height + self.headHeight;
     if (height <= 0 || height == _fitted) return;
     _fitted = height;
     [self.navigationController.sheetPresentationController animateChanges:^{
@@ -47,9 +47,10 @@ static const CGFloat kChipHeight = 36, kChipGap = 8, kStripGap = 12, kStripPad =
     return _fitted;
 }
 
-// Translucent cards, so the sheet reads as glass all through.
+// No ground of their own, so the sheet reads as one piece.
 - (void)tableView:(UITableView *)table willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path {
-    cell.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
+    [super tableView:table willDisplayCell:cell forRowAtIndexPath:path];
+    cell.backgroundColor = UIColor.clearColor;
 }
 
 - (void)lookChanged:(NSNotification *)note {
@@ -105,7 +106,7 @@ static void presentStyleSheet(UIViewController *owner) {
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:page];
     nav.view.backgroundColor = UIColor.clearColor;
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
-    SGPresentDark(nav);
+    SGPresentPage(nav);
     UISheetPresentationController *sheet = nav.sheetPresentationController;
     // As tall as the sliders, half the screen until they are measured, so the preview at the top of the page stays
     // in sight and undimmed, and its buttons live.
@@ -139,7 +140,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     }
     config.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
     if (chosen) config.baseBackgroundColor = SGRAccent();
-    config.baseForegroundColor = chosen ? readableOn(SGRAccent()) : UIColor.whiteColor;
+    config.baseForegroundColor = chosen ? readableOn(SGRAccent()) : SGInk();
     config.contentInsets = NSDirectionalEdgeInsetsMake(0, 14, 0, 14);
     config.attributedTitle = [[NSAttributedString alloc] initWithString:title attributes:@{
         NSFontAttributeName: [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold]}];
@@ -180,7 +181,8 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     [super viewDidLoad];
     _header = [UIView new];
     _card = [UIView new];
-    _card.backgroundColor = SGCardBackground();
+    _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;   // the lines are the player's, white
+    _card.backgroundColor = SGFieldBackground();
     _card.layer.cornerRadius = kCardRadius;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.clipsToBounds = YES;
@@ -232,6 +234,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     _adjust.accessibilityHint = SGL(@"Opens the sliders");
     _adjust.accessibilityTraits = UIAccessibilityTraitButton | (chosen < 0 ? UIAccessibilityTraitSelected : 0);
     _showChosen = YES;
+    _strip.hidden = SGRLyricsDrawnElsewhere();
     [self.view setNeedsLayout];
 }
 
@@ -277,7 +280,8 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
     }
     _showChosen = NO;
     CGFloat noteHeight = _note.text.length ? ceil([_note sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height) : 0;
-    _note.frame = CGRectMake(inset, CGRectGetMaxY(_strip.frame) + kNoteGap - kStripPad, inner, noteHeight);
+    CGFloat above = _strip.hidden ? CGRectGetMaxY(_card.frame) + kNoteGap : CGRectGetMaxY(_strip.frame) + kNoteGap - kStripPad;
+    _note.frame = CGRectMake(inset, above, inner, noteHeight);
     CGSize size = CGSizeMake(width, CGRectGetMaxY(_note.frame));
     if (CGSizeEqualToSize(_header.bounds.size, size)) return;
     _header.frame = (CGRect){CGPointZero, size};

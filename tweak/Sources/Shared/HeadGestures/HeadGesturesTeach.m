@@ -120,7 +120,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     _track = [CAShapeLayer layer];
-    _track.strokeColor = [UIColor colorWithWhite:1 alpha:0.16].CGColor;
+    _track.strokeColor = SGInkLayer(0.16);
     _track.lineWidth = kTickWidth;
     _track.lineCap = kCALineCapRound;
     [self.layer addSublayer:_track];
@@ -140,7 +140,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
     _dot = [CALayer layer];
     _dot.bounds = CGRectMake(0, 0, kDotSize, kDotSize);
     _dot.cornerRadius = kDotSize / 2;
-    _dot.backgroundColor = UIColor.whiteColor.CGColor;
+    _dot.backgroundColor = SGInkLayer(1);
     _dot.actions = @{@"position": NSNull.null};
     [self.layer addSublayer:_dot];
 
@@ -288,7 +288,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
         config.baseBackgroundColor = SGGreen();
         config.baseForegroundColor = SGOnAccent();
     } else {
-        config.baseForegroundColor = UIColor.whiteColor;
+        config.baseForegroundColor = SGInk();
     }
     config.contentInsets = NSDirectionalEdgeInsetsMake(15, 20, 15, 20);
     config.title = title;
@@ -345,7 +345,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
     _dial = [SGTeachRing new];
     _dial.translatesAutoresizingMaskIntoConstraints = NO;
     UIView *progress = [self progressRow];
-    _heading = label(UIFontTextStyleTitle2, UIFontWeightBold, UIColor.whiteColor);
+    _heading = label(UIFontTextStyleTitle2, UIFontWeightBold, SGInk());
     _heading.accessibilityTraits = UIAccessibilityTraitHeader;
     _line = label(UIFontTextStyleBody, UIFontWeightRegular, SGGrey());
     _primaryButton = [self buttonTitled:SGL(@"Start") prominent:YES action:@selector(primary)];
@@ -418,7 +418,7 @@ static BOOL headOffset(double *pitch, double *yaw) {
     [UIView animateWithDuration:kFade delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
         for (NSInteger i = 0; i < kSamples; i++) {
             BOOL recording = i == landed && self->_listening;
-            self->_dots[i].backgroundColor = i < landed ? SGGreen() : recording ? [SGGreen() colorWithAlphaComponent:0.4] : [UIColor colorWithWhite:1 alpha:0.18];
+            self->_dots[i].backgroundColor = i < landed ? SGGreen() : recording ? [SGGreen() colorWithAlphaComponent:0.4] : SGInkAlpha(0.18);
         }
     } completion:nil];
     _redoButton.hidden = !_running || _finished;
@@ -546,7 +546,7 @@ void SGPresentHeadGesturesTeaching(UIViewController *owner, void (^closed)(void)
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:teach];
     // Outside Spotify's own stacks the sheet would take the system's appearance, light in light mode.
     nav.modalPresentationStyle = UIModalPresentationPageSheet;
-    SGPresentDark(nav);
+    SGPresentPage(nav);
     nav.sheetPresentationController.prefersGrabberVisible = YES;
     [owner presentViewController:nav animated:YES completion:nil];
 }

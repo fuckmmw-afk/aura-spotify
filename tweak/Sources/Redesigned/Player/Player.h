@@ -250,7 +250,9 @@ void SGRPlayerMenuSetBackground(SGRPlayerBackgroundKind kind);
 // The redesign's Player page: a card of the player over the background chosen and the control that picks
 // it, the background's rows and the Mini player section under it, then `more`, the sections either look
 // shares (App/Pages.m).
-UIViewController *SGRPlayerSettingsPage(NSArray *more);
+@class SGModSection;
+// `fill`: the section under the background while it is Fill, nil for none (Aura/UI/AUSettings.m).
+UIViewController *SGRPlayerSettingsPage(SGModSection *fill, NSArray *more);
 
 // Alpha 0, no touches, hidden from accessibility, set again on every call: for Spotify's Swift views,
 // which SGRSuppress cannot keep (PlayerControls.x).

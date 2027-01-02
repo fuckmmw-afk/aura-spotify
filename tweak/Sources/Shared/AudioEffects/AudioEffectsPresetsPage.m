@@ -241,7 +241,7 @@ typedef NS_ENUM(NSInteger, SGDSPHeadphoneSection) {
     _search = [UISearchBar new];
     _search.placeholder = SGL(@"Search headphones");
     _search.searchBarStyle = UISearchBarStyleMinimal;
-    _search.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGDressPage(_search);
     _search.keyboardAppearance = UIKeyboardAppearanceDark;
     _search.delegate = self;
     // The table insets the header to the cards' width; the bar reaches past them by the room it keeps

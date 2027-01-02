@@ -178,7 +178,7 @@ static void showAlert(NSString *title, NSString *message) {
     }
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(title) message:SGL(message) preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"OK") style:UIAlertActionStyleDefault handler:nil]];
-    SGPresentDark(alert);
+    SGPresentPage(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
@@ -269,7 +269,7 @@ static void present(NSURL *destination, CGSize fill, CGFloat longSide, BOOL vide
     delegate.encode = encode;
     delegate.done = done;
     picker.delegate = delegate;
-    SGPresentDark(picker);
+    SGPresentPage(picker);
     [SGTopController() presentViewController:picker animated:YES completion:nil];
 }
 

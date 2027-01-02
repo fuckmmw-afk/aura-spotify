@@ -197,7 +197,7 @@ SGModRow *SGSavedLyricsRow(void) {
             SGLog(@"lyrics: saved lyrics deleted");
         }]];
         [alert addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-        SGPresentDark(alert);
+        SGPresentPage(alert);
         [SGTopController() presentViewController:alert animated:YES completion:nil];
     });
 }

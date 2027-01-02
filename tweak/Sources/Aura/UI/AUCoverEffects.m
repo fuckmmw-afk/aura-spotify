@@ -146,6 +146,11 @@ static CGImageRef blurredScene(AUScene *scene, size_t side, BOOL tall) {
 }
 
 // An artwork published for another track than the one playing is not shown.
+// The objects step out of the frame only where the scene has objects: the solid surface and the single layer have none.
+static BOOL popOut(void) {
+    return AUFlag(AUKeyPopOut) && !AUTuneOn(@"surface") && AUInteger(AUKeyMotionMode, 0) != 1;
+}
+
 // 1: the whole picture moves as one layer (no 3D, no objects), 0: the 3D scene.
 static BOOL singleLayer(void) {
     return AUInteger(AUKeyMotionMode, 0) == 1;
@@ -503,7 +508,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
     }
     [_plane.layer addSublayer:_coverSurface.stage];
     // Stepping out, the objects live over the cover, unclipped; else inside it, clipped to its corners.
-    if (AUFlag(AUKeyPopOut)) [_subjectHost.layer addSublayer:_coverSurface.objects];
+    if (popOut()) [_subjectHost.layer addSublayer:_coverSurface.objects];
     else [_plane.layer addSublayer:_coverSurface.objects];
     [_cover addSubview:_plane];
     [_tilt addSubview:_subjectHost];
@@ -632,7 +637,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
             objectsRect = CGRectMake(center.x - inPlane.size.width / 2, center.y - inPlane.size.height / 2, inPlane.size.width, inPlane.size.height);
             // Stepping out of the frame (a little bigger, from the foot) only when asked: otherwise the objects lie
             // exactly on their place in the cover.
-            CGFloat stepOut = AUFlag(AUKeyPopOut) ? kStepOut : 1;
+            CGFloat stepOut = popOut() ? kStepOut : 1;
             base = CGAffineTransformConcat(CGAffineTransformConcat(CGAffineTransformMakeScale(stepOut, stepOut),
                                                                    CGAffineTransformMakeTranslation(0, objectsRect.size.height / 2 * (1 - stepOut))),
                                            _cover.transform);
@@ -720,7 +725,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
     UIImage *background = cover ? [scene squareOf:own ?: scene.background] : own ? [scene squareOf:own] : scene.background;
     surface.background.contents = (__bridge id)(!cover && scene.tall && [AUSceneRenderer supported] ? own ?: scene.tall : background).CGImage;
     // The whole scene in 3D on Metal — unless the objects are to step out over the cover's frame (CA layers do that).
-    BOOL threeD = [AUSceneRenderer supported] && background.CGImage && !(cover && AUFlag(AUKeyPopOut)) && !singleLayer();
+    BOOL threeD = [AUSceneRenderer supported] && background.CGImage && !(cover && popOut()) && !singleLayer();
     if (threeD) {
         if (!surface.renderer) {
             surface.renderer = [AUSceneRenderer new];
@@ -751,7 +756,7 @@ static void applyBlur(AUSurface *surface, CGFloat stageHigh) {
             CALayer *layer = plainLayer();
             UIImage *image = cover ? [scene squareOf:object.image] : object.image;
             layer.contents = (__bridge id)image.CGImage;
-            if (cover && AUFlag(AUKeyPopOut)) {
+            if (cover && popOut()) {
                 layer.shadowColor = UIColor.blackColor.CGColor;
                 layer.shadowOpacity = 0.35;
                 layer.shadowRadius = 10;

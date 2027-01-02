@@ -288,7 +288,10 @@ static void glassTitle(UIView *title) {
     }
     CGFloat content;
     if (label) {
-        if (!label.text.length) return;
+        if (!label.text.length) {
+            dropTitleGlass(title);
+            return;
+        }
         // White, whatever the system appearance made of it: the capsule behind it is dark glass.
         UIColor *white = SGRPrimary();
         if (![label.textColor isEqual:white]) label.textColor = white;

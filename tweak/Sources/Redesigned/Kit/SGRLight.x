@@ -9,6 +9,7 @@
 // too. Below iOS 17 there are no such traits, and the mark is looked for up the superviews.
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
+#import "Settings/SGPage.h"
 #import "SGRKit.h"
 #import "Shared/Player/PlayerEvents.h"
 
@@ -23,10 +24,14 @@
 
 static char kPageKey, kPairKey, kInkedKey, kPaneKey;
 static NSHashTable<UIView *> *sg_pages;
+// The mod's own settings pages while they are light: drawn for white by themselves, so nothing in them is repainted, and
+// only the clock over them is turned.
+static NSHashTable<UIView *> *sg_own;
+static BOOL sg_marked;   // a page or a control has been marked this launch
 
 // 0 outside of a light page, 1 in a page, 2 in a sheet: its own pane is the ground there, so its bands go clear.
 static NSInteger lightKind(UIView *view) {
-    if (!view || !sg_pages.count) return 0;
+    if (!view || !sg_marked) return 0;
     if (@available(iOS 17.0, *)) return [view.traitCollection valueForNSIntegerTrait:SGRLightTrait.class];
     for (UIView *v = view; v; v = v.superview) {
         NSNumber *kind = objc_getAssociatedObject(v, &kPageKey);
@@ -44,6 +49,7 @@ static void lightPage(UIView *page, NSInteger kind) {
     objc_setAssociatedObject(page, &kPageKey, @(kind), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!sg_pages) sg_pages = [NSHashTable weakObjectsHashTable];
     [sg_pages addObject:page];
+    sg_marked = YES;
     page.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
     if (@available(iOS 17.0, *)) [page.traitOverrides setNSIntegerValue:kind forTrait:SGRLightTrait.class];
     static BOOL logged;
@@ -53,6 +59,21 @@ static void lightPage(UIView *page, NSInteger kind) {
     turnPainted(page, 0);
     __weak UIView *weak = page;
     dispatch_async(dispatch_get_main_queue(), ^{ if (weak) turnPainted(weak, 0); });
+}
+
+void SGRLightControl(UIView *control) {
+    if (!control || !SGRMusicLight() || objc_getAssociatedObject(control, &kPageKey)) return;
+    objc_setAssociatedObject(control, &kPageKey, @1, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    sg_marked = YES;
+    control.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+    if (@available(iOS 17.0, *)) [control.traitOverrides setNSIntegerValue:1 forTrait:SGRLightTrait.class];
+    [control setNeedsLayout];
+}
+
+void SGPageLightStatus(UIView *page) {
+    if (!page || !SGRMusicLight()) return;
+    if (!sg_own) sg_own = [NSHashTable weakObjectsHashTable];
+    [sg_own addObject:page];
 }
 
 void SGRLightPage(UIView *page) { lightPage(page, 1); }
@@ -308,9 +329,15 @@ BOOL SGRLightPane(UIView *pane) {
 #pragma mark - status bar
 
 // The clock is white all over Spotify. Black while a light page is the one under it.
+static NSArray<UIView *> *litPages(void) {
+    return sg_own.count ? [sg_own.allObjects arrayByAddingObjectsFromArray:sg_pages.allObjects ?: @[]] : sg_pages.allObjects;
+}
+
+static BOOL anyLit(void) { return sg_pages.count || sg_own.count; }
+
 static BOOL lightPageUnder(UIView *root) {
     if (!root.window || SGPlayerIsOpen()) return NO;
-    for (UIView *page in sg_pages) {
+    for (UIView *page in litPages()) {
         if (!page.window || page.window != root.window || ![page isDescendantOfView:root]) continue;
         CGRect frame = [page convertRect:page.bounds toView:nil];
         CGPoint clock = CGPointMake(CGRectGetMidX(root.window.bounds), 20);
@@ -331,7 +358,7 @@ static void answerFor(UIViewController *controller) {
     Method method = class_getInstanceMethod(cls, sel);
     IMP own = method_getImplementation(method);
     IMP mine = imp_implementationWithBlock(^UIStatusBarStyle(UIViewController *self_) {
-        if (sg_pages.count && lightPageUnder(self_.viewIfLoaded)) return UIStatusBarStyleDarkContent;
+        if (anyLit() && lightPageUnder(self_.viewIfLoaded)) return UIStatusBarStyleDarkContent;
         return ((UIStatusBarStyle (*)(id, SEL))own)(self_, sel);
     });
     if (!class_addMethod(cls, sel, mine, method_getTypeEncoding(method))) method_setImplementation(method, mine);
@@ -339,7 +366,7 @@ static void answerFor(UIViewController *controller) {
 
 // The controller UIKit asks: the one childViewControllerForStatusBarStyle leads to from the front of the window.
 static void refreshStatusBar(void) {
-    for (UIView *page in sg_pages.allObjects) {
+    for (UIView *page in litPages()) {
         UIViewController *controller = page.window.rootViewController;
         if (!controller) continue;
         for (NSUInteger i = 0; i < 24 && controller; i++) {
@@ -357,18 +384,18 @@ static void refreshStatusBar(void) {
 %hook UINavigationController
 - (void)viewDidLayoutSubviews {
     %orig;
-    if (sg_pages.count) refreshStatusBar();
+    if (anyLit()) refreshStatusBar();
 }
 %end
 
 %hook UIViewController
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    if (sg_pages.count) dispatch_async(dispatch_get_main_queue(), ^{ refreshStatusBar(); });
+    if (anyLit()) dispatch_async(dispatch_get_main_queue(), ^{ refreshStatusBar(); });
 }
 - (void)viewDidDisappear:(BOOL)animated {
     %orig;
-    if (sg_pages.count) dispatch_async(dispatch_get_main_queue(), ^{ refreshStatusBar(); });
+    if (anyLit()) dispatch_async(dispatch_get_main_queue(), ^{ refreshStatusBar(); });
 }
 %end
 

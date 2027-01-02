@@ -13,6 +13,11 @@ on:
         description: "Mock pages in the simulator, light and dark"
         type: boolean
         default: false
+      pages:
+        description: "Which of them"
+        type: choice
+        options: [all, pages, settings]
+        default: all
       lock_clips:
         description: "The lock screen's lyrics clips, drawn in the simulator and checked"
         type: boolean
@@ -119,7 +124,7 @@ jobs:
           path: built
           run-id: ${{ inputs.built_run || github.run_id }}
           github-token: ${{ github.token }}
-      - run: harness/light/build.sh built/Aura2.dylib shots
+      - run: harness/light/build.sh built/Aura2.dylib shots ${{ inputs.pages || 'all' }}
       - uses: actions/upload-artifact@v5
         if: always()
         with:

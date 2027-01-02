@@ -243,7 +243,7 @@ typedef NS_ENUM(NSInteger, SGRSplitSection) {
         SGFillCell(cell, SGRNavbarShownTitle(entry), nil, nil, nil);
         UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
         content.image = glyphFor(entry, NO);
-        content.imageProperties.tintColor = UIColor.whiteColor;
+        content.imageProperties.tintColor = SGInk();
         content.imageProperties.maximumSize = CGSizeMake(24, 24);
         content.imageProperties.reservedLayoutSize = CGSizeMake(28, 28);
         cell.contentConfiguration = content;
@@ -374,7 +374,7 @@ static UIImage *glyphFor(NSDictionary *entry, BOOL active) {
 static UITabBar *previewBar(void) {
     UITabBar *bar = [UITabBar new];
     // Dark whatever the system is, as TabBar.x's bars are.
-    bar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGDressPage(bar);
     bar.userInteractionEnabled = NO;
     bar.tintColor = SGRAccent();
     if (SGRLegacyTabBarOn()) {
@@ -382,8 +382,8 @@ static UITabBar *previewBar(void) {
         [clear configureWithTransparentBackground];
         clear.backgroundColor = UIColor.clearColor;
         for (UITabBarItemAppearance *layout in @[clear.stackedLayoutAppearance, clear.inlineLayoutAppearance, clear.compactInlineLayoutAppearance]) {
-            layout.normal.iconColor = UIColor.whiteColor;
-            layout.normal.titleTextAttributes = @{NSForegroundColorAttributeName: UIColor.whiteColor};
+            layout.normal.iconColor = SGPageTone(SGInk());
+            layout.normal.titleTextAttributes = @{NSForegroundColorAttributeName: SGPageTone(SGInk())};
             layout.selected.iconColor = SGRAccent();
             layout.selected.titleTextAttributes = @{NSForegroundColorAttributeName: SGRAccent()};
         }
@@ -582,7 +582,7 @@ static const CGFloat kPictureHeight = 76;
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
     _names = names;
     _picture = [UIView new];
-    _picture.backgroundColor = SGCardBackground();
+    _picture.backgroundColor = SGFieldBackground();
     _picture.layer.cornerRadius = 18;
     _picture.layer.cornerCurve = kCACornerCurveContinuous;
     _picture.userInteractionEnabled = NO;
@@ -592,7 +592,7 @@ static const CGFloat kPictureHeight = 76;
     for (NSUInteger i = 0; i < 3; i++) {
         UIImageView *glyph = [UIImageView new];
         glyph.contentMode = UIViewContentModeScaleAspectFit;
-        glyph.tintColor = UIColor.whiteColor;
+        glyph.tintColor = SGInk();
         [_picture addSubview:glyph];
         [_glyphs addObject:glyph];
         UIView *bar = [UIView new];
@@ -605,7 +605,7 @@ static const CGFloat kPictureHeight = 76;
     _title = [UILabel new];
     _title.text = title;
     _title.font = SGSubtitleFont();
-    _title.textColor = UIColor.whiteColor;
+    _title.textColor = SGInk();
     _title.textAlignment = NSTextAlignmentCenter;
     _title.adjustsFontSizeToFitWidth = YES;
     _title.minimumScaleFactor = 0.8;
@@ -868,7 +868,7 @@ typedef NS_ENUM(NSInteger, SGRNavbarSection) {
     SGFillCell(cell, SGRNavbarShownTitle(entry), [splitStockIDs() containsObject:entry[SGRNavbarID]] ? SGL(@"Apart, on the right") : nil, hidden ? SGGrey() : nil, nil);
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     content.image = glyphFor(entry, NO);
-    content.imageProperties.tintColor = hidden ? SGGrey() : UIColor.whiteColor;
+    content.imageProperties.tintColor = hidden ? SGGrey() : SGInk();
     content.imageProperties.maximumSize = CGSizeMake(24, 24);
     content.imageProperties.reservedLayoutSize = CGSizeMake(28, 28);
     content.imageToTextPadding = 12;

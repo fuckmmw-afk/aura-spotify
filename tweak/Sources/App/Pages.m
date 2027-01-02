@@ -6,6 +6,8 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Pages.h"
+#import "Aura/UI/AULyricPages.h"
+#import "Aura/UI/AUSettings.h"
 #import "Native/Home/Home.h"
 #import "Redesigned/Home/Home.h"
 #import "Shared/Flags/Flags.h"
@@ -29,30 +31,6 @@
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRGlassLook.h"
 
-// Edited at each release: the main page's rows that wear "New", and the release this list ships in. That is
-// the version after the one in version.txt at the time of editing, since Release Please bumps version.txt
-// only when its release PR merges. A list for another version marks nothing.
-#define SGSettingsNewVersion @"1.0.0-beta.20"
-#define SGSettingsNewPages @[@"Player", @"Lyrics"]
-static NSString *const kNewSeenKey = @"spotifyglass.settingsNewSeen";
-static NSString *const kNewSeenVersionKey = @"spotifyglass.settingsNewSeenVersion";
-BOOL SGSettingsPageIsNew(NSString *title) {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    return [SGSettingsNewVersion isEqualToString:@(SG_VERSION)]
-        && [[defaults stringForKey:kNewSeenVersionKey] isEqualToString:SGSettingsNewVersion]
-        && [SGSettingsNewPages containsObject:title] && ![[defaults arrayForKey:kNewSeenKey] containsObject:title];
-}
-void SGSettingsPageOpened(NSString *title) {
-    if (!SGSettingsPageIsNew(title)) return;
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults setObject:[([defaults arrayForKey:kNewSeenKey] ?: @[]) arrayByAddingObject:title] forKey:kNewSeenKey];
-}
-void SGSettingsNewVersionStarted(BOOL updated) {
-    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    if ([[defaults stringForKey:kNewSeenVersionKey] isEqualToString:SGSettingsNewVersion]) return;
-    [defaults setObject:SGSettingsNewVersion forKey:kNewSeenVersionKey];
-    [defaults setObject:updated ? @[] : SGSettingsNewPages forKey:kNewSeenKey];
-}
 NSString *const SGRedesignedUIInfo = @"The newest version of Vitrine, leaning toward Apple Music's style. It is not compatible with the legacy look's settings.\n\nThe legacy look gives you more freedom, yet still looks like Spotify.";
 
 // Below iOS 26 the redesign also needs SGKeyRedesignUntested (Core/SGUIMode.h): whoever calls this has
@@ -124,6 +102,10 @@ UIViewController *SGAppearancePage(void) {
     SGModSection *glass = SGRedesignedUIStored() ? SGRGlassSection() : nil;
     if (glass) [sections addObject:glass];
     if (everywhere.count) [sections addObject:SGSection(nil, everywhere)];
+    [sections addObject:SGNotedSection(@"Меню Aura", @[
+        SGWithSymbol(SGSwitchRow(@"Анимации меню", @"Демо, карточки и переходы в настройках", SGKeyMenuMotion), @"sparkles"),
+        SGWithSymbol(SGSwitchRow(@"Отклик меню", @"Лёгкая вибрация ползунков, колец и карточек", SGKeyMenuTaps), @"hand.tap"),
+    ], @"При системном «Уменьшении движения» анимаций нет в любом случае.")];
     return [[SGModPage alloc] initWithTitle:@"Appearance" intro:SGRestartNote sections:sections footer:nil];
 }
 
@@ -134,12 +116,10 @@ UIViewController *SGNavbarPage(void) {
 // Pronunciation, romanized lines, translation, word sweeping and line meanings exist only in the redesign's lyrics view.
 static UIViewController *lyricsPage(void) {
     BOOL redesigned = SGRedesignedUIStored();
-    NSMutableArray<SGModRow *> *more = [NSMutableArray arrayWithObjects:SGLockScreenLyricsRow(), SGLockScreenTranslationRow(), nil];
-    if (!redesigned) [more insertObject:SGGlassLyricsRow() atIndex:0];
-    SGModRow *sing = SGIndexedPageRow(@"Karaoke", ^UIViewController *{ return SGSingSettingsPage(); });
-    sing.value = ^NSString *{ return SGSingSummary(); };
-    NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObjects:SGSection(nil, @[SGWithTile(sing, @"music.mic", UIColor.systemRedColor)]),
-                                                SGLyricsSourcesSection(redesigned), nil];
+    NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
+    // The style first: what the lines under the preview are drawn as. Their timing and the lock screen's are pages of their own.
+    if (redesigned) [sections addObject:AULyricStyleSection()];
+    [sections addObject:SGLyricsSourcesSection(redesigned)];
     SGModSection *timing = SGNotedSection(@"Timing", @[SGLyricsDelayRow()],
         @"Every line shows this much later than the song, for Bluetooth headphones that play a little behind the lyrics. Applies at once.");
     if (redesigned) {
@@ -149,15 +129,13 @@ static UIViewController *lyricsPage(void) {
                 SGOptionRow(@"Show backing vocals on cue", @"Backing vocals come in as they are sung, then go", SGRKeyLyricsBackingOnCue),
                 SGSwitchRow(@"Landscape lyrics", @"Turn the phone with the lyrics open", SGRKeyLyricsLandscape),
                 SGSwitchRow(@"Keep screen on", @"While the lyrics are open and a song plays", SGRKeyLyricsKeepAwake)]),
-            timing,
             SGSection(@"Translation", [[[@[SGLyricsTranslationLanguageRow(), SGTranslateEverySongRow()] arrayByAddingObjectsFromArray:SGOnDeviceTranslatorRows()]
                                           arrayByAddingObjectsFromArray:SGAITranslatorRows()] arrayByAddingObject:SGSavedTranslationsRow()]),
             SGSection(nil, @[SGLyricsMeaningsRow()]),
         ]];
     } else {
-        [sections addObject:timing];
+        [sections addObjectsFromArray:@[timing, SGSection(nil, @[SGGlassLyricsRow()])]];
     }
-    [sections addObject:SGSection(nil, more)];
     // The redesign's page leads with its lyrics playing in the look the page sets, and that look's presets.
     if (redesigned) return SGRLyricsSettingsPage(@"Lyrics", @"The look applies at once. The settings below apply after you restart Spotify.", sections);
     return [[SGModPage alloc] initWithTitle:@"Lyrics" intro:SGRestartNote sections:sections footer:nil];
@@ -204,7 +182,7 @@ UIViewController *SGPlayerSettingsPage(void) {
 
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows and the Mini player section under it.
-    if (!native) return SGRPlayerSettingsPage(sections);
+    if (!native) return SGRPlayerSettingsPage(AUFillSection(), sections);
     return [[SGModPage alloc] initWithTitle:@"Player" intro:SGRestartNote sections:sections footer:nil];
 }
 

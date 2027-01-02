@@ -1,18 +1,40 @@
-// The look of every page of the mod's, in the dark appearance: cards of #1C1C1E on black, 13pt titles over 11pt
-// gray subtitles in Spotify's typeface, 11pt uppercase section headers and notes, a white symbol on a colored
-// rounded square leading a row, white chevrons, switches in the look's accent color. The text follows Dynamic
-// Type through the accessibility sizes, and the app font of Shared/Fonts.
+// The look of every page of the mod's, the one its What's New sheet has: one flat ground with no cards on it, a large
+// bold title in the middle over a gray line, bold section headings, 17pt rows over 13pt gray subtitles in the system's
+// typeface, a plain outlined symbol leading a row, switches in the look's accent color. Dark gray with white ink, or
+// white with black ink under the redesign's light theme. The text follows Dynamic Type through the accessibility sizes.
 #import <UIKit/UIKit.h>
+
+// Whether the mod's pages are light this launch: the redesign's theme, read by its key as the accent is.
+BOOL SGPageLight(void);
+// White on a dark page and black on a light one. Follows the view it is given to, so a panel that stays dark over the
+// player, and a dark picture on a light page, keep their white.
+UIColor *SGInk(void);
+UIColor *SGInkAlpha(CGFloat alpha);
+// The same for a layer, which is given one color for good: the pages' own, whatever the view it is drawn in.
+CGColorRef SGInkLayer(CGFloat alpha);
+UIColor *SGFieldBackground(void);   // a control or a picture's ground, where it has to stand off the page
+UIColor *SGPageTone(UIColor *color);   // a fixed color as the pages' theme draws it: a system color resolved
+// Presented as the pages are: light or dark whatever the phone is set to (SGPresentDark is for what is over the player).
+void SGPresentPage(UIViewController *controller);
+void SGDressPage(UIView *view);   // the same for a view's own tree
+// Whether the pages may move: "Menu animations" is on and Reduce Motion is not.
+#define SGKeyMenuMotion @"aura.menu.motion"
+BOOL SGMenuMotion(void);
+#define SGKeyMenuTaps @"aura.menu.taps"
+void SGMenuTap(void);      // the light tap a control of the pages gives, unless it is switched off
+void SGMenuTick(void);     // the lighter one of a value going past a step
 
 UIColor *SGGrey(void);   // the secondary label's gray
 UIColor *SGGreen(void);
 UIColor *SGOnAccent(void); // black or white text on the accent
-UIColor *SGAccentMark(void); // a visible accent mark on a dark card
+UIColor *SGAccentMark(void); // a visible accent mark on a page
 UIColor *SGRed(void);
 UIColor *SGPageBackground(void);
 UIColor *SGCardBackground(void);
-UIFont *SGTitleFont(void);      // a row's title and value, 13pt
-UIFont *SGSubtitleFont(void);   // subtitles, section headers, footers and notes, 11pt
+UIFont *SGTitleFont(void);      // a row's title and value, 17pt
+UIFont *SGSubtitleFont(void);   // subtitles, footers and notes, 13pt
+UIFont *SGHeadingFont(void);    // a section's heading, 20pt bold
+UIFont *SGPageTitleFont(void);  // the page's own title, 32pt bold
 // Both grow through the accessibility sizes with no cap. A control beside a row's title, or text inside a
 // drawing of fixed size, caps its copy so the title keeps its room.
 UIFont *SGCappedFont(UIFont *font, CGFloat largest);
@@ -20,6 +42,7 @@ BOOL SGAccessibilityTextSize(void);   // an accessibility size, where a row's va
 // A slider row's text, laid out by hand: the title with its value at the trailing edge, or at the accessibility
 // sizes the title wrapped across the row with the value under it, then the subtitle when it has one. The
 // layout returns the y under the text; the height is the same text measured at the same width.
+CGFloat SGTextHeight(NSString *text, UIFont *font, CGFloat width);   // wrapped at `width`, 0 for none
 CGFloat SGSliderTextHeight(NSString *title, NSString *subtitle, CGFloat width);
 CGFloat SGLayOutSliderText(UILabel *title, UILabel *value, UILabel *subtitle, CGFloat x, CGFloat y, CGFloat width);
 // Takes the rows' title font off Spotify's own settings list or side drawer, once for each, for the Mod Settings row
@@ -29,12 +52,13 @@ BOOL SGAdoptFonts(UIView *list, UIView *exclude, BOOL drawer);
 UIFont *SGSpotifyListFont(BOOL drawer);
 
 UIImageView *SGSymbolView(NSString *name, CGFloat size, UIImageSymbolWeight weight, CGFloat box);
-// A white symbol on a rounded square of `color`, the leading icon of a row; SGTileImage's square is gray.
-UIImage *SGTileImageTinted(NSString *symbol, UIColor *color);
-UIImage *SGTileImage(NSString *symbol);
+// `name` without its fill where the system has that: the rows' symbols are outlines.
+NSString *SGOutlineSymbol(NSString *name);
+// The leading symbol of a row, in the page's ink; it takes the same room whatever its width, so titles line up.
+UIImage *SGRowSymbol(NSString *name);
 // The chevron of a row that opens a page, in the tertiary label's gray.
 UIImageView *SGChevronView(void);
-// The separator inset of a row led by a tile, so the hairline starts under the title as in Settings.
+// Where the title of a row led by a symbol starts.
 extern const CGFloat SGTileRowInset;
 // A gray note in a wrapper view, for a table header or footer; SGFitNote sizes it to its text.
 UIView *SGNote(NSString *text);

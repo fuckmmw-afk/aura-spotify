@@ -16,22 +16,36 @@ SGLockArtwork SGLockScreenArtwork(void) {
     return SGLockArtworkOff;
 }
 
+SGModRow *SGLockScreenLyricsStyleRow(void) {
+    return SGChoiceRow(@"Lyrics style", @"Still draws each line once; Animated breathes the cover behind it. "
+                                        @"With moving artwork, for songs that have none",
+                       SGKeyLockScreenLyricsStyle, @[@"Still", @"Animated"], 0);
+}
+
+SGModRow *SGLockScreenStarRow(void) {
+    return SGChoiceRow(@"Star action", @"Choose what the star does, then restart Spotify.",
+                       SGKeyLockScreenStarAction, @[@"Liked Songs", @"Switch artwork and lyrics", @"Spotify"], 0);
+}
+
+// Where the moving covers come from and when they may be fetched: one page for the player, the albums and the lock screen,
+// which all show them.
+SGModRow *SGMotionDownloadsRow(void) {
+    SGModRow *row = SGIndexedPageRow(@"Загрузка видео", ^UIViewController *{
+        return [[SGModPage alloc] initWithTitle:@"Загрузка видео" intro:@"Canvas и анимированные обложки: в плеере, в альбомах и на экране блокировки" sections:@[
+            SGSection(nil, @[SGMotionSourcesRow(),
+                             SGWithSymbol(SGOptionRow(@"Download in Low Data Mode", @"Up to about 7 MB a song", SGKeyMotionLowData), @"arrow.down.circle")]),
+        ] footer:nil];
+    });
+    row.value = SGMotionSourcesRow().value;
+    return SGWithSymbol(row, @"arrow.down.circle");
+}
+
+// Spotify's own look, which Aura's flight is not drawn under, and below iOS 26. The redesign's page is Aura/UI/AUSettings.m.
 NSArray *SGLockScreenMotionRows(void) {
     if (@available(iOS 26.0, *)) {
         SGLockScreenArtwork();   // moves the old switch over before the row reads the new key
-        SGModRow *style = SGChoiceRow(@"Lyrics style", @"Still draws each line once; Animated breathes the cover behind it. "
-                                                       @"With moving artwork, for songs that have none",
-                                      SGKeyLockScreenLyricsStyle, @[@"Still", @"Animated"], 0);
+        SGModRow *style = SGLockScreenLyricsStyleRow();
         style.visible = ^BOOL { return SGLockArtworkShowsLyrics(SGLockScreenArtwork()); };
-        SGModRow *lowData = SGOptionRow(@"Download in Low Data Mode", @"Moving artwork, up to about 7 MB a song", SGKeyMotionLowData);
-        lowData.visible = ^BOOL {
-            SGLockArtwork artwork = SGLockScreenArtwork();
-            return artwork == SGLockArtworkMotion || artwork == SGLockArtworkEverySong || artwork == SGLockArtworkMotionLyrics;
-        };
-        SGModRow *sources = SGMotionSourcesRow();
-        sources.visible = lowData.visible;
-        SGModRow *star = SGChoiceRow(@"Star action", @"Choose what the star does, then restart Spotify.",
-                                     SGKeyLockScreenStarAction, @[@"Liked Songs", @"Switch artwork and lyrics", @"Spotify"], 0);
         return @[
             SGChoiceRow(@"Full-screen artwork", @"The Canvas or Apple Music's animated cover, or the lyrics a line at a time. "
                                                  @"Every song puts the cover over a moving blur of it where a song has neither. "
@@ -39,9 +53,7 @@ NSArray *SGLockScreenMotionRows(void) {
                         SGKeyLockScreenArtwork, @[@"Off", @"Moving artwork", @"Lyrics", @"Every song", @"Moving artwork with lyrics"],
                         SGLockArtworkOff),
             style,
-            star,
-            sources,
-            lowData,
+            SGMotionDownloadsRow(),
         ];
     }
     // Below iOS 26 with a jailbreak the add-on in SpringBoard draws the cover full screen itself, in place of the row that

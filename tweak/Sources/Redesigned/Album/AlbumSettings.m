@@ -4,10 +4,12 @@
 #import "Album.h"
 
 UIViewController *SGRAlbumSettingsPage(void) {
+    SGModRow *downloads = SGMotionDownloadsRow();
+    downloads.searchChildren = NO;   // found under the lock screen's
     return [[SGModPage alloc] initWithTitle:@"Albums" intro:SGRestartNote sections:@[
         SGNotedSection(@"Apple Music", @[
             SGSwitchRow(@"Animated covers", @"At the top of an album that has one, about 5 MB each", SGRKeyAlbumMotion),
-            SGOptionRow(@"Download in Low Data Mode", nil, SGKeyMotionLowData),
+            downloads,
         ], @"Only the album's name is sent to Apple Music. A cover stays still in Low Power Mode."),
         SGSection(@"Tracks", @[
             SGSwitchRow(@"Track numbers", @"The number of each track, before its title", SGRKeyAlbumTrackNumbers),

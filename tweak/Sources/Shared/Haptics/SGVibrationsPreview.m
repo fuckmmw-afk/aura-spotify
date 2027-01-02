@@ -101,7 +101,7 @@ static CAKeyframeAnimation *keyframes(NSString *path, NSArray *values, NSArray<N
         replicator.transform = CATransform3DMakeRotation(ring % 2 ? M_PI / count : 0, 0, 0, 1);
         // Fainter outward, so the field has no hard edge.
         CGFloat rest = 0.46 - 0.34 * ring / (kRings - 1);
-        CALayer *dot = [self dotOfSize:kDot colour:UIColor.whiteColor];
+        CALayer *dot = [self dotOfSize:kDot colour:SGPageTone(SGInk())];
         dot.position = CGPointMake(centre.x + radius, centre.y);
         dot.opacity = rest;
         CALayer *crest = [self dotOfSize:kDot colour:accent];

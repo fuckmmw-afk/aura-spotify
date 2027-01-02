@@ -36,8 +36,8 @@ static NSString *cellLabel(SGGestureAction action) {
     _frame.layer.cornerRadius = 18;
     _frame.layer.cornerCurve = kCACornerCurveContinuous;
     _frame.layer.borderWidth = 1;
-    _frame.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.22].CGColor;
-    _frame.backgroundColor = [UIColor colorWithWhite:1 alpha:0.05];
+    _frame.layer.borderColor = SGInkLayer(0.22);
+    _frame.backgroundColor = SGInkAlpha(0.05);
     _frame.clipsToBounds = YES;
     [self addSubview:_frame];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapped:)];
@@ -55,11 +55,11 @@ static NSString *cellLabel(SGGestureAction action) {
     while (_labels.count < zones.count) {
         UILabel *label = [UILabel new];
         label.font = SGCappedFont(SGSubtitleFont(), 15);   // inside a drawing of the screen, of fixed size
-        label.textColor = UIColor.whiteColor;
+        label.textColor = SGInk();
         label.textAlignment = NSTextAlignmentCenter;
         label.numberOfLines = 2;
         label.layer.borderWidth = 0.5;
-        label.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.18].CGColor;
+        label.layer.borderColor = SGInkLayer(0.18);
         [_frame addSubview:label];
         [_labels addObject:label];
     }
@@ -67,7 +67,7 @@ static NSString *cellLabel(SGGestureAction action) {
         UILabel *label = self->_labels[index];
         SGGestureAction value = (SGGestureAction)action.integerValue;
         label.text = cellLabel(value);
-        label.textColor = value == SGGestureNothing ? SGGrey() : UIColor.whiteColor;
+        label.textColor = value == SGGestureNothing ? SGGrey() : SGInk();
     }];
     [self setNeedsLayout];
 }
