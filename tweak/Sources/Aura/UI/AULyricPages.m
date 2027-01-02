@@ -239,7 +239,7 @@ static UIViewController *posterPage(void) {
     // The cards stand as shown here, the cover's colour first; what is stored is the older order.
     NSArray<NSNumber *> *stored = @[@3, @0, @1, @2];
     NSArray<UIColor *> *colors = @[UIColor.whiteColor, [UIColor colorWithRed:0.93 green:0.12 blue:0.14 alpha:1], UIColor.whiteColor, [UIColor colorWithRed:1 green:0.45 blue:0.72 alpha:1]];
-    SGModRow *color = SGCardsRow(@"Цвет букв", nil, @[@"Под обложку", @"Красный", @"Белый", @"Розовый"], CGSizeMake(72, 64), ^UIView *(NSUInteger index, CGSize size) {
+    SGModRow *color = SGCardsRow(@"Цвет букв", nil, @[@"Под обложку", @"Красный", @"Белый", @"Розовый"], CGSizeMake(66, 64), ^UIView *(NSUInteger index, CGSize size) {
         UIView *view = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
         view.backgroundColor = UIColor.blackColor;
         UILabel *word = line(@"СЛОВО", [UIFont systemFontOfSize:20 weight:UIFontWeightBlack], 1, CGRectMake(4, size.height / 2 - 14, size.width - 8, 28));
@@ -295,13 +295,13 @@ SGModSection *AULyricStyleSection(void) {
     SGModRow *cards = SGCardsRow(@"Стиль текста", nil, @[@"Строками", @"По буквам", @"По одному слову"], CGSizeMake(96, 112),
                                  ^UIView *(NSUInteger index, CGSize size) { return stylePicture(index, size); },
                                  ^NSInteger { return styleNow(); }, ^(NSInteger index) { setStyle(index); });
+    // The names of before, on the row that is there whichever style is on.
+    cards.searchTerms = [cards.searchTerms arrayByAddingObjectsFromArray:@[@"Обычный", @"Печатная машинка", @"Плакат"]];
     SGModRow *typed = AURowSymbol(AURowPage(@"Шрифт, цвет и движение", ^UIViewController *{ return typedPage(); }), @"character.cursor.ibeam");
     typed.searchChildren = YES;
-    typed.searchTerms = @[@"По буквам", @"Печатная машинка"];   // what it was called before
     typed.visible = ^BOOL { return styleNow() == AULyricStyleTyped; };
     SGModRow *poster = AURowSymbol(AURowPage(@"Шрифт, цвет и размер", ^UIViewController *{ return posterPage(); }), @"textformat.size");
     poster.searchChildren = YES;
-    poster.searchTerms = @[@"По одному слову", @"Плакат"];
     poster.visible = ^BOOL { return styleNow() == AULyricStylePoster; };
     return AUSection(nil, @[cards, typed, poster], nil);
 }

@@ -93,6 +93,8 @@ elif [ "$WHAT" = lyrics ]; then
   shot AuraSettings fonts-phone "${TYPED[@]}" dark "then=Шрифт" scroll=700
   shot AuraSettings lock AULockScreenPage light
   shot AuraSettings search menu dark search=плакат
+  shot AuraSettings search-typed menu light search=машинка
+  WAIT=9 shot AuraSettings poster-own-later "${POSTER[@]}" dark aura.poster.color:3 "import=$FONTS/Comic Sans MS Bold.ttf" "aura.poster.font~family:Comic Sans MS"
   unset WAIT
 elif [ "$WHAT" != pages ]; then
   make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
