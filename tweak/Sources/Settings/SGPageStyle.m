@@ -368,7 +368,7 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
     CGRect frame = accessory.frame;
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     // The chevron's glyph is narrower than its box, so the box goes over the edge by what is empty of it.
-    CGFloat over = [accessory.subviews.lastObject isKindOfClass:UIImageView.class] || [accessory isKindOfClass:UIImageView.class] ? 3 : 0;
+    CGFloat over = [accessory isKindOfClass:UIControl.class] ? 0 : [accessory.subviews.lastObject isKindOfClass:UIImageView.class] || [accessory isKindOfClass:UIImageView.class] ? 3 : 0;
     frame.origin.x = rtl ? SGRowEdge - over : self.bounds.size.width - SGRowEdge - frame.size.width + over;
     if (!CGRectEqualToRect(accessory.frame, frame)) accessory.frame = frame;
     // The pass an accessory first comes in is not the last word on where it stands.

@@ -67,7 +67,8 @@ if [ "$WHAT" = quick ]; then
   shot AuraSettings scene AUScenePage dark
   shot AuraSettings camera AUCameraPage light scroll=300
   shot AuraSettings player SGPlayerSettingsPage light
-  shot AuraSettings system SGSystemPage dark
+  shot AuraSettings gestures SGGesturesSettingsPage dark
+  shot AuraSettings flags SGAllFlagsPage light
   shot AuraSettings covers-foot AUDepthPage light scroll=700
   shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
   shot AuraSettings lock-light AULockScreenPage light

@@ -11,8 +11,9 @@ static const CGFloat kPreviewRatio = 0.46;   // a phone, standing
 static NSString *cellLabel(SGGestureAction action) {
     if (action == SGGestureSeekBack) return [NSString stringWithFormat:@"−%g с", SGGestureStep()];
     if (action == SGGestureSeekForward) return [NSString stringWithFormat:@"+%g с", SGGestureStep()];
-    NSArray<NSString *> *names = SGGestureActionNames();
-    return action >= 0 && action < (NSInteger)names.count ? SGL(names[(NSUInteger)action]) : @"";
+    // A cell is some 40 pt across: the menu has the whole name, the drawing a word that fits. In SGGestureActionNames' order.
+    NSArray<NSString *> *names = @[@"—", @"", @"", @"Пауза", @"След.", @"Пред.", @"Микс", @"Повтор"];
+    return action >= 0 && action < (NSInteger)names.count ? names[(NSUInteger)action] : @"";
 }
 
 #pragma mark - the preview
