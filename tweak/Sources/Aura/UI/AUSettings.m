@@ -212,7 +212,7 @@ static UIView *lockWordsPicture(NSUInteger index, CGSize size) {
         line.numberOfLines = 3;
         line.textColor = UIColor.whiteColor;
         line.textAlignment = index == 1 ? NSTextAlignmentCenter : NSTextAlignmentLeft;
-        line.font = [UIFont systemFontOfSize:index == 1 ? 13 : 10 weight:UIFontWeightHeavy];
+        line.font = [UIFont systemFontOfSize:index == 1 ? 11 : 10 weight:UIFontWeightHeavy];
         line.text = index == 1 ? @"каждую\nбукву|" : @"Строка песни\nцеликом";
         [view addSubview:line];
     }
