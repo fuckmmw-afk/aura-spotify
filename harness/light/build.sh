@@ -1,6 +1,6 @@
 #!/bin/bash
 # Mock pages of Spotify's with the whole tweak loaded, screenshotted in the light theme and in the dark one.
-#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings|quick|lyrics]      (Apple silicon, full Xcode)
+#   harness/light/build.sh <Aura2.dylib built for the phone> <out dir> [all|pages|settings|details|quick|lyrics]      (Apple silicon, full Xcode)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; DYLIB="$1"; WHAT="${3:-all}"; mkdir -p "$2"; OUT="$(cd "$2" && pwd)"
 WORK="$(mktemp -d)"
@@ -64,8 +64,8 @@ if [ "$WHAT" = quick ]; then
   make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
   shot AuraSettings settings-warm menu light
   export WAIT=6
-  shot AuraSettings tuning-scene AUTuningPageAt dark tab=4
-  shot AuraSettings tuning-light AUTuningPage light
+  shot AuraSettings scene AUScenePage dark
+  shot AuraSettings camera AUCameraPage light
   shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
   shot AuraSettings lock-light AULockScreenPage light
   shot AuraSettings lock-blur AULockScreenPage dark aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500
@@ -94,33 +94,55 @@ elif [ "$WHAT" = lyrics ]; then
   shot AuraSettings lock AULockScreenPage light
   shot AuraSettings search menu dark search=плакат
   unset WAIT
-elif [ "$WHAT" != pages ]; then
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = settings ]; then
   make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
   shot AuraSettings settings-warm menu dark
   export WAIT=6
   for theme in dark light; do
     shot AuraSettings menu-$theme menu $theme
-    shot AuraSettings menu-foot-$theme menu $theme scroll=900
     shot AuraSettings covers-$theme AUDepthPage $theme
     shot AuraSettings covers-foot-$theme AUDepthPage $theme scroll=700
-    shot AuraSettings tuning-$theme AUTuningPage $theme
+    shot AuraSettings camera-$theme AUCameraPage $theme
     shot AuraSettings color-$theme AUThemePage $theme
     shot AuraSettings lock-$theme AULockScreenPage $theme
     shot AuraSettings lyrics-$theme SGLyricsSettingsPage $theme
     shot AuraSettings look-$theme SGAppearancePage $theme
-    shot AuraSettings player-$theme SGPlayerSettingsPage $theme spotifyglass.redesign.player.background:7
+    shot AuraSettings player-$theme SGPlayerSettingsPage $theme
+    shot AuraSettings background-$theme SGPlayerBackgroundPage $theme
   done
-  shot AuraSettings tuning-lean AUTuningPageAt dark tab=1
-  shot AuraSettings tuning-fill AUTuningPageAt dark tab=2
-  shot AuraSettings tuning-lock AUTuningPageAt light tab=3
-  shot AuraSettings tuning-scene AUTuningPageAt dark tab=4
-  shot AuraSettings tuning-scroll AUTuningPage light scroll=500
+  unset WAIT
+fi
+if [ "$WHAT" = all ] || [ "$WHAT" = details ]; then
+  make_app AuraSettings "$ROOT/harness/light/settings.m" "$SCENE"
+  shot AuraSettings settings-warm menu light
+  export WAIT=5
+  shot AuraSettings tilt AUTiltPage dark
+  shot AuraSettings fill AUFillPage dark
+  shot AuraSettings flight AULockFlightPage light
+  shot AuraSettings scene AUScenePage dark
+  shot AuraSettings camera-scroll AUCameraPage light scroll=500
+  shot AuraSettings background-fill SGPlayerBackgroundPage light spotifyglass.redesign.player.background:7 scroll=300
+  shot AuraSettings controls SGPlayerControlsPage light
+  shot AuraSettings mini SGPlayerSettingsPage dark "row=Mini player"
+  shot AuraSettings sound SGSoundPage light
+  shot AuraSettings screens SGScreensPage dark
+  shot AuraSettings hand SGHandPage light
+  shot AuraSettings system SGSystemPage light
+  shot AuraSettings look-foot SGAppearancePage light scroll=700
+  shot AuraSettings lyrics-foot SGLyricsSettingsPage light scroll=500
+  shot AuraSettings lyrics-display SGLyricsSettingsPage light row=Display
+  shot AuraSettings lyrics-translate SGLyricsSettingsPage light row=Translation
+  shot AuraSettings lyrics-sources SGLyricsSettingsPage dark row=Sources
+  shot AuraSettings gestures SGGesturesSettingsPage light
+  shot AuraSettings haptics SGVibrationsSettingsPage light
+  shot AuraSettings ads SGAdsSettingsPage light
   shot AuraSettings covers-layers AUDepthPage light aura.t.surface:0 scroll=300
   shot AuraSettings lock-lines AULockScreenPage dark spotifyglass.lockscreen.artwork:4 scroll=200
   shot AuraSettings lock-blur AULockScreenPage light aura.lock:2 spotifyglass.lockscreen.artwork:3 scroll=500
   shot AuraSettings lyrics-typed SGLyricsSettingsPage light aura.poster.on:0 "row=Шрифт, цвет и движение"
   shot AuraSettings lyrics-poster SGLyricsSettingsPage dark aura.poster.on:1 "row=Шрифт, цвет и размер"
-  shot AuraSettings lyrics-lines SGLyricsSettingsPage light aura.type.on:0
+  shot AuraSettings lyrics-lines SGLyricsSettingsPage light aura.type.on:0 aura.poster.on:0 "row=Вид строк"
   shot AuraSettings timing AULyricTimingPage light
   shot AuraSettings models AUModelsPage dark
   shot AuraSettings load AUDiagnosticsPage light

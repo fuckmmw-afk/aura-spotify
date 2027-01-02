@@ -91,7 +91,7 @@ static UIFont *scaled(UIFontTextStyle style, CGFloat size, UIFontWeight weight) 
 UIFont *SGTitleFont(void) { return scaled(UIFontTextStyleBody, 17, UIFontWeightRegular); }
 UIFont *SGSubtitleFont(void) { return scaled(UIFontTextStyleFootnote, 13, UIFontWeightRegular); }
 UIFont *SGHeadingFont(void) { return scaled(UIFontTextStyleTitle3, 20, UIFontWeightBold); }
-UIFont *SGPageTitleFont(void) { return scaled(UIFontTextStyleLargeTitle, 32, UIFontWeightBold); }
+UIFont *SGPageTitleFont(void) { return scaled(UIFontTextStyleLargeTitle, 28, UIFontWeightBold); }
 UIFont *SGCappedFont(UIFont *font, CGFloat largest) {
     return font.pointSize > largest ? [font fontWithSize:largest] : font;
 }
@@ -169,7 +169,7 @@ UIView *SGNote(NSString *text) {
 void SGFitNote(UITableView *table, UIView *wrapper, CGFloat top, CGFloat bottom) {
     UILabel *label = wrapper.subviews.firstObject;
     label.font = SGSubtitleFont();
-    CGFloat inset = table.layoutMargins.left;
+    CGFloat inset = SGPageEdge;
     CGFloat width = table.bounds.size.width - 2 * inset;
     CGFloat height = ceil([label sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
     label.frame = CGRectMake(inset, top, width, height);
@@ -246,7 +246,7 @@ UIColor *SGPageBackground(void) {
 }
 UIColor *SGCardBackground(void) { return SGPageBackground(); }
 
-const CGFloat SGTileRowInset = 16 + 30 + 14;
+const CGFloat SGTileRowInset = SGRowEdge + 30 + 14;
 
 NSString *SGOutlineSymbol(NSString *name) {
     NSRange fill = [name rangeOfString:@".fill"];
@@ -288,7 +288,7 @@ void SGFillCell(UITableViewCell *cell, NSString *title, NSString *subtitle, UICo
     content.secondaryTextProperties.font = SGSubtitleFont();
     content.secondaryTextProperties.color = SGGrey();
     content.textToSecondaryTextVerticalPadding = 3;
-    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(12, 16, 12, 16);
+    content.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11, SGRowEdge, 11, SGRowEdge);
     if (symbolName) {
         content.image = SGRowSymbol(symbolName);
         content.imageProperties.tintColor = color ?: SGInk();
@@ -316,7 +316,7 @@ UIView *SGSectionHeaderAsIs(UITableView *table, NSString *title) {
     label.textColor = SGInk();
     // On the header's foot, however tall Dynamic Type makes the line.
     CGFloat height = ceil(label.font.lineHeight);
-    label.frame = CGRectMake(16, SGSectionHeaderHeight() - kHeadingFoot - height, table.bounds.size.width - 32, height);
+    label.frame = CGRectMake(SGRowEdge, SGSectionHeaderHeight() - kHeadingFoot - height, table.bounds.size.width - 2 * SGRowEdge, height);
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIView *header = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionHeaderHeight())];
     [header addSubview:label];
@@ -328,7 +328,7 @@ static const CGFloat kFooterTop = 8, kFooterBottom = 4;
 static CGFloat footerTextHeight(UITableView *table, NSString *text) {
     // An inset grouped table narrows its footers by its side margins, and the label wraps at that width.
     CGFloat inset = table.style == UITableViewStyleInsetGrouped ? table.layoutMargins.left + table.layoutMargins.right : 0;
-    CGFloat width = MAX(table.bounds.size.width - inset - 32, 100);
+    CGFloat width = MAX(table.bounds.size.width - inset - 2 * SGRowEdge, 100);
     return ceil([text boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
                                    options:NSStringDrawingUsesLineFragmentOrigin
                                 attributes:@{NSFontAttributeName: SGSubtitleFont()}
@@ -342,7 +342,7 @@ UIView *SGSectionFooter(UITableView *table, NSString *text) {
     label.adjustsFontForContentSizeCategory = YES;
     label.textColor = SGGrey();
     label.numberOfLines = 0;
-    label.frame = CGRectMake(16, kFooterTop, table.bounds.size.width - 32, footerTextHeight(table, text));
+    label.frame = CGRectMake(SGRowEdge, kFooterTop, table.bounds.size.width - 2 * SGRowEdge, footerTextHeight(table, text));
     label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     UIView *footer = [[UIView alloc] initWithFrame:CGRectMake(0, 0, table.bounds.size.width, SGSectionFooterHeight(table, text))];
     [footer addSubview:label];
@@ -353,9 +353,28 @@ CGFloat SGSectionFooterHeight(UITableView *table, NSString *text) {
     return kFooterTop + footerTextHeight(table, text) + kFooterBottom;
 }
 
+// What stands at a row's trailing edge stands on the page's: the system keeps it off the cell's edge by margins of its own,
+// which differ between phones.
+@interface SGRowCell : UITableViewCell
+@end
+
+@implementation SGRowCell
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    UIView *accessory = self.accessoryView;
+    if (!accessory || self.editing) return;
+    CGRect frame = accessory.frame;
+    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    // The chevron's glyph is narrower than its box, so the box goes over the edge by what is empty of it.
+    CGFloat over = [accessory.subviews.lastObject isKindOfClass:UIImageView.class] || [accessory isKindOfClass:UIImageView.class] ? 3 : 0;
+    frame.origin.x = rtl ? SGRowEdge - over : self.bounds.size.width - SGRowEdge - frame.size.width + over;
+    accessory.frame = frame;
+}
+@end
+
 UITableViewCell *SGDequeueCell(UITableView *table, NSString *identifier) {
     return [table dequeueReusableCellWithIdentifier:identifier]
-        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
+        ?: [[SGRowCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:identifier];
 }
 
 // The rows' titles are the font most of the list's labels between 13 and 18 pt have: 13 pt in 9.1.78's settings

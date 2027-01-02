@@ -7,14 +7,6 @@
 #import "SGRHeaderInfo.h"
 #import "SGRMusic.h"
 
-// The preset is read off the color stored, so the hooks keep the one key they read and a color set before
-// presets existed stays in effect: Apple Music's red reads as Apple Music, Spotify's own (-1) as Spotify, and
-// any other color as Custom, the redesign's own green when nothing is stored among them. The custom color
-// is put aside while a preset is in place, so Custom brings it back.
-static NSArray<NSString *> *presets(void) {
-    return @[@"Spotify", @"Apple Music", @"Custom"];
-}
-
 // A switch where the device has the private APIs legacy glass leans on (SGLegacyGlassAvailable()); where
 // it has not, a row that says so, and panes stay a plain blur.
 static SGModRow *legacyGlassRow(void) {
@@ -42,25 +34,12 @@ static SGModRow *legacyGlassRow(void) {
 
 // Read once at launch (SGRAppleIconsOn), so a change waits for the restart.
 static SGModRow *appleIconsRow(void) {
-    SGModRow *row = SGSwitchRow(@"Apple icons", @"SF Symbols in place of Spotify's icons everywhere: tabs, buttons, menus, the player", SGRKeyAppleIcons);
+    SGModRow *row = SGSwitchRow(@"Apple icons", @"In place of Spotify's, everywhere in the app", SGRKeyAppleIcons);
     row.changed = ^(BOOL on) {
         SGOfferRestart(on ? @"Apple's icons come in when Spotify starts again. Spotify closes now; open it again to see them."
                           : @"Spotify's icons come back when Spotify starts again. Spotify closes now; open it again to see them.");
     };
     return row;
-}
-
-static NSInteger preset(void) {
-    NSInteger rgb = SGInt(SGRKeyAccent, SGRDefaultAccent);
-    if (rgb < 0 || rgb > 0xFFFFFF) return 0;
-    return rgb == SGAppleMusicRed ? 1 : 2;
-}
-
-static void choosePreset(NSInteger index) {
-    if (preset() == 2) SGSetInt(SGRKeyAccentCustom, SGRAccentRGB());
-    NSInteger custom = SGInt(SGRKeyAccentCustom, SGRDefaultAccent);
-    if (custom < 0 || custom > 0xFFFFFF) custom = SGRDefaultAccent;
-    SGSetInt(SGRKeyAccent, index == 0 ? -1 : index == 1 ? SGAppleMusicRed : custom);
 }
 
 // A page of the app as a theme draws it, with the accent in effect; «Как на iPhone» is half of each.
@@ -103,19 +82,20 @@ static UIView *themePicture(NSUInteger index, CGSize size) {
     return both;
 }
 
-// The redesign's rows of the Appearance page (App/Pages.m): the preset from a menu, then the color in effect,
-// which opens the picker; a color stored from there is Custom. AMOLED has no row: the redesign is always black.
-NSArray<SGModRow *> *SGRAppearanceRows(void) {
-    SGModRow *menu = SGMenuRow(@"Accent color preset", presets(), ^NSString *{ return presets()[(NSUInteger)preset()]; },
-                               ^(NSInteger index) { choosePreset(index); });
-    SGModRow *colour = SGStatActionRow(@"Accent color", nil, ^NSString *{ return [NSString stringWithFormat:@"#%06lX", (long)SGRAccentRGB()]; }, ^{
-        SGPickColor(SGL(@"Accent color"), SGRAccentRGB(), ^(NSInteger rgb) {
-            SGSetInt(SGRKeyAccent, rgb);
-            SGSetInt(SGRKeyAccentCustom, rgb);
-        });
-    });
-    colour.swatch = ^UIColor *{ return SGColorRGB(SGRAccentRGB()); };
-    SGModRow *theme = SGCardsRow(@"Тема", nil, @[@"Как на iPhone", @"Светлая", @"Тёмная"], CGSizeMake(88, 112), ^UIView *(NSUInteger index, CGSize size) {
+// The accent from a line of colours. Spotify's own is stored as -1 (SGRAccent.h), Apple Music's as its red; any other is
+// the colour itself, so one set from the picker, or before there were others here, reads as the last of them.
+static SGModRow *accentRow(void) {
+    const NSInteger spotify = 0x1ED760;
+    return SGColorsRow(@"Accent color", @[@(SGAppleMusicRed), @(spotify), @0x0A84FF, @0x5E5CE6, @0xBF5AF2, @0xFF9F0A],
+                       @[@"Apple Music", @"Spotify", @"Blue", @"Indigo", @"Purple", @"Orange"], ^NSInteger {
+        NSInteger rgb = SGInt(SGRKeyAccent, SGRDefaultAccent);
+        return rgb < 0 || rgb > 0xFFFFFF ? spotify : rgb;
+    }, ^(NSInteger rgb) { SGSetInt(SGRKeyAccent, rgb == spotify ? -1 : rgb); });
+}
+
+// The redesign's rows of the Appearance page (App/Pages.m). AMOLED has no row: the redesign is always black.
+NSArray<SGModSection *> *SGRAppearanceSections(void) {
+    SGModRow *theme = SGCardsRow(@"Тема", nil, @[@"Как на iPhone", @"Светлая", @"Тёмная"], 3, 1.15, ^UIView *(NSUInteger index, CGSize size) {
         return themePicture(index, size);
     }, ^NSInteger {
         NSInteger index = SGInt(SGRKeyMusicTheme, 0);
@@ -126,27 +106,21 @@ NSArray<SGModRow *> *SGRAppearanceRows(void) {
     });
     theme.searchAliases = @[@"Library theme"];
     NSMutableArray<SGModRow *> *rows = [@[
-        theme,
-        SGWithSymbol(menu, @"paintpalette"),
-        SGWithSymbol(colour, @"eyedropper"),
-        SGWithSymbol(appleIconsRow(), @"apple.logo"),
-        SGWithSymbol(SGOptionRow(@"Plain checkmark", @"A saved song's tick without its circle, in the accent", SGRKeyPlainCheck), @"checkmark"),
-        SGWithSymbol(SGSwitchRow(@"Full bleed covers", @"Album and playlist covers across the top. Off, a square cover; "
-                                 @"an animated cover still fills the top", SGRKeyFullBleedCovers), @"photo"),
+        appleIconsRow(),
+        SGOptionRow(@"Plain checkmark", @"A saved song's tick without its circle", SGRKeyPlainCheck),
+        SGSwitchRow(@"Full bleed covers", @"Album and playlist covers across the top", SGRKeyFullBleedCovers),
     ] mutableCopy];
     // From iOS 26 the system draws the glass itself, so the switch gets no row.
     if (!SG_AURA_CLASSIC && SGBelowiOS26()) [rows addObject:legacyGlassRow()];
-    return rows;
+    return @[SGSection(nil, @[theme, accentRow()]), SGNotedSection(nil, rows, @"Color, icons and covers change after you restart Spotify.")];
 }
 
 SGModSection *SGRGlassSection(void) {
     if (SGBelowiOS26()) return nil;
     NSArray<NSString *> *styles = @[@"Regular", @"Clear"];
-    SGModRow *style = SGMenuRow(@"Glass", styles, ^NSString *{ return styles[SGRGlassStyle()]; },
-                                ^(NSInteger index) { SGSetInt(SGRKeyGlassStyle, index); });
     return SGNotedSection(@"Liquid Glass", @[
-        SGWithSymbol(style, @"circle.lefthalf.filled"),
-        SGWithSymbol(SGOptionRow(@"Tint glass", @"A light tint of the accent color", SGRKeyGlassTint), @"drop"),
-        SGWithSymbol(SGOptionRow(@"Glass reacts to touch", @"The skip and Add to Queue notices swell and shimmer under a finger", SGRKeyGlassTouch), @"hand.tap"),
+        SGMenuRow(@"Glass", styles, ^NSString *{ return styles[SGRGlassStyle()]; }, ^(NSInteger index) { SGSetInt(SGRKeyGlassStyle, index); }),
+        SGOptionRow(@"Tint glass", @"A light tint of the accent color", SGRKeyGlassTint),
+        SGOptionRow(@"Glass reacts to touch", @"The skip and Add to Queue notices swell and shimmer under a finger", SGRKeyGlassTouch),
     ], @"Clear lets more of the page through. It can make text harder to read. The tab bar keeps the system's glass. These apply after Spotify is restarted.");
 }

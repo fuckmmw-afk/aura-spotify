@@ -270,7 +270,7 @@ static NSArray<SGModSection *> *sections(SGVibrationsPreview *(^preview)(void), 
     [super viewWillLayoutSubviews];
     UITableView *table = self.tableView;
     CGFloat width = table.bounds.size.width;
-    self.preview.layoutMargins = UIEdgeInsetsMake(0, table.layoutMargins.left, 0, table.layoutMargins.right);
+    self.preview.layoutMargins = UIEdgeInsetsMake(0, SGPageEdge, 0, SGPageEdge);
     CGSize size = CGSizeMake(width, [self.preview heightForWidth:width]);
     if (CGSizeEqualToSize(self.preview.bounds.size, size)) return;
     self.preview.frame = (CGRect){CGPointZero, size};

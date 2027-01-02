@@ -1,12 +1,10 @@
 // Original Aura contributions © 2026 fuckmmw. See /NOTICE for the GPL v3 §7(b) attribution term.
-// The rows of a settings page that are neither a switch nor a slider: a pad for two numbers that belong together, a band
-// with two ends, a shelf of dials, a stepper for counts, cards to pick a look from by its picture, and a picture wiped
-// between before and after. Each is an SGModRow with a cell of its own (SGModRow.cell); the numbers of the first three
-// are slider rows (SGSliderRow), so they keep their ranges, steps, formats and search words.
+// The rows of a settings page that are neither a switch nor a slider: a band with two ends, a shelf of dials, a stepper
+// for counts, cards to pick a look from by its picture, a line of colours, and a picture wiped between before and after.
+// Each is an SGModRow with a cell of its own (SGModRow.cell); the numbers of the first two are slider rows (SGSliderRow),
+// so they keep their ranges, steps, formats and search words.
 #import "SGModPage.h"
 
-// Two numbers at once, `across` along the pad and `down` down it, the way they move what they set.
-SGModRow *SGPadRow(NSString *title, NSString *subtitle, SGModRow *across, SGModRow *down);
 // A stretch from `from` to `to` on one scale: the two ends are dragged apart and never pass each other. `rises` draws the
 // band as something that comes in along it (a blur), else as something that goes out (a fade).
 SGModRow *SGBandRow(NSString *title, NSString *subtitle, SGModRow *from, SGModRow *to, BOOL rises);
@@ -14,10 +12,12 @@ SGModRow *SGBandRow(NSString *title, NSString *subtitle, SGModRow *from, SGModRo
 SGModRow *SGDialsRow(NSString *title, NSString *subtitle, NSArray<SGModRow *> *dials);
 // − and + around a count.
 SGModRow *SGStepperRow(SGModRow *number);
-// A look picked by its picture: `names` under cards of `size`, each filled by `picture` once. The row scrolls sideways
-// when the cards are wider than the page.
-SGModRow *SGCardsRow(NSString *title, NSString *subtitle, NSArray<NSString *> *names, CGSize size,
+// A look picked by its picture: `names` under cards `columns` to a line that fill the page's width, each `aspect` times
+// as tall as it is wide and filled by `picture`. Nothing scrolls sideways: more cards take more lines.
+SGModRow *SGCardsRow(NSString *title, NSString *subtitle, NSArray<NSString *> *names, NSUInteger columns, CGFloat aspect,
                      UIView *(^picture)(NSUInteger index, CGSize size), NSInteger (^get)(void), void (^set)(NSInteger index));
+// A colour picked from a line of them (0xRRGGBB each), with any other behind the last.
+SGModRow *SGColorsRow(NSString *title, NSArray<NSNumber *> *colors, NSArray<NSString *> *names, NSInteger (^get)(void), void (^set)(NSInteger rgb));
 // One picture over another, parted by a line a finger drags: `before` at its leading side.
 SGModRow *SGWipeRow(CGFloat height, NSString *beforeName, NSString *afterName, UIImage *(^before)(void), UIImage *(^after)(void));
 

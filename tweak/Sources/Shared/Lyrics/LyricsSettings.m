@@ -7,7 +7,7 @@
 #import "Shared/LyricsSources/LyricsSources.h"
 
 SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
-    SGModRow *sources = SGPageRow(@"Sources", ^UIViewController *{ return SGLyricsSourcesPage(); });
+    SGModRow *sources = SGPageRow(@"Source order", ^UIViewController *{ return SGLyricsSourcesPage(); });
     NSMutableArray<NSString *> *providerNames = [NSMutableArray array];
     for (SGLyricsProvider *provider in SGLyricsAllProviders()) if (provider.name.length) [providerNames addObject:provider.name];
     sources.searchAliases = providerNames;
@@ -32,11 +32,11 @@ SGModSection *SGLyricsSourcesSection(BOOL namingSource) {
     if (namingSource) [rows addObject:SGOptionRow(@"Show source", @"Spicy Lyrics is always credited after the last line: its terms ask for it", SGKeyLyricsCredit)];
     if (SGEeveeLyricsOn()) {
         [rows addObject:SGOptionRow(@"Use these sources anyway", @"Only if EeveeSpotify's lyrics are really off", SGKeyLyricsBesideEevee)];
-        return SGNotedSection(@"Sources", rows, @"EeveeSpotify's lyrics are on, so it answers Spotify's lyrics and these sources stay "
+        return SGNotedSection(namingSource ? nil : @"Sources", rows, @"EeveeSpotify's lyrics are on, so it answers Spotify's lyrics and these sources stay "
                                                 @"off: both answering froze Spotify after launch. Turn its lyrics off in its own "
                                                 @"settings to use these.");
     }
-    return SGSection(@"Sources", rows);
+    return SGSection(namingSource ? nil : @"Sources", rows);   // the redesign gives them a page of their own
 }
 
 SGModRow *SGLockScreenLyricsRow(void) {

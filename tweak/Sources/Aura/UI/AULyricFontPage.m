@@ -100,7 +100,7 @@ typedef NS_ENUM(NSInteger, AUFontSection) { AUFontOwn, AUFontSystem, AUFontPhone
     NSString *choice = [self choiceAt:path];
     cell.accessibilityTraits = UIAccessibilityTraitButton;
     if (!choice) {
-        SGFillCell(cell, @"Добавить шрифт", @"Из приложения «Файлы»", nil, @"plus");
+        SGFillCell(cell, @"Добавить шрифт", @"Из приложения «Файлы»", nil, nil);
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         return cell;
     }

@@ -66,7 +66,7 @@ static const CGFloat kSearchHeight = 42;
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.bounds.size.width, margin = 20;
+    CGFloat width = self.bounds.size.width, margin = SGPageEdge;
     if (width < 110) return;
     CGFloat button = ceil([_cancel sizeThatFits:CGSizeMake(width / 2, kSearchHeight)].width) + 12;
     _capsule.frame = CGRectMake(margin, 0, width - 2 * margin - (_active ? button : 0), kSearchHeight);
@@ -120,7 +120,7 @@ static void appendEntry(NSMutableArray<SGModSearchEntry *> *entries, SGModRow *r
     if (!title.length) return;
     SGModSearchEntry *entry = [SGModSearchEntry new];
     entry.title = title;
-    NSArray<NSString *> *path = alias ? [parents arrayByAddingObject:row.title] : parents;
+    NSArray<NSString *> *path = alias && row.title.length ? [parents arrayByAddingObject:row.title] : parents;
     entry.breadcrumb = joined(path);
     entry.normalizedTitle = normalized(SGL(title));
     entry.normalizedEnglish = normalized(title);
@@ -152,7 +152,7 @@ static void collectEntries(NSArray<SGModSection *> *sections, NSArray<NSString *
     if (prefix.count >= 8) return;
     [sections enumerateObjectsUsingBlock:^(SGModSection *section, NSUInteger s, BOOL *stop) {
         [section.rows enumerateObjectsUsingBlock:^(SGModRow *row, NSUInteger r, BOOL *stopRow) {
-            if ((!row.title.length && !row.parts.count) || !rowVisible(row)) return;
+            if ((!row.title.length && !row.parts.count && !row.searchAliases.count) || !rowVisible(row)) return;
             SGModSearchStep *step = [SGModSearchStep new];
             step.section = s;
             step.row = r;

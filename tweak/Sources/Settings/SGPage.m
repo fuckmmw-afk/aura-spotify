@@ -36,7 +36,7 @@ static BOOL sg_pagesConform;
 }
 @end
 
-static const CGFloat kHeadTop = 10, kHeadGap = 6, kHeadFoot = 14, kTopOverhang = 18;
+static const CGFloat kHeadTop = 6, kHeadGap = 4, kHeadFoot = 14, kTopOverhang = 18;
 
 static CGFloat fitted(UILabel *label, CGFloat width) {
     return label.hidden || !label.text.length ? 0 : ceil([label sizeThatFits:CGSizeMake(width, CGFLOAT_MAX)].height);
@@ -70,6 +70,9 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     self.tableView.backgroundColor = SGPageBackground();
     self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
     self.tableView.sectionHeaderTopPadding = 0;
+    // The system's margins are 16 or 20 by the phone and the SDK; the rows' own content adds its edge to this one.
+    self.viewRespectsSystemMinimumLayoutMargins = NO;
+    self.tableView.layoutMargins = UIEdgeInsetsMake(0, SGPageEdge - SGRowEdge, 0, SGPageEdge - SGRowEdge);
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     self.navigationItem.backButtonDisplayMode = UINavigationItemBackButtonDisplayModeMinimal;
     self.navigationItem.title = @"";   // the page writes its own, large; -placeHead gives the bar the small one
@@ -141,7 +144,7 @@ void SGRiseIn(UIView *view, NSUInteger order) {
     UITableView *table = self.tableView;
     CGFloat width = table.bounds.size.width;
     if (width < 1 || !_head) return;
-    CGFloat side = MAX(20, table.layoutMargins.left + 8), room = width - 2 * side;
+    CGFloat side = SGPageEdge, room = width - 2 * side;
     _headTitle.font = SGPageTitleFont();
     _headNote.font = SGSubtitleFont();
     if (![_headTitle.text isEqualToString:self.title ?: @""]) _headTitle.text = self.title;

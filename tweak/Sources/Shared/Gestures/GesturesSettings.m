@@ -212,7 +212,7 @@ static NSString *cellLabel(SGGestureAction action) {
             break;
         }
         default:
-            SGFillCell(cell, SGL(@"Start over"), nil, nil, @"arrow.uturn.backward");
+            SGFillCell(cell, SGL(@"Start over"), nil, nil, nil);
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             break;
     }

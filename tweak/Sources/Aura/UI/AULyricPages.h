@@ -6,7 +6,9 @@
 
 @class SGModRow, SGModSection;
 
-// «Стиль текста», with the link to the chosen style's page.
+// «Стиль текста» as cards, with the link to the chosen style's page.
 SGModSection *AULyricStyleSection(void);
-UIViewController *AULyricTimingPage(void);   // «Тайминг и распознавание»
+// The lyrics playing in the chosen style on a card across the page, to be kept over its rows.
+UIView *AULyricStageView(void);
+UIViewController *AULyricTimingPage(void);   // «Тайминг»
 NSArray<SGModRow *> *AUTypeLockRows(void);   // the typewriter's numbers on the lock screen

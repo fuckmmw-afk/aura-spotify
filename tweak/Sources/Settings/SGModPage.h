@@ -29,7 +29,6 @@
 @property (nonatomic, copy) void (^changed)(BOOL on);   // after the switch is stored; the page reloads
 @property (nonatomic, strong) UIColor *color;   // title, subtitle and symbol, for a warning row
 @property (nonatomic, copy) NSString *symbol;
-@property (nonatomic) BOOL forceTile; // Show the symbol for this row independently of the page.
 @property (nonatomic, strong) UIColor *tint;   // kept for search; the symbols are drawn in the page's ink (SGWithTile)
 // A switch row that changes the whole app draws SGGlowSwitch instead of a UISwitch.
 @property (nonatomic) BOOL glows;
@@ -105,7 +104,7 @@
 - (instancetype)initWithTitle:(NSString *)title intro:(NSString *)intro sections:(NSArray<SGModSection *> *)sections footer:(NSString *)footer;
 // Asks every row's `visible` again, after something other than a switch on the page changed what it reads.
 - (void)refreshVisibility;
-// Every row of the page draws its symbol. Elsewhere a section's rows do when each of them has one.
+// A page that only leads to others draws its rows' symbols. Elsewhere none is drawn, so every title stands on one edge.
 @property (nonatomic) BOOL tiles;
 // The root settings search reads the same descriptors the page draws, without loading its view.
 @property (nonatomic, readonly) NSArray<SGModSection *> *settingsSections;

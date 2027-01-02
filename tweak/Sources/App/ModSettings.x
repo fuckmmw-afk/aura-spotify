@@ -1,8 +1,5 @@
-// Settings: a Mod Settings row at the end of Spotify's settings list opens Aura's own page: its search field, then the
-// rows under headings by what they are about. Each thing has one place. Вид: the redesign's switch and the app's own
-// screens. Плеер: its background and controls, how the cover moves, its colors. Lyrics: their look and their timing.
-// Звук: the effects, Karaoke with Spatial voice on it, AutoMix, the DJ, SoundCloud. Lock screen: what fills it and its
-// Live Activity. Управление: vibrations, AirPods, ads, stats. Система: models, load, Labs, every flag, the build. The
+// Settings: a Mod Settings row at the end of Spotify's settings list opens Aura's own page: its search field, then nine rows
+// that fit a screen, each saying what is behind it (App/Pages.m). Each thing has one place. The
 // same row leads the side drawer's list (trees/test6.txt), above Your plan, so the page is a tap from
 // Home, and holding Home on the tab bar opens it too. The tweaks read the switches when they run, so a
 // change shows after Spotify restarts; the tab editor on the Tab bar page applies as soon as the bar lays
@@ -18,61 +15,20 @@
 #import "Settings/SGPageStyle.h"
 #import "Settings/SGModPage.h"
 #import "ModSearchPage.h"
-#import "Native/Home/Home.h"
-#import "Redesigned/Home/Home.h"
-#import "Redesigned/Library/Library.h"
 #import "Shared/AdBlock/AdBlock.h"
-#import "Shared/Flags/Flags.h"
-#import "Shared/AudioEffects/AudioEffectsPage.h"
-#import "Shared/AutoMix/AutoMix.h"
-#import "Shared/LiveActivity/LiveActivity.h"
-#import "Shared/ListeningStats/ListeningStats.h"
-#import "Shared/HeadGestures/HeadGestures.h"
-#import "Shared/Player/PlayerSettings.h"
-#import "Shared/Sing/Sing.h"
-#import "Shared/Haptics/Haptics.h"
 #import "App/About/About.h"
 #import "App/Onboarding/Onboarding.h"
-#import "Redesigned/Album/Album.h"
-#import "Redesigned/Artist/Artist.h"
-#import "Redesigned/Search/Search.h"
-#import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/Kit/SGRMusic.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Pages.h"
 #import "Aura/UI/AUSettings.h"
-#import "Aura/UI/AULyricPages.h"
-#import "Aura/UI/AUTuningPage.h"
-#import "SpotCloud/SpotCloud.h"
 
 static const CGFloat kRowHeight = 56;
 static char kRowKey, kInsetKey;
 
-static SGModRow *pageRow(NSString *title, NSString *symbol, UIViewController *(^page)(void)) {
-    return SGWithSymbol(SGIndexedPageRow(title, page), symbol);
-}
-
-// A page that owns its data rather than rows of SGModPage's: search knows the names of what is on it, and does not build it.
-static SGModRow *namedRow(SGModRow *row, NSArray<NSString *> *names) {
-    row.searchChildren = NO;
-    row.searchAliases = names;
-    return row;
-}
-
 static SGModRow *when(BOOL (^visible)(void), SGModRow *row) {
     row.visible = visible;
     return row;
-}
-
-static SGModRow *reading(SGModRow *row, NSString *(^value)(void)) {
-    row.value = value;
-    return row;
-}
-
-static UIViewController *searchPage(void) {
-    return [[SGModPage alloc] initWithTitle:@"Search" intro:SGRestartNote sections:@[
-        SGSection(nil, @[SGRSearchCodesRow(), SGRSearchResultColorRow()]),
-    ] footer:nil];
 }
 
 static UIViewController *modSettingsPage(void) {
@@ -92,67 +48,18 @@ static UIViewController *modSettingsPage(void) {
                              SGWithSymbol(SGActionRow(@"Update Vitrine Addon", @"A newer add-on comes with this Vitrine", ^{ SGHapticAddonShareSoon(); }), @"arrow.down.circle"))];
     [sections addObject:SGSection(nil, warnings)];
 
-    // The rows of one look are asked again as Redesigned UI is flipped, so the page shows what the restart brings.
-    BOOL (^redesigned)(void) = ^BOOL { return SGRedesignedUIStored(); };
-    BOOL (^native)(void) = ^BOOL { return !SGRedesignedUIStored(); };
-
-    [sections addObject:SGSection(@"Вид", @[
-        SGRedesignedUIRow(),
-        pageRow(@"Appearance", @"paintpalette", ^UIViewController *{ return SGAppearancePage(); }),
-        namedRow(pageRow(@"Tab bar", @"dock.rectangle", ^UIViewController *{ return SGNavbarPage(); }),
-                 SGRedesignedUIStored() ? SGRNavbarSearchTerms() : @[@"Custom navbar", @"Add a tab", @"Split tabs", @"Use Spotify's order"]),
-        when(native, pageRow(@"Home & Library", @"house", ^UIViewController *{ return SGHomeSettingsPage(); })),
-        when(redesigned, pageRow(@"Home", @"house", ^UIViewController *{ return SGRHomeSettingsPage(); })),
-        when(redesigned, pageRow(@"Search", @"magnifyingglass", ^UIViewController *{ return searchPage(); })),
-        when(redesigned, pageRow(@"Library", @"books.vertical", ^UIViewController *{ return SGRLibrarySettingsPage(); })),
-        when(redesigned, pageRow(@"Albums", @"square.stack", ^UIViewController *{ return SGRAlbumSettingsPage(); })),
-        when(redesigned, pageRow(@"Artists", @"music.mic", ^UIViewController *{ return SGRArtistSettingsPage(); })),
-    ])];
-
-    SGModRow *player = pageRow(@"Player", @"play.circle", ^UIViewController *{ return SGPlayerSettingsPage(); });
-    if (SGRedesignedUIStored()) player.searchAliases = @[@"Background", @"Fluid", @"Animated", @"Visualizer", @"Black", @"Still", @"Colors", @"Fill", @"Полноэкранная обложка"];
-    [sections addObject:SGSection(@"Плеер", @[
+    SGModRow *player = SGHubRow(@"Player", @"Фон, живая обложка, кнопки", @"play.circle", ^UIViewController *{ return SGPlayerSettingsPage(); });
+    player.searchTerms = @[@"Тонкая настройка"];
+    [sections addObject:SGSection(nil, @[
+        SGHubRow(@"Appearance", @"Тема, цвет, иконки, таб-бар", @"paintpalette", ^UIViewController *{ return SGAppearancePage(); }),
         player,
-        when(redesigned, pageRow(@"Живые обложки", @"cube.transparent", ^UIViewController *{ return AUDepthPage(); })),
-        when(redesigned, pageRow(@"Тонкая настройка", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPage(); })),
-        when(redesigned, reading(pageRow(@"Цвет под трек", @"drop.halffull", ^UIViewController *{ return AUThemePage(); }), ^NSString *{ return AUThemeSummary(); })),
-    ])];
-
-    [sections addObject:SGSection(@"Lyrics", @[
-        pageRow(@"Вид и перевод", @"quote.bubble", ^UIViewController *{ return SGLyricsSettingsPage(); }),
-        when(redesigned, pageRow(@"Тайминг и распознавание", @"waveform", ^UIViewController *{ return AULyricTimingPage(); })),
-    ])];
-
-    // The sound's own pages, which work under either look. Spatial voice is on Karaoke's.
-    [sections addObject:SGSection(@"Звук", @[
-        reading(namedRow(pageRow(@"Audio effects", @"slider.vertical.3", ^UIViewController *{ return SGDSPSettingsPage(); }), SGDSPSettingsSearchTerms()),
-                ^NSString *{ return SGDSPSummary(); }),
-        reading(pageRow(@"Karaoke", @"mic", ^UIViewController *{ return SGSingSettingsPage(); }), ^NSString *{ return SGSingSummary(); }),
-        reading(pageRow(@"AutoMix", @"arrow.triangle.merge", ^UIViewController *{ return SGAutoMixSettingsPage(); }), ^NSString *{ return SGAutoMixSummary(); }),
-        pageRow(@"DJ", @"person.wave.2", ^UIViewController *{ return SGDJSettingsPage(); }),
-        pageRow(@"SoundCloud", @"cloud", ^UIViewController *{ return SPCSettingsPage(); }),
-    ])];
-
-    NSMutableArray<SGModRow *> *lock = [NSMutableArray arrayWithObject:
-        reading(pageRow(@"Обложка и текст", @"lock.iphone", ^UIViewController *{ return AULockScreenPage(); }), ^NSString *{ return AULockSummary(); })];
-    // Where ActivityKit's card is.
-    if (@available(iOS 17.0, *)) [lock addObject:pageRow(@"Live Activity", @"iphone", ^UIViewController *{ return SGLiveActivitySettingsPage(); })];
-    [sections addObject:SGSection(@"Lock screen", lock)];
-
-    [sections addObject:SGSection(@"Управление", @[
-        // Vibrations hook Spotify's own controls and its audio, so they answer under either look.
-        pageRow(@"Vibrations", @"iphone.radiowaves.left.and.right", ^UIViewController *{ return SGVibrationsSettingsPage(); }),
-        pageRow(@"AirPods gestures", @"airpods", ^UIViewController *{ return SGHeadGesturesSettingsPage(); }),
-        pageRow(@"Ads & privacy", @"hand.raised", ^UIViewController *{ return SGAdsSettingsPage(); }),
-        pageRow(@"Listening stats", @"chart.bar", ^UIViewController *{ return SGListeningStatsPage(); }),
-    ])];
-
-    [sections addObject:SGSection(@"Система", @[
-        when(redesigned, pageRow(@"Модели и кеш", @"cpu", ^UIViewController *{ return AUModelsPage(); })),
-        when(redesigned, pageRow(@"Нагрузка и диагностика", @"gauge.with.dots.needle.67percent", ^UIViewController *{ return AUDiagnosticsPage(); })),
-        pageRow(@"Labs", @"testtube.2", ^UIViewController *{ return SGLabsPage(); }),
-        namedRow(pageRow(@"All flags", @"flag", ^UIViewController *{ return SGAllFlagsPage(); }), @[@"Flag overrides", @"Remote config"]),
-        pageRow(@"Mod", @"info.circle", ^UIViewController *{ return SGAboutPage(); }),
+        SGHubRow(@"Lyrics", @"Стиль, перевод, источники", @"quote.bubble", ^UIViewController *{ return SGLyricsSettingsPage(); }),
+        SGHubRow(@"Lock screen", @"Обложка, текст, Live Activity", @"lock.iphone", ^UIViewController *{ return AULockScreenPage(); }),
+        SGHubRow(@"Звук", @"Эффекты, караоке, AutoMix, DJ", @"slider.vertical.3", ^UIViewController *{ return SGSoundPage(); }),
+        SGHubRow(@"Экраны Spotify", @"Главная, поиск, альбомы, статистика", @"square.grid.2x2", ^UIViewController *{ return SGScreensPage(); }),
+        SGHubRow(@"Жесты и вибрация", @"Касания плеера, AirPods, отклик", @"hand.tap", ^UIViewController *{ return SGHandPage(); }),
+        SGHubRow(@"Ads & privacy", @"Реклама, подкасты, слежка", @"hand.raised", ^UIViewController *{ return SGAdsSettingsPage(); }),
+        SGHubRow(@"Система", @"Обновления, модели, отчёты", @"gearshape", ^UIViewController *{ return SGSystemPage(); }),
     ])];
     SGModPage *page = [[SGModSearchPage alloc] initWithTitle:@"Aura" intro:[NSString stringWithFormat:@"Версия %s", SG_VERSION] sections:sections footer:nil];
     page.tiles = YES;

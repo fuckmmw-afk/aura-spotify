@@ -54,12 +54,18 @@ static void importFonts(void) {
     NSLog(@"fonts imported: %@, %lu refused", [brought componentsJoinedByString:@", "], (unsigned long)refused);
 }
 
+// Spotify's own controller by its name: Aura's pages then draw their bar themselves (SGPageOwnsBar), as on the phone.
+@interface SPNavigationController : UINavigationController
+@end
+@implementation SPNavigationController
+@end
+
 @implementation SGRHarnessDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     UIViewController *root = [UIViewController new];
     root.view.backgroundColor = UIColor.blackColor;
-    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:root];
+    SPNavigationController *nav = [[SPNavigationController alloc] initWithRootViewController:root];
     self.window.rootViewController = nav;
     [self.window makeKeyAndVisible];
     NSString *name = NSProcessInfo.processInfo.arguments[1];

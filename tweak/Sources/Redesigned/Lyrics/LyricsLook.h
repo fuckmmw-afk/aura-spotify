@@ -30,11 +30,7 @@ NSInteger SGRLyricsLookPresetIndex(SGRLyricsLook look);
 NSArray<SGKaraokeLine *> *SGRLyricsSampleLines(void);
 NSInteger SGRLyricsSampleLength(void);
 
-// Whether another style than these lines draws the lyrics now (Aura/UI/AULyricPages.m): the presets and their sliders say
-// nothing then, and the Lyrics page puts them away.
-BOOL SGRLyricsDrawnElsewhere(void);
-
-// LyricsLookSettings.m: the Lyrics page in the redesign, leading with the preview, the presets under it
-// and their sliders in a sheet, then `sections`.
-@class SGModSection;
-UIViewController *SGRLyricsSettingsPage(NSString *title, NSString *intro, NSArray<SGModSection *> *sections);
+// LyricsLookSettings.m: the look's own page, `stage` being the lyrics playing in it, kept over the rows; and the name of the
+// preset in effect.
+UIViewController *SGRLyricsLinesPage(UIView *stage);
+NSString *SGRLyricsLookName(void);

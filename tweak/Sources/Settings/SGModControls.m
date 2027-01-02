@@ -3,7 +3,7 @@
 #import "SGPageStyle.h"
 #import "Core/SGCore.h"
 
-static const CGFloat kSide = 16, kTop = 11, kGap = 10, kBottom = 12;
+static const CGFloat kSide = SGRowEdge, kTop = 11, kGap = 10, kBottom = 12;
 
 NSString *SGRowNumberText(SGModRow *row, double value) {
     return row.format ? row.format(value) : [NSString stringWithFormat:@"%g", value];
@@ -51,7 +51,7 @@ NSString *SGRowNumberText(SGModRow *row, double value) {
 
 #pragma mark - the words over a control
 
-// What the pad, the band, the dials and the cards share: the row's words, its numbers as they were last shown, and how
+// What the band, the dials and the cards share: the row's words, its numbers as they were last shown, and how
 // one is set by a finger.
 @interface SGModPartsCell : UITableViewCell <SGModControl>
 @property (nonatomic, strong) SGModRow *row;
@@ -211,136 +211,6 @@ static void spring(void (^change)(void)) {
                         options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:change completion:nil];
 }
 
-#pragma mark - the pad
-
-@interface SGModPadCell : SGModPartsCell
-@end
-
-@implementation SGModPadCell {
-    UIView *_field, *_knob, *_home;
-    CAShapeLayer *_grid;
-    UIView *_lineX, *_lineY;
-    CGPoint _start;
-}
-
-+ (CGFloat)controlHeight:(SGModRow *)row width:(CGFloat)width { return MIN(190, MAX(140, width * 0.5)); }
-
-- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
-    if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
-    _field = [UIView new];
-    _field.backgroundColor = SGFieldBackground();
-    _field.layer.cornerRadius = 22;
-    _field.layer.cornerCurve = kCACornerCurveContinuous;
-    _field.clipsToBounds = YES;
-    _grid = [CAShapeLayer layer];
-    _grid.fillColor = SGInkLayer(0.16);
-    [_field.layer addSublayer:_grid];
-    _lineX = [UIView new];
-    _lineY = [UIView new];
-    for (UIView *line in @[_lineX, _lineY]) {
-        line.backgroundColor = SGAccentMark();
-        line.alpha = 0.35;
-        [_field addSubview:line];
-    }
-    _home = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
-    _home.layer.cornerRadius = 5;
-    _home.layer.borderWidth = 1.5;
-    _home.layer.borderColor = SGInkLayer(0.4);
-    [_field addSubview:_home];
-    _knob = knob(30);
-    [_field addSubview:_knob];
-    [self.contentView addSubview:_field];
-    SGModDrag *drag = [[SGModDrag alloc] initWithTarget:self action:@selector(dragged:)];
-    __weak typeof(self) weakSelf = self;
-    drag.takesAnyWay = ^BOOL(CGPoint start) {
-        SGModPadCell *cell = weakSelf;
-        return cell && hypot(start.x - cell->_knob.center.x, start.y - cell->_knob.center.y) < 44;
-    };
-    [_field addGestureRecognizer:drag];
-    UITapGestureRecognizer *twice = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(home)];
-    twice.numberOfTapsRequired = 2;
-    [_field addGestureRecognizer:twice];
-    return self;
-}
-
-- (UIView *)speaksFor { return _field; }
-
-- (NSString *)readingText {
-    return [NSString stringWithFormat:@"%@ · %@", SGRowNumberText(self.row.parts[0], self.numbers[0].doubleValue),
-            SGRowNumberText(self.row.parts[1], self.numbers[1].doubleValue)];
-}
-
-- (CGPoint)pointFor:(double)x and:(double)y {
-    CGRect room = CGRectInset(_field.bounds, 24, 24);
-    return CGPointMake(room.origin.x + room.size.width * shareOf(self.row.parts[0], x), room.origin.y + room.size.height * shareOf(self.row.parts[1], y));
-}
-
-- (void)place {
-    if (_field.bounds.size.width < 50 || self.numbers.count < 2) return;
-    CGPoint at = [self pointFor:self.numbers[0].doubleValue and:self.numbers[1].doubleValue];
-    _knob.center = at;
-    CGFloat hair = 1;
-    _lineX.frame = CGRectMake(at.x - hair / 2, 0, hair, _field.bounds.size.height);
-    _lineY.frame = CGRectMake(0, at.y - hair / 2, _field.bounds.size.width, hair);
-}
-
-- (void)numbersChanged:(BOOL)animated {
-    if (animated) spring(^{ [self place]; });
-    else [self place];
-}
-
-- (void)layOutControl:(CGRect)frame {
-    if (!CGSizeEqualToSize(_field.bounds.size, frame.size)) {
-        UIBezierPath *dots = [UIBezierPath bezierPath];
-        CGRect room = CGRectInset((CGRect){CGPointZero, frame.size}, 24, 24);
-        NSInteger columns = MAX(4, (NSInteger)(room.size.width / 26)), rows = MAX(3, (NSInteger)(room.size.height / 26));
-        for (NSInteger i = 0; i <= columns; i++) for (NSInteger j = 0; j <= rows; j++) {
-            CGPoint at = CGPointMake(room.origin.x + room.size.width * i / columns, room.origin.y + room.size.height * j / rows);
-            [dots moveToPoint:CGPointMake(at.x + 1.2, at.y)];
-            [dots addArcWithCenter:at radius:1.2 startAngle:0 endAngle:2 * M_PI clockwise:YES];
-        }
-        _grid.path = dots.CGPath;
-    }
-    _field.frame = frame;
-    SGModRow *x = self.row.parts[0], *y = self.row.parts[1];
-    _home.hidden = !x.standard || !y.standard;
-    if (!_home.hidden) _home.center = [self pointFor:x.standard.doubleValue and:y.standard.doubleValue];
-    if (!self.held) [self place];
-}
-
-- (void)dragged:(SGModDrag *)drag {
-    if (drag.state == UIGestureRecognizerStateBegan) {
-        self.held = YES;
-        _start = _knob.center;
-        spring(^{ self->_knob.transform = CGAffineTransformMakeScale(1.25, 1.25); });
-    }
-    if (drag.state == UIGestureRecognizerStateBegan || drag.state == UIGestureRecognizerStateChanged) {
-        CGPoint moved = [drag translationInView:_field];
-        CGRect room = CGRectInset(_field.bounds, 24, 24);
-        SGModRow *x = self.row.parts[0], *y = self.row.parts[1];
-        [self setPart:0 to:x.minimum + (x.maximum - x.minimum) * (_start.x + moved.x - room.origin.x) / MAX(1, room.size.width)];
-        [self setPart:1 to:y.minimum + (y.maximum - y.minimum) * (_start.y + moved.y - room.origin.y) / MAX(1, room.size.height)];
-        [self place];
-        return;
-    }
-    self.held = NO;
-    spring(^{ self->_knob.transform = CGAffineTransformIdentity; });
-}
-
-- (void)home { [self resetParts:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, 2)]]; }
-
-@end
-
-SGModRow *SGPadRow(NSString *title, NSString *subtitle, SGModRow *across, SGModRow *down) {
-    SGModRow *row = [SGModRow new];
-    row.title = title;
-    row.subtitle = subtitle;
-    row.parts = @[across, down];
-    row.searchTerms = @[across.title, down.title];
-    row.cell = SGModPadCell.class;
-    return row;
-}
-
 #pragma mark - the band
 
 @interface SGModBandCell : SGModPartsCell
@@ -482,12 +352,11 @@ SGModRow *SGBandRow(NSString *title, NSString *subtitle, SGModRow *from, SGModRo
 @interface SGDialView : UIView
 @property (nonatomic, strong) UILabel *figure, *caption;
 @property (nonatomic) CGFloat share;
-@property (nonatomic) CGFloat standard;   // below 0 for none
 - (void)setShare:(CGFloat)share animated:(BOOL)animated;
 @end
 
 @implementation SGDialView {
-    CAShapeLayer *_rest, *_fill, *_tick;
+    CAShapeLayer *_rest, *_fill;
     UIView *_dot;
 }
 
@@ -506,9 +375,7 @@ static CAShapeLayer *ringLayer(CGColorRef color) {
     if (!(self = [super initWithFrame:frame])) return nil;
     _rest = ringLayer(SGInkLayer(0.14));
     _fill = ringLayer(SGPageTone(SGAccentMark()).CGColor);
-    _tick = ringLayer(SGInkLayer(0.55));
-    _tick.lineWidth = 2;
-    for (CAShapeLayer *layer in @[_rest, _fill, _tick]) {
+    for (CAShapeLayer *layer in @[_rest, _fill]) {
         layer.actions = @{@"path": NSNull.null, @"bounds": NSNull.null, @"position": NSNull.null};
         [self.layer addSublayer:layer];
     }
@@ -522,7 +389,6 @@ static CAShapeLayer *ringLayer(CGColorRef color) {
     _caption = [UILabel new];
     _caption.textAlignment = NSTextAlignmentCenter;
     _caption.textColor = SGGrey();
-    _caption.numberOfLines = 2;
     _caption.adjustsFontSizeToFitWidth = YES;
     _caption.minimumScaleFactor = 0.75;
     [self addSubview:_figure];
@@ -539,16 +405,8 @@ static CAShapeLayer *ringLayer(CGColorRef color) {
     CGFloat radius = (side - kDialRing) / 2 - 2;
     UIBezierPath *arc = [UIBezierPath bezierPathWithArcCenter:middle radius:radius startAngle:0.75 * M_PI endAngle:2.25 * M_PI clockwise:YES];
     _rest.path = _fill.path = arc.CGPath;
-    _tick.hidden = self.standard < 0;
-    if (!_tick.hidden) {
-        CGFloat angle = (0.75 + 1.5 * self.standard) * M_PI;
-        UIBezierPath *tick = [UIBezierPath bezierPath];
-        [tick moveToPoint:CGPointMake(middle.x + cos(angle) * (radius - 9), middle.y + sin(angle) * (radius - 9))];
-        [tick addLineToPoint:CGPointMake(middle.x + cos(angle) * (radius - 6), middle.y + sin(angle) * (radius - 6))];
-        _tick.path = tick.CGPath;
-    }
     _figure.frame = CGRectMake(x + 13, side / 2 - 12, side - 26, 24);
-    _caption.frame = CGRectMake(0, side - 2, self.bounds.size.width, self.bounds.size.height - side + 2);
+    _caption.frame = CGRectMake(0, side + 2, self.bounds.size.width, self.bounds.size.height - side - 2);
     [self placeDot];
 }
 
@@ -582,7 +440,7 @@ static CAShapeLayer *ringLayer(CGColorRef color) {
     double _startShare;
 }
 
-+ (CGFloat)captionHeight { return ceil(SGCappedFont(SGSubtitleFont(), 17).lineHeight) * 2 + 2; }
++ (CGFloat)captionHeight { return ceil(SGCappedFont(SGSubtitleFont(), 17).lineHeight) + 4; }
 + (CGFloat)controlHeight:(SGModRow *)row width:(CGFloat)width {
     return MIN(78, (width - 12 * ((CGFloat)row.parts.count - 1)) / MAX(1, (CGFloat)row.parts.count)) + [self captionHeight];
 }
@@ -618,7 +476,6 @@ static CAShapeLayer *ringLayer(CGColorRef color) {
         dial.caption.font = SGCappedFont(SGSubtitleFont(), 17);
         dial.caption.text = SGL(part.title);
         dial.figure.font = SGFigures([UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]);
-        dial.standard = part.standard ? shareOf(part, part.standard.doubleValue) : -1;
         [dial setNeedsLayout];
     }];
     [super showRow:row];
@@ -824,32 +681,35 @@ SGModRow *SGStepperRow(SGModRow *number) {
 
 @interface SGModCardSet : NSObject
 @property (nonatomic, copy) NSArray<NSString *> *names;
-@property (nonatomic) CGSize size;
+@property (nonatomic) NSUInteger columns;
+@property (nonatomic) CGFloat aspect;
 @property (nonatomic, copy) UIView *(^picture)(NSUInteger index, CGSize size);
 @property (nonatomic, copy) NSInteger (^get)(void);
 @property (nonatomic, copy) void (^set)(NSInteger index);
 @property (nonatomic, strong) NSArray<UIControl *> *cards;
+@property (nonatomic) CGSize drawn;   // what the pictures were made for
 @end
 @implementation SGModCardSet
 @end
+
+static const CGFloat kCardGap = 12, kCardCaptionGap = 8, kCardLine = 14;
 
 @interface SGModCard : UIControl
 @property (nonatomic, strong) UIView *picture;
 @property (nonatomic, strong) UILabel *caption;
 @property (nonatomic, strong) UIView *ring;
-@property (nonatomic) CGSize size;
 @end
 
 @implementation SGModCard
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGAffineTransform turn = self.picture.transform;
-    self.picture.transform = CGAffineTransformIdentity;
-    self.picture.frame = (CGRect){CGPointMake(4, 4), self.size};
-    self.picture.transform = turn;
-    self.ring.frame = CGRectMake(0, 0, self.size.width + 8, self.size.height + 8);
-    self.caption.frame = CGRectMake(-4, self.size.height + 14, self.bounds.size.width + 8, self.bounds.size.height - self.size.height - 14);
+    CGSize size = self.picture.bounds.size;
+    self.picture.center = CGPointMake(size.width / 2, size.height / 2);
+    self.ring.bounds = CGRectMake(0, 0, size.width + 7, size.height + 7);
+    self.ring.center = self.picture.center;
+    CGFloat y = size.height + kCardCaptionGap;
+    self.caption.frame = CGRectMake(0, y, self.bounds.size.width, self.bounds.size.height - y);
 }
 
 - (void)setSelected:(BOOL)selected {
@@ -875,69 +735,94 @@ SGModRow *SGStepperRow(SGModRow *number) {
 static char kCardSetKey;
 
 @implementation SGModCardsCell {
-    UIScrollView *_strip;
+    UIView *_grid;
     SGModCardSet *_shown;
 }
 
-+ (CGFloat)captionHeight { return ceil(SGCappedFont(SGSubtitleFont(), 18).lineHeight) * 2; }
++ (CGSize)pictureIn:(SGModCardSet *)set width:(CGFloat)width {
+    CGFloat columns = MAX(1, (CGFloat)set.columns), each = floor((width - kCardGap * (columns - 1)) / columns);
+    return CGSizeMake(each, round(each * set.aspect));
+}
+
+// A name of one word is shrunk rather than broken; names of two go on two lines when one is too short for any of them.
++ (CGFloat)captionHeight:(SGModCardSet *)set width:(CGFloat)width {
+    UIFont *font = SGCappedFont(SGSubtitleFont(), 18);
+    CGFloat line = ceil(font.lineHeight), height = line;
+    for (NSString *name in set.names) {
+        NSString *shown = SGL(name);
+        if ([shown containsString:@" "] && SGTextHeight(shown, font, width) > line * 1.5) height = line * 2;
+    }
+    return height;
+}
+
 + (CGFloat)controlHeight:(SGModRow *)row width:(CGFloat)width {
     SGModCardSet *set = objc_getAssociatedObject(row, &kCardSetKey);
-    return set.size.height + 14 + [self captionHeight];
+    CGSize size = [self pictureIn:set width:width];
+    NSUInteger lines = (set.names.count + set.columns - 1) / MAX(1, set.columns);
+    CGFloat each = size.height + kCardCaptionGap + [self captionHeight:set width:size.width];
+    return 4 + each * (CGFloat)lines + kCardLine * ((CGFloat)lines - 1);
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if (!(self = [super initWithStyle:style reuseIdentifier:identifier])) return nil;
-    _strip = [UIScrollView new];
-    _strip.showsHorizontalScrollIndicator = NO;
-    _strip.clipsToBounds = NO;
-    _strip.delaysContentTouches = NO;
-    [self.contentView addSubview:_strip];
+    _grid = [UIView new];
+    [self.contentView addSubview:_grid];
     return self;
 }
 
 - (void)showRow:(SGModRow *)row {
     SGModCardSet *set = objc_getAssociatedObject(row, &kCardSetKey);
-    if (!set.cards) {
-        NSMutableArray *cards = [NSMutableArray array];
-        for (NSUInteger i = 0; i < set.names.count; i++) {
-            SGModCard *card = [SGModCard new];
-            card.size = set.size;
-            card.ring = [UIView new];
-            card.ring.userInteractionEnabled = NO;
-            card.ring.layer.cornerRadius = 20;
-            card.ring.layer.cornerCurve = kCACornerCurveContinuous;
-            card.ring.layer.borderWidth = 2.5;
-            card.ring.layer.borderColor = SGPageTone(SGAccentMark()).CGColor;
-            card.picture = set.picture(i, set.size);
-            card.picture.userInteractionEnabled = NO;
-            card.picture.clipsToBounds = YES;
-            card.picture.layer.cornerRadius = 16;
-            card.picture.layer.cornerCurve = kCACornerCurveContinuous;
-            card.caption = [UILabel new];
-            card.caption.textAlignment = NSTextAlignmentCenter;
-            card.caption.numberOfLines = 2;
-            card.caption.font = SGCappedFont(SGSubtitleFont(), 18);
-            card.caption.text = SGL(set.names[i]);
-            for (UIView *view in @[card.picture, card.ring, card.caption]) [card addSubview:view];
-            card.isAccessibilityElement = YES;
-            card.accessibilityLabel = SGL(set.names[i]);
-            card.tag = (NSInteger)i;
-            [cards addObject:card];
-        }
-        set.cards = cards;
-    }
     if (_shown != set) {
-        for (UIView *old in _strip.subviews.copy) if ([old isKindOfClass:SGModCard.class]) [old removeFromSuperview];
+        for (UIView *old in _grid.subviews.copy) [old removeFromSuperview];
         _shown = set;
-        _strip.contentOffset = CGPointZero;
     }
-    for (UIControl *card in set.cards) {
-        if (card.superview == _strip) continue;
-        [_strip addSubview:card];
-        [card removeTarget:nil action:NULL forControlEvents:UIControlEventTouchUpInside];
-        [card addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
-    }
+    for (UIControl *card in set.cards) [self adopt:card];
     [super showRow:row];
+    [self mark];
+}
+
+- (void)adopt:(UIControl *)card {
+    if (card.superview == _grid) return;
+    [_grid addSubview:card];
+    [card removeTarget:nil action:NULL forControlEvents:UIControlEventTouchUpInside];
+    [card addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
+}
+
+- (void)makeCards:(CGSize)size {
+    for (UIView *old in _shown.cards) [old removeFromSuperview];
+    NSMutableArray *cards = [NSMutableArray array];
+    for (NSUInteger i = 0; i < _shown.names.count; i++) {
+        SGModCard *card = [SGModCard new];
+        CGFloat radius = MIN(18, size.width * 0.19);
+        card.picture = _shown.picture(i, size);
+        card.picture.bounds = (CGRect){CGPointZero, size};
+        card.picture.userInteractionEnabled = NO;
+        card.picture.clipsToBounds = YES;
+        card.picture.layer.cornerRadius = radius;
+        card.picture.layer.cornerCurve = kCACornerCurveContinuous;
+        card.ring = [UIView new];
+        card.ring.userInteractionEnabled = NO;
+        card.ring.layer.cornerRadius = radius + 3.5;
+        card.ring.layer.cornerCurve = kCACornerCurveContinuous;
+        card.ring.layer.borderWidth = 2;
+        card.ring.layer.borderColor = SGPageTone(SGAccentMark()).CGColor;
+        NSString *name = SGL(_shown.names[i]);
+        card.caption = [UILabel new];
+        card.caption.textAlignment = NSTextAlignmentCenter;
+        card.caption.numberOfLines = [name containsString:@" "] ? 2 : 1;
+        card.caption.adjustsFontSizeToFitWidth = YES;
+        card.caption.minimumScaleFactor = 0.8;
+        card.caption.font = SGCappedFont(SGSubtitleFont(), 18);
+        card.caption.text = name;
+        for (UIView *view in @[card.picture, card.ring, card.caption]) [card addSubview:view];
+        card.isAccessibilityElement = YES;
+        card.accessibilityLabel = name;
+        card.tag = (NSInteger)i;
+        [cards addObject:card];
+    }
+    _shown.cards = cards;
+    _shown.drawn = size;
+    for (UIControl *card in cards) [self adopt:card];
     [self mark];
 }
 
@@ -953,31 +838,28 @@ static char kCardSetKey;
     SGMenuTap();
     if (_shown.set) _shown.set(card.tag);
     [self mark];
-    CGRect frame = CGRectInset(card.frame, -24, 0);
-    [_strip scrollRectToVisible:frame animated:SGMenuMotion()];
     if (self.row.chosen) self.row.chosen(card.tag);
     SGModPageRefreshAround(self);
 }
 
 - (void)layOutControl:(CGRect)frame {
-    CGFloat count = MAX(1, (CGFloat)_shown.cards.count), each = _shown.size.width + 8, room = frame.size.width;
-    CGFloat gap = count > 1 ? (room - each * count) / (count - 1) : 0;
-    BOOL scrolls = gap < 8;
-    gap = scrolls ? 12 : MIN(gap, 22);
-    CGFloat whole = each * count + gap * (count - 1), start = scrolls ? 0 : (room - whole) / 2;
-    _strip.frame = frame;
-    _strip.scrollEnabled = scrolls;
-    _strip.contentSize = CGSizeMake(scrolls ? whole : room, frame.size.height);
+    if (!_shown || frame.size.width < 50) return;
+    CGSize size = [SGModCardsCell pictureIn:_shown width:frame.size.width];
+    if (!CGSizeEqualToSize(size, _shown.drawn)) [self makeCards:size];
+    _grid.frame = frame;
+    CGFloat each = size.height + kCardCaptionGap + [SGModCardsCell captionHeight:_shown width:size.width];
+    // The cards fill the width, so the first and the last stand on the page's edges; whole points between them.
+    CGFloat gap = _shown.columns > 1 ? (frame.size.width - size.width * (CGFloat)_shown.columns) / ((CGFloat)_shown.columns - 1) : 0;
     for (UIControl *card in _shown.cards) {
-        CGRect place = CGRectMake(start + (each + gap) * (CGFloat)card.tag, 0, each, frame.size.height);
-        card.bounds = (CGRect){CGPointZero, place.size};
-        card.center = CGPointMake(CGRectGetMidX(place), CGRectGetMidY(place));
+        NSUInteger column = (NSUInteger)card.tag % _shown.columns, line = (NSUInteger)card.tag / _shown.columns;
+        card.bounds = CGRectMake(0, 0, size.width, each);
+        card.center = CGPointMake((size.width + gap) * (CGFloat)column + size.width / 2, 4 + (each + kCardLine) * (CGFloat)line + each / 2);
     }
 }
 
 @end
 
-SGModRow *SGCardsRow(NSString *title, NSString *subtitle, NSArray<NSString *> *names, CGSize size,
+SGModRow *SGCardsRow(NSString *title, NSString *subtitle, NSArray<NSString *> *names, NSUInteger columns, CGFloat aspect,
                      UIView *(^picture)(NSUInteger index, CGSize size), NSInteger (^get)(void), void (^set)(NSInteger index)) {
     SGModRow *row = [SGModRow new];
     row.title = title;
@@ -986,11 +868,177 @@ SGModRow *SGCardsRow(NSString *title, NSString *subtitle, NSArray<NSString *> *n
     row.cell = SGModCardsCell.class;
     SGModCardSet *cards = [SGModCardSet new];
     cards.names = names;
-    cards.size = size;
+    cards.columns = MAX(1, columns);
+    cards.aspect = aspect;
     cards.picture = picture;
     cards.get = get;
     cards.set = set;
     objc_setAssociatedObject(row, &kCardSetKey, cards, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return row;
+}
+
+#pragma mark - the colours
+
+@interface SGModColorsCell : SGModPartsCell
+@end
+
+@interface SGModColorSet : NSObject
+@property (nonatomic, copy) NSArray<NSNumber *> *colors;
+@property (nonatomic, copy) NSArray<NSString *> *names;
+@property (nonatomic, copy) NSInteger (^get)(void);
+@property (nonatomic, copy) void (^set)(NSInteger rgb);
+@end
+@implementation SGModColorSet
+@end
+
+@interface SGModDot : UIControl
+@property (nonatomic, strong) UIImageView *fill;
+@property (nonatomic, strong) UIView *ring;
+@end
+
+@implementation SGModDot
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGPoint middle = CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
+    self.fill.center = self.ring.center = middle;
+}
+
+- (void)setSelected:(BOOL)selected {
+    [super setSelected:selected];
+    void (^look)(void) = ^{
+        self.ring.alpha = selected ? 1 : 0;
+        self.ring.transform = selected ? CGAffineTransformIdentity : CGAffineTransformMakeScale(0.8, 0.8);
+    };
+    if (self.window) spring(look);
+    else look();
+    self.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
+}
+
+@end
+
+static char kColorSetKey;
+static const CGFloat kDot = 32;
+
+// Drawn into an image, past the accent hooks on backgrounds (SGColorRGB).
+static UIImage *dotImage(NSInteger rgb) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(kDot, kDot)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        UIBezierPath *round = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, kDot, kDot)];
+        [round addClip];
+        if (rgb >= 0) {
+            [SGColorRGB(rgb) setFill];
+            [round fill];
+            return;
+        }
+        for (int i = 0; i < 48; i++) {
+            UIBezierPath *slice = [UIBezierPath bezierPath];
+            CGPoint middle = CGPointMake(kDot / 2, kDot / 2);
+            [slice moveToPoint:middle];
+            [slice addArcWithCenter:middle radius:kDot startAngle:i * M_PI / 24 endAngle:(i + 1.2) * M_PI / 24 clockwise:YES];
+            [slice closePath];
+            [[UIColor colorWithHue:i / 48.0 saturation:0.75 brightness:1 alpha:1] setFill];
+            [slice fill];
+        }
+    }];
+}
+
+@implementation SGModColorsCell {
+    UIView *_line;
+    NSArray<SGModDot *> *_dots;
+    SGModColorSet *_shown;
+}
+
+- (void)showRow:(SGModRow *)row {
+    SGModColorSet *set = objc_getAssociatedObject(row, &kColorSetKey);
+    if (!_line) {
+        _line = [UIView new];
+        [self.contentView addSubview:_line];
+    }
+    if (_shown != set) {
+        for (UIView *old in _dots) [old removeFromSuperview];
+        _shown = set;
+        NSMutableArray *dots = [NSMutableArray array];
+        for (NSUInteger i = 0; i <= set.colors.count; i++) {   // the last is any other colour
+            SGModDot *dot = [SGModDot new];
+            dot.tag = (NSInteger)i;
+            dot.fill = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, kDot, kDot)];
+            dot.fill.image = dotImage(i < set.colors.count ? set.colors[i].integerValue : -1);
+            dot.ring = [[UIView alloc] initWithFrame:CGRectMake(0, 0, kDot + 8, kDot + 8)];
+            dot.ring.userInteractionEnabled = NO;
+            dot.ring.layer.cornerRadius = kDot / 2 + 4;
+            dot.ring.layer.borderWidth = 2;
+            dot.ring.layer.borderColor = SGInkLayer(0.9);
+            [dot addSubview:dot.fill];
+            [dot addSubview:dot.ring];
+            dot.isAccessibilityElement = YES;
+            dot.accessibilityLabel = SGL(i < set.names.count ? set.names[i] : @"Custom");
+            [dot addTarget:self action:@selector(picked:) forControlEvents:UIControlEventTouchUpInside];
+            [_line addSubview:dot];
+            [dots addObject:dot];
+        }
+        _dots = dots;
+    }
+    [super showRow:row];
+    [self mark];
+}
+
+- (NSInteger)index {
+    NSInteger rgb = _shown.get();
+    NSUInteger at = [_shown.colors indexOfObject:@(rgb)];
+    return at == NSNotFound ? (NSInteger)_shown.colors.count : (NSInteger)at;
+}
+
+- (NSString *)readingText {
+    NSInteger index = [self index];
+    return index < (NSInteger)_shown.names.count ? SGL(_shown.names[(NSUInteger)index]) : [NSString stringWithFormat:@"#%06lX", (long)_shown.get()];
+}
+
+- (void)mark {
+    NSInteger on = [self index];
+    for (SGModDot *dot in _dots) if (dot.selected != (dot.tag == on) || !self.window) dot.selected = dot.tag == on;
+    self.reading.text = [self readingText];
+    [self setNeedsLayout];
+}
+
+- (void)readRow { [self mark]; }
+
+- (void)picked:(SGModDot *)dot {
+    SGMenuTap();
+    SGModColorSet *set = _shown;
+    if (dot.tag < (NSInteger)set.colors.count) {
+        set.set(set.colors[(NSUInteger)dot.tag].integerValue);
+        [self mark];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    SGPickColor(SGL(self.row.title), set.get(), ^(NSInteger rgb) {
+        set.set(rgb);
+        [weakSelf mark];
+    });
+}
+
+- (void)layOutControl:(CGRect)frame {
+    _line.frame = frame;
+    CGFloat count = MAX(2, (CGFloat)_dots.count), step = (frame.size.width - kDot) / (count - 1);
+    for (SGModDot *dot in _dots) {
+        dot.bounds = CGRectMake(0, 0, MIN(step, 44), 44);
+        dot.center = CGPointMake(kDot / 2 + step * (CGFloat)dot.tag, frame.size.height / 2);
+    }
+}
+
+@end
+
+SGModRow *SGColorsRow(NSString *title, NSArray<NSNumber *> *colors, NSArray<NSString *> *names, NSInteger (^get)(void), void (^set)(NSInteger rgb)) {
+    SGModRow *row = [SGModRow new];
+    row.title = title;
+    row.searchTerms = [names arrayByAddingObject:@"Custom"];
+    row.cell = SGModColorsCell.class;
+    SGModColorSet *dots = [SGModColorSet new];
+    dots.colors = colors;
+    dots.names = names;
+    dots.get = get;
+    dots.set = set;
+    objc_setAssociatedObject(row, &kColorSetKey, dots, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return row;
 }
 

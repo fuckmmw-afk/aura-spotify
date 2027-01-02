@@ -17,6 +17,7 @@
 #import "Settings/SGModControls.h"
 #import "Settings/SGPageStyle.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/LiveActivity/LiveActivity.h"
 #import "Shared/Lyrics/Lyrics.h"
 
 #define ADD(array, row) do { id _r = (row); if (_r) [(array) addObject:_r]; } while (0)
@@ -31,19 +32,10 @@ static SGModRow *when(BOOL (^visible)(void), SGModRow *row) {
     return row;
 }
 
-static SGModRow *linkTo(NSString *title, NSString *subtitle, NSString *symbol, UIViewController *(^page)(void)) {
-    SGModRow *row = AURowSymbol(AURowPage(title, page), symbol);
-    row.subtitle = subtitle;
-    row.searchChildren = NO;   // the page has a row of its own in the menu, which search reads it from
+static SGModRow *linkTo(NSString *title, UIViewController *(^page)(void)) {
+    SGModRow *row = AURowPage(title, page);
+    row.searchChildren = YES;
     return row;
-}
-
-// A page under a view that stays on the screen while its rows scroll.
-static UIViewController *demoPage(NSString *title, UIView *demo, CGFloat least, NSArray *sections) {
-    SGModPage *page = [[SGModPage alloc] initWithTitle:title intro:nil sections:sections footer:nil];
-    page.pinnedLeast = least;
-    page.pagePinned = demo;
-    return page;
 }
 
 NSArray<SGModRow *> *AUWarningRows(void) {
@@ -212,7 +204,7 @@ static UIView *lockWordsPicture(NSUInteger index, CGSize size) {
         line.numberOfLines = 3;
         line.textColor = UIColor.whiteColor;
         line.textAlignment = index == 1 ? NSTextAlignmentCenter : NSTextAlignmentLeft;
-        line.font = [UIFont systemFontOfSize:index == 1 ? 11 : 10 weight:UIFontWeightHeavy];
+        line.font = [UIFont systemFontOfSize:size.width * (index == 1 ? 0.14 : 0.13) weight:UIFontWeightHeavy];
         line.text = index == 1 ? @"каждую\nбукву|" : @"Строка песни\nцеликом";
         [view addSubview:line];
     }
@@ -241,34 +233,39 @@ static UIImage *smallCover(void) {
     }];
 }
 
+NSString *AUDepthSummary(void) { return AUEnabled(AUKeyDepth) ? @"Вкл" : @"Выкл"; }
+
 UIViewController *AUDepthPage(void) {
-    AUSceneDemo *demo = [[AUSceneDemo alloc] initWithModes:@[@(AUDemoCover)] height:286];
+    AUSceneDemo *demo = [[AUSceneDemo alloc] initWithMode:AUDemoCover height:240];
     __weak AUSceneDemo *weakDemo = demo;
     BOOL (^moving)(void) = ^BOOL { return AUEnabled(AUKeyDepth); };
+    BOOL (^deep)(void) = ^BOOL { return AUEnabled(AUKeyDepth) && build() != 2; };
     BOOL (^layered)(void) = ^BOOL { return AUEnabled(AUKeyDepth) && build() == 1; };
-    SGModRow *depth = AURowSymbol(live(AURowSwitch(@"Живые обложки", @"Обложка в плеере становится объёмной и поворачивается за телефоном", AUKeyDepth)), @"cube.transparent");
+    SGModRow *depth = live(AURowSwitch(@"Объём", @"Обложка поворачивается за телефоном", AUKeyDepth));
+    depth.searchTerms = @[@"Живые обложки", @"Параллакс", @"3D"];
 
     NSArray<NSString *> *builds = @[@"Сплошная", @"По объектам", @"Одним слоем"];
-    SGModRow *cards = when(moving, SGCardsRow(@"Сборка сцены", nil, builds, CGSizeMake(96, 84), ^UIView *(NSUInteger index, CGSize size) {
+    SGModRow *cards = when(moving, SGCardsRow(@"Как собрана", nil, builds, 3, 0.86, ^UIView *(NSUInteger index, CGSize size) {
         return buildPicture(index, size);
     }, ^NSInteger { return build(); }, ^(NSInteger index) {
         setBuild(index);
-        [weakDemo showTitle:@"Сборка сцены" value:builds[(NSUInteger)index]];
+        [weakDemo showTitle:builds[(NSUInteger)index] value:@""];
     }));
-    SGModRow *cutout = when(layered, AURowSymbol(live(AURowOption(@"Артист из обложки", @"Объекты чуть крупнее и выходят за рамку обложки", AUKeyPopOut)), @"person.crop.rectangle.stack"));
-    SGModRow *people = when(layered, AURowSymbol(live(AURowOption(@"Только люди", @"Отдельными слоями только люди, остальное остаётся фоном", AUKeyScenePeopleOnly)), @"person.2"));
-
-    SGModRow *upscale = AURowSymbol(live(AURowSwitch(@"Апскейл обложек", @"Обложки меньше 600 px дотягивает нейросеть на телефоне", AUKeyUpscale)), @"arrow.up.left.and.arrow.down.right");
-    return demoPage(@"Живые обложки", demo, 190, @[
-        AUSection(nil, @[depth], nil),
-        AUSection(nil, @[when(moving, AUCharacterRow(demo)), when(moving, AUStrengthRow(demo)),
-                                 when(moving, linkTo(@"Тонкая настройка", @"Камера, наклон, Fill, блокировка", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPage(); }))], nil),
-        AUSection(nil, @[cards, cutout, people], @"Сплошная — вся обложка одной объёмной поверхностью, без щелей. По объектам — каждый отдельным слоем над дорисованным фоном. "
-                                                 @"Одним слоем — картинка сдвигается целиком, легче всего для телефона."),
+    SGModRow *cutout = when(layered, live(AURowOption(@"Артист из обложки", @"Объекты чуть крупнее и выходят за рамку", AUKeyPopOut)));
+    SGModRow *people = when(layered, live(AURowOption(@"Только люди", @"Остальное остаётся фоном", AUKeyScenePeopleOnly)));
+    SGModRow *upscale = live(AURowSwitch(@"Апскейл", @"Обложки меньше 600 px дотягивает нейросеть на телефоне", AUKeyUpscale));
+    return AUDemoPage(@"Живая обложка", demo, 170, @[
+        AUSection(nil, @[depth, when(moving, AUCharacterRow(demo)), when(moving, AUStrengthRow(demo))], nil),
+        AUSection(nil, @[cards, cutout, people], nil),
+        AUSection(@"Точная настройка", @[
+            when(deep, linkTo(@"Камера и глубина", ^UIViewController *{ return AUCameraPage(); })),
+            when(moving, linkTo(@"Наклон телефона", ^UIViewController *{ return AUTiltPage(); })),
+            when(deep, linkTo(@"Сборка сцены", ^UIViewController *{ return AUScenePage(); })),
+        ], nil),
         AUSection(@"Чёткость", @[
-            SGWipeRow(200, @"Мелкая", @"Чёткая", ^UIImage *{ return smallCover(); }, ^UIImage *{ return AUDemoPicture(); }),
+            SGWipeRow(190, @"Мелкая", @"Чёткая", ^UIImage *{ return smallCover(); }, ^UIImage *{ return AUDemoPicture(); }),
             upscale,
-        ], @"Пример: слева обложка, ужатая до 150 px, справа та же в полном размере."),
+        ], nil),
     ]);
 }
 
@@ -276,12 +273,11 @@ UIViewController *AUDepthPage(void) {
 
 SGModSection *AUFillSection(void) {
     BOOL (^fill)(void) = ^BOOL { return SGRPlayerBackground() == SGRPlayerBackgroundFill; };
-    SGModRow *animated = AURowOption(@"Уступать анимированной обложке", @"Если у трека есть Canvas или живая обложка Apple Music — показывать её вместо Fill", AUKeyFillAnimated);
+    SGModRow *animated = when(fill, AURowOption(@"Сначала видео", @"Если у трека есть Canvas или живая обложка, показать её вместо Fill", AUKeyFillAnimated));
     animated.changed = ^(BOOL on) { SGRPlayerBackgroundChanged(); };
-    return AUSection(nil, @[
-        when(fill, AURowSymbol(animated, @"play.rectangle.on.rectangle")),
-        when(fill, linkTo(@"Настроить Fill", @"Место, размер, размытие и переход — с живым демо", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPageAt(AUTuneTabFill); })),
-    ], nil);
+    SGModRow *tune = when(fill, linkTo(@"Настройка Fill", ^UIViewController *{ return AUFillPage(); }));
+    tune.searchTerms = @[@"Полноэкранная обложка", @"Размер обложки"];
+    return AUSection(nil, @[animated, tune], nil);
 }
 
 #pragma mark - the colour from the track
@@ -310,7 +306,7 @@ NSString *AUThemeSummary(void) { return @[@"Выкл", @"Кнопки", @"Сте
     _card = [UIView new];
     _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _card.clipsToBounds = YES;
-    _card.layer.cornerRadius = 26;
+    _card.layer.cornerRadius = 24;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.layer.contentsGravity = kCAGravityResizeAspectFill;
     _card.isAccessibilityElement = YES;
@@ -398,8 +394,8 @@ NSString *AUThemeSummary(void) { return @[@"Выкл", @"Кнопки", @"Сте
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = MIN(self.bounds.size.width - 32, 420), height = self.bounds.size.height - 16;
-    _card.frame = CGRectMake((self.bounds.size.width - width) / 2, 4, width, height);
+    CGFloat width = self.bounds.size.width - 2 * SGPageEdge, height = self.bounds.size.height - 10;
+    _card.frame = CGRectMake(SGPageEdge, 0, width, height);
     CGFloat glass = 48, side = height - glass - 48;
     _cover.frame = CGRectMake(16, 16, side, side);
     CGFloat x = side + 30, room = width - x - 16;
@@ -419,7 +415,7 @@ NSString *AUThemeSummary(void) { return @[@"Выкл", @"Кнопки", @"Сте
 @end
 
 UIViewController *AUThemePage(void) {
-    AUThemeDemo *demo = [[AUThemeDemo alloc] initWithFrame:CGRectMake(0, 0, 390, 212)];
+    AUThemeDemo *demo = [[AUThemeDemo alloc] initWithFrame:CGRectMake(0, 0, 390, 206)];
     __weak AUThemeDemo *weakDemo = demo;
     BOOL (^glass)(void) = ^BOOL { return AUEnabled(AUKeyTheme); };
     SGModRow *what = SGSegmentRow(@"Что красить", nil, @[@"Ничего", @"Кнопки", @"Стекло", @"Всё"], ^NSInteger { return painted(); }, ^(NSInteger index) {
@@ -437,8 +433,8 @@ UIViewController *AUThemePage(void) {
         [weakDemo read];
     }, ^NSString *(double value) { return [NSString stringWithFormat:@"%.0f%%", value * 100]; });
     strength.standard = @0.32;
-    return demoPage(@"Цвет под трек", demo, 150, @[
-        AUSection(nil, @[what], @"Кнопки, лайк и ползунок берут цвет обложки после перезапуска Spotify, стекло — сразу. Красятся только панели Liquid Glass."),
+    return AUDemoPage(@"Цвет из обложки", demo, 150, @[
+        AUSection(nil, @[what], @"Кнопки перекрасятся после перезапуска Spotify, стекло — сразу."),
         AUSection(nil, @[when(glass, strength), when(glass, scope)], nil),
     ]);
 }
@@ -472,30 +468,31 @@ static void setLock(NSInteger ground, NSInteger words, BOOL clipFirst) {
     AUSettingsChanged();
 }
 
-NSString *AULockSummary(void) {
-    if (!SGRedesignedUIStored()) return nil;
-    NSInteger words = lockWords();
-    if (words) return words == 1 ? @"По буквам" : @"Строками";
-    return @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"][(NSUInteger)lockGround()];
-}
-
 static NSArray *lockCardSection(void) {
     SGModRow *likes = SGFlagRow(@"Like and dislike buttons", @"ios-feature-lockscreen.like_dislike_enabled");
     likes.visible = ^BOOL { if (@available(iOS 26.0, *)) return SGInt(SGKeyLockScreenStarAction, 0) == 2; return YES; };
     NSMutableArray *rows = [NSMutableArray arrayWithArray:@[SGLockScreenLyricsRow(), SGLockScreenTranslationRow()]];
     if (@available(iOS 26.0, *)) [rows addObject:SGLockScreenStarRow()];
     [rows addObject:likes];
-    return @[AUSection(@"Карточка плеера", rows, @"Звёздочка и кнопки «Нравится» меняются после перезапуска Spotify.")];
+    return @[AUSection(nil, rows, @"Звёздочка и кнопки «Нравится» меняются после перезапуска Spotify.")];
+}
+
+// Where ActivityKit's card is.
+static SGModRow *liveActivityRow(void) {
+    if (@available(iOS 17.0, *)) return linkTo(@"Live Activity", ^UIViewController *{ return SGLiveActivitySettingsPage(); });
+    return nil;
 }
 
 UIViewController *AULockScreenPage(void) {
     BOOL mine = NO;   // the flight and the typing need iOS 26 and the redesign
     if (@available(iOS 26.0, *)) mine = SGRedesignedUIStored();
     if (!mine) {
-        NSArray *sections = [@[AUSection(@"Artwork", SGLockScreenMotionRows(), nil)] arrayByAddingObjectsFromArray:lockCardSection()];
-        return [[SGModPage alloc] initWithTitle:@"Обложка и текст" intro:nil sections:sections footer:nil];
+        NSMutableArray *sections = [NSMutableArray arrayWithObject:AUSection(@"Artwork", SGLockScreenMotionRows(), nil)];
+        [sections addObjectsFromArray:lockCardSection()];
+        if (liveActivityRow()) [sections addObject:AUSection(nil, @[liveActivityRow()], nil)];
+        return [[SGModPage alloc] initWithTitle:@"Lock screen" intro:nil sections:sections footer:nil];
     }
-    AUSceneDemo *demo = [[AUSceneDemo alloc] initWithModes:@[@(AUDemoLock)] height:330];
+    AUSceneDemo *demo = [[AUSceneDemo alloc] initWithMode:AUDemoLock height:310];
     void (^show)(void) = ^{
         NSInteger words = lockWords();
         demo.lockGround = words == 2 ? 4 : lockGround();
@@ -513,11 +510,11 @@ UIViewController *AULockScreenPage(void) {
     BOOL (^plain)(void) = ^BOOL { return lockWords() != 2; };
     BOOL (^typed)(void) = ^BOOL { return lockWords() == 1; };
 
-    SGModRow *grounds = when(plain, SGCardsRow(@"Фон", nil, @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"], CGSizeMake(66, 122),
+    SGModRow *grounds = when(plain, SGCardsRow(@"Фон", nil, @[@"3D-облёт", @"Растянутая", @"Размытая", @"Обычная"], 4, 1.7,
                              ^UIView *(NSUInteger index, CGSize size) { return lockGroundPicture(index, size); }, ^NSInteger { return lockGround(); }, ^(NSInteger index) {
         set(index, 0, lockClipFirst());
     }));
-    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"По буквам", @"Строками"], CGSizeMake(66, 122),
+    SGModRow *words = SGCardsRow(@"Текст песни", nil, @[@"Нет", @"По буквам", @"Строками"], 3, 1.15,
                                  ^UIView *(NSUInteger index, CGSize size) { return lockWordsPicture(index, size); }, ^NSInteger { return lockWords(); }, ^(NSInteger index) {
         NSInteger ground = lockGround();
         BOOL clip = lockClipFirst();
@@ -534,21 +531,26 @@ UIViewController *AULockScreenPage(void) {
     style.visible = lines;
     NSMutableArray *text = [NSMutableArray arrayWithObjects:words, style, nil];
     for (SGModRow *row in AUTypeLockRows()) [text addObject:when(typed, row)];
-    SGModRow *tune = when(^BOOL { return lockWords() != 2 && lockGround() < 2; },
-                          linkTo(@"Облёт и низ экрана", @"Орбита камеры, размытие, тень", @"slider.horizontal.3", ^UIViewController *{ return AUTuningPageAt(AUTuneTabLock); }));
-    NSMutableArray *sections = [NSMutableArray arrayWithArray:@[
-        AUSection(nil, @[grounds, clip, tune, SGMotionDownloadsRow()], @"Видео — это Canvas трека или анимированная обложка Apple Music."),
-        AUSection(nil, text, @"Текст занимает весь экран блокировки. В лёгком режиме текст по буквам не появляется."),
-    ]];
-    [sections addObjectsFromArray:lockCardSection()];
-    return demoPage(@"Обложка и текст", demo, 236, sections);
+    SGModRow *tune = when(^BOOL { return lockWords() != 2 && lockGround() < 2; }, linkTo(@"Облёт обложки", ^UIViewController *{ return AULockFlightPage(); }));
+    SGModRow *card = linkTo(@"Карточка плеера", ^UIViewController *{
+        return [[SGModPage alloc] initWithTitle:@"Карточка плеера" intro:nil sections:lockCardSection() footer:nil];
+    });
+    SGModRow *downloads = SGMotionDownloadsRow();
+    NSMutableArray *links = [NSMutableArray arrayWithObjects:tune, card, nil];
+    ADD(links, liveActivityRow());
+    ADD(links, downloads);
+    return AUDemoPage(@"Lock screen", demo, 236, @[
+        AUSection(nil, @[grounds, clip], nil),
+        AUSection(nil, text, nil),
+        AUSection(@"Ещё", links, nil),
+    ]);
 }
 
 #pragma mark - models and the cache
 
 static SGModRow *modelRow(NSString *modelID, NSString *feature) {
     AUModelManager *models = AUModelManager.shared;
-    return AURowStatAction([models titleOf:modelID], [NSString stringWithFormat:@"%@ · %@", feature, [models licenseOf:modelID]],
+    return AURowStatAction([models titleOf:modelID], feature,
                            ^NSString *{ return [models statusTextOf:modelID]; }, ^{ [models ensure:modelID]; });
 }
 
@@ -557,30 +559,30 @@ UIViewController *AUModelsPage(void) {
     drop.color = UIColor.systemRedColor;
     return AUMakePage(@"Модели и кеш", nil, @[
         AUSection(@"Модели", @[
-            modelRow(AUModelDepth, @"глубина"), modelRow(AUModelUpscale, @"апскейл"), modelRow(AUModelInpaint, @"дорисовка фона"),
-            modelRow(AUModelOutpaint, @"картинка над и под обложкой"), modelRow(AUModelSamEncoder, @"все объекты"),
-            modelRow(AUModelSamPrompt, @"все объекты"), modelRow(AUModelSamDecoder, @"все объекты"),
-        ], @"Качаются при первой нужде, нажатие скачивает сразу. Работают на телефоне и лежат в памяти, только пока нужны. Маску человека и палитру считает сама iOS, без загрузок."),
+            modelRow(AUModelDepth, @"Глубина"), modelRow(AUModelUpscale, @"Апскейл"), modelRow(AUModelInpaint, @"Дорисовка фона"),
+            modelRow(AUModelOutpaint, @"Продолжение за краем"), modelRow(AUModelSamEncoder, @"Поиск объектов"),
+            modelRow(AUModelSamPrompt, @"Поиск объектов"), modelRow(AUModelSamDecoder, @"Поиск объектов"),
+        ], @"Скачиваются сами, когда понадобятся, или по нажатию. Работают на телефоне."),
         AUSection(@"Кеш обложек", @[
             AURowStat(@"Занято", ^NSString *{ return AUBytes([AUPipeline.shared cacheBytes]); }),
-            AURowSymbol(AURowAction(@"Очистить кеш", @"Глубина, маски, палитры и апскейлы посчитаются заново", ^{ [AUPipeline.shared clearCache]; }), @"trash"),
+            AURowAction(@"Очистить кеш", @"Обложки обработаются заново", ^{ [AUPipeline.shared clearCache]; }),
         ], nil),
-        AUSection(nil, @[AURowSymbol(drop, @"xmark.bin")], nil),
+        AUSection(nil, @[drop], nil),
     ], @"Depth Anything V2 — Apache-2.0, Real-ESRGAN — BSD-3-Clause, Big-LaMa — Apache-2.0, MI-GAN — MIT, SAM 2.1 — Apache-2.0.");
 }
 
 UIViewController *AUDiagnosticsPage(void) {
-    SGModRow *lite = AURowOption(@"Лёгкий режим", [NSString stringWithFormat:@"Пока Spotify в фоне — ни моделей, ни 3D-облёта, ни текста по буквам на экране блокировки. Сам включается на телефонах меньше 6 ГБ, здесь %.1f ГБ", NSProcessInfo.processInfo.physicalMemory / 1e9], AUKeyLite);
+    SGModRow *lite = AURowOption(@"Лёгкий режим", @"В фоне без моделей, 3D-облёта и текста по буквам. Сам включается, если памяти меньше 6 ГБ", AUKeyLite);
     SGModRow *thermal = AURowOption(@"Пауза при перегреве", @"На горячем телефоне остаётся только палитра", AUKeyThermalPause);
     thermal.changed = ^(BOOL on) {
         [NSNotificationCenter.defaultCenter postNotificationName:AUThrottleDidChangeNotification object:nil];
         AUSettingsChanged();
     };
     SGModRow *(^stat)(NSString *, NSString *) = ^SGModRow *(NSString *title, NSString *name) { return AURowStat(title, ^NSString *{ return AUStatText(name); }); };
-    return AUMakePage(@"Нагрузка и диагностика", nil, @[
-        AUSection(@"Нагрузка", @[AURowSymbol(live(lite), @"leaf"), AURowSymbol(thermal, @"thermometer.medium")], nil),
+    return AUMakePage(@"Нагрузка", nil, @[
+        AUSection(nil, @[live(lite), thermal], nil),
         AUSection(@"Сейчас", @[
-            AURowStat(@"Память Spotify", ^NSString *{ return [NSString stringWithFormat:@"%@ (пик %@)", AUBytes(AUFootprint()), AUBytes(AUPeakFootprint())]; }),
+            AURowStat(@"Память Spotify", ^NSString *{ return [NSString stringWithFormat:@"%@, пик %@", AUBytes(AUFootprint()), AUBytes(AUPeakFootprint())]; }),
             AURowStat(@"Свободно до лимита iOS", ^NSString *{ return AUBytes(AUAvailableMemory()); }),
             AURowStat(@"Температура", ^NSString *{ return AUThermalName(); }),
         ], nil),
@@ -588,6 +590,6 @@ UIViewController *AUDiagnosticsPage(void) {
             stat(@"Обложка → эффекты", @"shown"), stat(@"Палитра", @"palette"), stat(@"Глубина", @"depth"),
             stat(@"Сцена целиком", @"scene"), stat(@"Дорисовка LaMa", @"inpaint"), stat(@"Апскейл", @"upscale"),
             stat(@"Загрузка модели глубины", @"load." AUModelDepth),
-        ], @"Журнал эффектов идёт в общий лог Aura и уходит вместе с отчётом (коснуться экрана тремя пальцами)."),
+        ], nil),
     ], nil);
 }

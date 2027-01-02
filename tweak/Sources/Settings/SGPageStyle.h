@@ -34,7 +34,7 @@ UIColor *SGCardBackground(void);
 UIFont *SGTitleFont(void);      // a row's title and value, 17pt
 UIFont *SGSubtitleFont(void);   // subtitles, footers and notes, 13pt
 UIFont *SGHeadingFont(void);    // a section's heading, 20pt bold
-UIFont *SGPageTitleFont(void);  // the page's own title, 32pt bold
+UIFont *SGPageTitleFont(void);  // the page's own title, 28pt bold
 // Both grow through the accessibility sizes with no cap. A control beside a row's title, or text inside a
 // drawing of fixed size, caps its copy so the title keeps its room.
 UIFont *SGCappedFont(UIFont *font, CGFloat largest);
@@ -58,6 +58,10 @@ NSString *SGOutlineSymbol(NSString *name);
 UIImage *SGRowSymbol(NSString *name);
 // The chevron of a row that opens a page, in the tertiary label's gray.
 UIImageView *SGChevronView(void);
+// The one edge everything on a page stands on, either side: words, cards, demos, notes, the switches and chevrons. A row's
+// own content is SGRowEdge in from its cell, and the cells are as far from the screen as makes up the rest.
+#define SGPageEdge 20.0
+#define SGRowEdge 16.0
 // Where the title of a row led by a symbol starts.
 extern const CGFloat SGTileRowInset;
 // A gray note in a wrapper view, for a table header or footer; SGFitNote sizes it to its text.

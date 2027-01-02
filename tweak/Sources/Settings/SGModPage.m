@@ -319,7 +319,7 @@ static char kRowViewKey;
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (_shown.superview == self.contentView) _shown.frame = CGRectInset(self.contentView.bounds, 0, 8);
+    if (_shown.superview == self.contentView) _shown.frame = CGRectInset(self.contentView.bounds, SGRowEdge, 8);
 }
 @end
 
@@ -364,7 +364,7 @@ SGModRow *SGViewRow(CGFloat height, UIView *(^make)(void)) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    _capsule.frame = CGRectInset(self.contentView.bounds, 8, 8);
+    _capsule.frame = CGRectInset(self.contentView.bounds, SGRowEdge, 8);
     _capsule.layer.cornerRadius = _capsule.bounds.size.height / 2;
 }
 @end
@@ -464,7 +464,7 @@ static BOOL capsuleFits(SGModRow *row, UITableView *table, BOOL tile, UIView *ca
     CGFloat card = table.bounds.size.width - table.layoutMargins.left - table.layoutMargins.right;
     CGFloat title = ceil([SGL(row.title) sizeWithAttributes:@{NSFontAttributeName: SGTitleFont()}].width);
     CGFloat info = row.info ? 30 + 8 : 0;
-    return (tile ? SGTileRowInset : 16) + title + 12 + info + capsule.bounds.size.width + 6 + SGChevronView().bounds.size.width + 16 <= card;
+    return (tile ? SGTileRowInset : SGRowEdge) + title + 12 + info + capsule.bounds.size.width + 6 + SGChevronView().bounds.size.width + SGRowEdge <= card;
 }
 
 // What a row with a value and no page shows on the right: the value, after a swatch of the row's color
@@ -574,9 +574,9 @@ UIFont *SGFigures(UIFont *font) {
 
 static const CGFloat kSliderTop = 11, kSliderGap = 7, kSliderHeight = 28, kSliderBottom = 10;
 
-// The text is as tall as Dynamic Type makes it at the cell's width, less its 16pt sides.
+// The text is as tall as Dynamic Type makes it at the cell's width, less its sides.
 + (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width {
-    return kSliderTop + SGSliderTextHeight(SGL(row.title), SGRowSubtitle(row), width - 32) + kSliderGap + kSliderHeight + kSliderBottom;
+    return kSliderTop + SGSliderTextHeight(SGL(row.title), SGRowSubtitle(row), width - 2 * SGRowEdge) + kSliderGap + kSliderHeight + kSliderBottom;
 }
 
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
@@ -643,7 +643,7 @@ static const CGFloat kSliderTop = 11, kSliderGap = 7, kSliderHeight = 28, kSlide
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.contentView.bounds.size.width, side = 16;
+    CGFloat width = self.contentView.bounds.size.width, side = SGRowEdge;
     CGFloat y = SGLayOutSliderText(_title, _value, _subtitle, side, kSliderTop, width - 2 * side);
     _slider.frame = CGRectMake(side, y + kSliderGap, width - 2 * side, kSliderHeight);
     _mark.hidden = !_row.standard || _row.maximum <= _row.minimum;
@@ -716,7 +716,7 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
 }
 
 + (CGFloat)heightFor:(SGModRow *)row width:(CGFloat)width {
-    CGFloat contentWidth = width - 32;
+    CGFloat contentWidth = width - 2 * SGRowEdge;
     CGFloat titleW = row.swatch ? (contentWidth - kColorDotSize - 8.0) : contentWidth;
     CGFloat titleH = SGAccessibilityTextSize()
         ? ceil([SGL(row.title) boundingRectWithSize:CGSizeMake(MAX(1, titleW), CGFLOAT_MAX)
@@ -803,7 +803,7 @@ static UIImage *colorDotImage(UIColor *fill, CGFloat side) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat width = self.contentView.bounds.size.width;
-    CGFloat side = 16.0;
+    CGFloat side = SGRowEdge;
     CGFloat contentWidth = width - 2 * side;
 
     CGFloat y = kSegmentTop;
@@ -1261,12 +1261,6 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
     return UITableViewAutomaticDimension;
 }
 
-// Whether every row of the section showing now has a symbol: then they draw them, and the titles line up.
-- (BOOL)symbolsIn:(NSInteger)section {
-    for (SGModRow *row in _shown[(NSUInteger)section]) if (!row.symbol) return NO;
-    return YES;
-}
-
 // A section with no row showing has no heading, note or gap: they would sit over no card.
 - (BOOL)isEmpty:(NSInteger)section {
     return _shown[(NSUInteger)section].count == 0;
@@ -1279,7 +1273,9 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
 
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section {
     if ([self isEmpty:section]) return CGFLOAT_MIN;
-    return _sections[(NSUInteger)section].title ? SGSectionHeaderHeight() : SGSectionGap;
+    if (_sections[(NSUInteger)section].title) return SGSectionHeaderHeight();
+    for (NSInteger before = 0; before < section; before++) if (![self isEmpty:before]) return SGSectionGap;
+    return CGFLOAT_MIN;   // the first rows stand right under the title
 }
 
 - (UIView *)tableView:(UITableView *)table viewForFooterInSection:(NSInteger)section {
@@ -1325,7 +1321,7 @@ BOOL SGModRowIsWaiting(SGModRow *row, NSArray<SGModSection *> *sections) {
     UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
     if (SGAccessibilityTextSize() && row.value) content.secondaryText = stackedValue(row);
     if (row.color) content.secondaryTextProperties.color = row.color;
-    BOOL tile = row.symbol && (row.color || self.tiles || row.forceTile || [self symbolsIn:path.section]);
+    BOOL tile = row.symbol && self.tiles;
     if (!tile) content.image = nil;
     cell.contentConfiguration = content;
 

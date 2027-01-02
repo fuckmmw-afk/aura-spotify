@@ -25,11 +25,9 @@ static void setStyle(AULyricStyle style) {
     if (style != AULyricStylePoster) AUHostSetSwitch(AUKeyTypeLyrics, style == AULyricStyleTyped);
     AUTypeLyricsReread();
     AUSettingsChanged();
-    // The Lyrics page shows or hides the lines' own presets.
+    // The lyrics in view are drawn again.
     [NSNotificationCenter.defaultCenter postNotificationName:SGRLyricsLookDidChangeNotification object:nil];
 }
-
-BOOL SGRLyricsDrawnElsewhere(void) { return styleNow() != AULyricStyleLines; }
 
 #pragma mark - rows
 
@@ -59,19 +57,17 @@ static SGModRow *when(BOOL (^visible)(void), SGModRow *row) {
     return row;
 }
 
-static UIView *stage(void);
-
 // «Шрифт» of a style: the typeface, its weight, and whether it keeps its own proportions.
 static SGModSection *fontSection(NSString *key, NSString *weightKey, NSInteger usual, SGModRow *natural) {
     NSString *(^choice)(void) = ^NSString *{ return [NSUserDefaults.standardUserDefaults stringForKey:key]; };
-    SGModRow *font = AURowSymbol(AURowPage(@"Шрифт", ^UIViewController *{ return AULyricFontPage(key, stage()); }), @"textformat");
+    SGModRow *font = AURowSymbol(AURowPage(@"Шрифт", ^UIViewController *{ return AULyricFontPage(key, AULyricStageView()); }), @"textformat");
     font.value = ^NSString *{ return AULyricFontName(choice()); };
     font.searchTerms = @[@"Свой шрифт", @"Добавить шрифт", @"ttf", @"otf"];
     SGModRow *weight = SGSegmentRow(@"Толщина букв", nil, @[@"Тонкие", @"Обычные", @"Жирные", @"Чёрные"], ^NSInteger { return AUInteger(weightKey, usual); }, ^(NSInteger index) {
         SGSetInt(weightKey, index);
         AUTypeLyricsReread();
     });
-    return AUSection(@"Шрифт", @[font, when(^BOOL { return AULyricFontWeights(choice()) > 1; }, weight), again(natural)], nil);
+    return AUSection(nil, @[font, when(^BOOL { return AULyricFontWeights(choice()) > 1; }, weight), again(natural)], nil);
 }
 
 // The switch or card that hands the colour to the cover: its palette is worked out from then on.
@@ -145,7 +141,7 @@ static UIView *stylePicture(NSUInteger index, CGSize size) {
     _card = [UIView new];
     _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _card.backgroundColor = [UIColor colorWithRed:0.16 green:0.11 blue:0.20 alpha:1];
-    _card.layer.cornerRadius = 26;
+    _card.layer.cornerRadius = 24;
     _card.layer.cornerCurve = kCACornerCurveContinuous;
     _card.clipsToBounds = YES;
     _card.isAccessibilityElement = YES;
@@ -160,13 +156,13 @@ static UIView *stylePicture(NSUInteger index, CGSize size) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    _card.frame = CGRectMake(16, 4, self.bounds.size.width - 32, self.bounds.size.height - 14);
+    _card.frame = CGRectMake(SGPageEdge, 0, self.bounds.size.width - 2 * SGPageEdge, self.bounds.size.height - 10);
 }
 
 @end
 
-static UIView *stage(void) {
-    return [[AULyricStage alloc] initWithFrame:CGRectMake(0, 0, 390, 250)];
+UIView *AULyricStageView(void) {
+    return [[AULyricStage alloc] initWithFrame:CGRectMake(0, 0, 390, 230)];
 }
 
 static UIViewController *stylePage(NSString *title, AULyricStyle style, NSArray *sections) {
@@ -179,8 +175,8 @@ static UIViewController *stylePage(NSString *title, AULyricStyle style, NSArray 
     pick.visible = ^BOOL { return styleNow() != style; };
     SGModPage *page = [[SGModPage alloc] initWithTitle:title intro:nil sections:[@[AUSection(nil, @[pick], nil)] arrayByAddingObjectsFromArray:sections] footer:nil];
     weakPage = page;
-    page.pinnedLeast = 190;
-    page.pagePinned = stage();
+    page.pinnedLeast = 160;
+    page.pagePinned = AULyricStageView();
     return page;
 }
 
@@ -202,8 +198,7 @@ static UIViewController *typedPage(void) {
         fontSection(AUKeyTypeLyricsFont, AUKeyTypeLyricsWeight, 2, natural),
         AUSection(@"Цвет", @[
             follow,
-            when(^BOOL { return !cover(); }, SGPadRow(@"Оттенок и свечение", @"Вправо — больше цвета обложки, вниз — ярче свечение",
-                     number(@"Цвет обложки", nil, AUKeyTypeLyricsTint, 0, 1, 0.05, 0.5, @"%.0f%%", 100), glow())),
+            when(^BOOL { return !cover(); }, SGDialsRow(nil, nil, @[number(@"Цвет обложки", nil, AUKeyTypeLyricsTint, 0, 1, 0.05, 0.5, @"%.0f%%", 100), glow()])),
             when(cover, SGDialsRow(nil, nil, @[number(@"Насыщенность", nil, AUKeyTypeLyricsVivid, 0, 1, 0.05, 0.85, @"%.0f%%", 100), glow()])),
         ], nil),
         AUSection(@"Буквы", @[
@@ -239,7 +234,7 @@ static UIViewController *posterPage(void) {
     // The cards stand as shown here, the cover's colour first; what is stored is the older order.
     NSArray<NSNumber *> *stored = @[@3, @0, @1, @2];
     NSArray<UIColor *> *colors = @[UIColor.whiteColor, [UIColor colorWithRed:0.93 green:0.12 blue:0.14 alpha:1], UIColor.whiteColor, [UIColor colorWithRed:1 green:0.45 blue:0.72 alpha:1]];
-    SGModRow *color = SGCardsRow(@"Цвет букв", nil, @[@"Под обложку", @"Красный", @"Белый", @"Розовый"], CGSizeMake(72, 64), ^UIView *(NSUInteger index, CGSize size) {
+    SGModRow *color = SGCardsRow(@"Цвет букв", nil, @[@"Под обложку", @"Красный", @"Белый", @"Розовый"], 4, 0.85, ^UIView *(NSUInteger index, CGSize size) {
         UIView *view = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
         view.backgroundColor = UIColor.blackColor;
         UILabel *word = line(@"СЛОВО", [UIFont systemFontOfSize:20 weight:UIFontWeightBlack], 1, CGRectMake(4, size.height / 2 - 14, size.width - 8, 28));
@@ -292,18 +287,23 @@ static UIViewController *posterPage(void) {
 }
 
 SGModSection *AULyricStyleSection(void) {
-    SGModRow *cards = SGCardsRow(@"Стиль текста", nil, @[@"Строками", @"По буквам", @"По одному слову"], CGSizeMake(96, 112),
+    SGModRow *cards = SGCardsRow(@"Стиль текста", nil, @[@"Строками", @"По буквам", @"По одному слову"], 3, 1.0,
                                  ^UIView *(NSUInteger index, CGSize size) { return stylePicture(index, size); },
                                  ^NSInteger { return styleNow(); }, ^(NSInteger index) { setStyle(index); });
-    SGModRow *typed = AURowSymbol(AURowPage(@"Шрифт, цвет и движение", ^UIViewController *{ return typedPage(); }), @"character.cursor.ibeam");
-    typed.searchChildren = YES;
-    typed.searchTerms = @[@"По буквам", @"Печатная машинка"];   // what it was called before
-    typed.visible = ^BOOL { return styleNow() == AULyricStyleTyped; };
-    SGModRow *poster = AURowSymbol(AURowPage(@"Шрифт, цвет и размер", ^UIViewController *{ return posterPage(); }), @"textformat.size");
-    poster.searchChildren = YES;
-    poster.searchTerms = @[@"По одному слову", @"Плакат"];
-    poster.visible = ^BOOL { return styleNow() == AULyricStylePoster; };
-    return AUSection(nil, @[cards, typed, poster], nil);
+    SGModRow *(^link)(AULyricStyle, NSString *, NSArray *, UIViewController *(^)(void)) = ^SGModRow *(AULyricStyle style, NSString *title, NSArray *terms, UIViewController *(^page)(void)) {
+        SGModRow *row = AURowSymbol(AURowPage(title, page), @"slider.horizontal.3");
+        row.searchChildren = YES;
+        row.searchTerms = terms;
+        row.visible = ^BOOL { return styleNow() == style; };
+        return row;
+    };
+    SGModRow *lines = link(AULyricStyleLines, @"Вид строк", @[@"Lyrics Style"], ^UIViewController *{ return SGRLyricsLinesPage(AULyricStageView()); });
+    lines.value = ^NSString *{ return SGRLyricsLookName(); };
+    return AUSection(nil, @[
+        cards, lines,
+        link(AULyricStyleTyped, @"Шрифт, цвет и движение", @[@"По буквам", @"Печатная машинка"], ^UIViewController *{ return typedPage(); }),   // what it was called before
+        link(AULyricStylePoster, @"Шрифт, цвет и размер", @[@"По одному слову", @"Плакат"], ^UIViewController *{ return posterPage(); }),
+    ], nil);
 }
 
 #pragma mark - the timing
@@ -318,22 +318,22 @@ UIViewController *AULyricTimingPage(void) {
     language.visible = ^BOOL { return AUEnabled(AUCaptionKey); };
     SGModRow *forget = AURowAction(@"Забыть тайминги", @"Все запомненные строки услышатся заново", ^{ AUTypeLyricsForget(); });
     forget.color = UIColor.systemRedColor;
-    return AUMakePage(@"Тайминг и распознавание", nil, @[
-        AUSection(@"Сдвиг", @[
+    return AUMakePage(@"Тайминг", nil, @[
+        AUSection(nil, @[
             SGLyricsDelayRow(),
-            onEar(number(@"Сдвиг букв", @"Для стилей «По буквам» и «По одному слову». Плюс, если буквы спешат, минус, если опаздывают", AUKeyTypeLyricsOffset, -400, 400, 10, 0, @"%+.0f мс", 1)),
-        ], @"Задержка текста нужна наушникам Bluetooth, которые играют чуть позже. Сдвиг букв правит только тайминг на слух."),
+            onEar(number(@"Сдвиг букв", @"Плюс, если буквы спешат, минус, если опаздывают", AUKeyTypeLyricsOffset, -400, 400, 10, 0, @"%+.0f мс", 1)),
+        ], @"Задержка нужна Bluetooth-наушникам. Сдвиг букв правит только тайминг на слух."),
         AUSection(@"Тайминг на слух", @[
             AURowSymbol(AURowSwitch(@"Слушать голос", @"Показывать слоги под голос в пределах строки", AUKeyTypeLyricsEar), @"ear"),
-            onEar(AURowSymbol(AURowSwitch(@"Синхронизация по словам", @"Сопоставлять текст с вокалом и запоминать время слов. Точнее со второго прослушивания", AUAlignKey), @"text.word.spacing")),
+            onEar(AURowSymbol(AURowSwitch(@"Синхронизация по словам", @"Точнее со второго прослушивания", AUAlignKey), @"text.word.spacing")),
             onEar(AURowSymbol(AURowSwitch(@"Учиться в фоне", @"Запоминать строки, даже когда текст не открыт", AUKeyTypeLyricsLearn), @"brain")),
-            onEar(AURowSymbol(AURowOption(@"Даже при пословном тайминге", @"Обычно, если источник знает время каждого слова, берётся оно", AUKeyTypeLyricsEarWords), @"text.badge.checkmark")),
+            onEar(AURowSymbol(AURowOption(@"Даже при пословном тайминге", @"Обычно берётся время слов из источника", AUKeyTypeLyricsEarWords), @"text.badge.checkmark")),
             onEar(number(@"Чувствительность", @"Больше — слышит больше слогов и шума", AUKeyTypeLyricsSensitivity, 0.5, 2, 0.05, 1.0, @"×%.2f", 1)),
         ], @"Всё считается на телефоне при открытом Spotify, сохраняются только тайминги."),
         AUSection(@"Если текста нет", @[
-            AURowSymbol(AURowSwitch(@"Распознавать слова", @"Когда источники не нашли текст, слушать песню и писать его самому", AUCaptionKey), @"waveform"),
+            AURowSymbol(AURowSwitch(@"Распознавать слова", @"Писать текст на слух, если его нет в источниках", AUCaptionKey), @"waveform"),
             language,
-        ], @"Без микрофона и без отправки звука. Слова появляются с задержкой и могут содержать ошибки."),
+        ], @"Без микрофона и отправки звука. Слова идут с задержкой, возможны ошибки."),
         AUSection(@"Что услышано", @[
             AURowStat(@"Сейчас", ^NSString *{ return AUTypeLyricsHeard(); }),
             AURowStat(@"Запомнено треков", ^NSString *{ return @(AUTypeLyricsRemembered()).stringValue; }),
@@ -347,7 +347,7 @@ UIViewController *AULyricTimingPage(void) {
 #pragma mark - the lock screen
 
 NSArray<SGModRow *> *AUTypeLockRows(void) {
-    return @[SGDialsRow(nil, nil, @[
+    return @[SGDialsRow(@"Буквы", nil, @[
         number(@"Размер", nil, AUKeyTypeLockSize, 0.5, 1.5, 0.05, 1.0, @"×%.2f", 1),
         number(@"Выше-ниже", nil, AUKeyTypeLockLift, -0.3, 0.3, 0.01, 0, @"%+.0f%%", 100),
         number(@"Опережение", nil, AUKeyTypeLockLead, -500, 1500, 50, 350, @"%.0f мс", 1),

@@ -194,11 +194,7 @@ static UIView *screenOf(AUDemoMode mode) {
 
 #pragma mark - the demo
 
-static NSString *nameOf(AUDemoMode mode) {
-    return mode == AUDemoCover ? @"Обложка" : mode == AUDemoFill ? @"Fill" : @"Блокировка";
-}
-
-static const CGFloat kColumn = 132, kModeHeight = 36, kPhoneAspect = kScreenWidth / kScreenHeight;
+static const CGFloat kPhoneAspect = kScreenWidth / kScreenHeight;
 
 @interface AUDemoTurn : NSObject   // what a display link holds, so the demo itself is not kept by it
 @property (nonatomic, weak) AUSceneDemo *demo;
@@ -216,10 +212,9 @@ static const CGFloat kColumn = 132, kModeHeight = 36, kPhoneAspect = kScreenWidt
 @end
 
 @implementation AUSceneDemo {
-    NSArray<NSNumber *> *_modes;
-    NSArray<UIButton *> *_buttons;
-    UIView *_lit;                     // the capsule behind the picked mode
-    UILabel *_name, *_value, *_hint;
+    UIView *_card;                    // across the page, in the cover's own colours
+    UIView *_said;                    // a number being changed, read out over the card's foot
+    UILabel *_saidText;
     UIView *_shadow, *_stage, *_picture, *_screen;
     CALayer *_ground, *_still, *_small;
     UILabel *_line;
@@ -242,19 +237,24 @@ static const CGFloat kColumn = 132, kModeHeight = 36, kPhoneAspect = kScreenWidt
     CGSize _laidFor;
 }
 
-- (instancetype)initWithModes:(NSArray<NSNumber *> *)modes height:(CGFloat)height {
+- (instancetype)initWithMode:(AUDemoMode)mode height:(CGFloat)height {
     if (!(self = [super initWithFrame:CGRectMake(0, 0, 390, height)])) return nil;
-    _modes = [modes copy];
-    _mode = modes.firstObject.integerValue;
+    _mode = mode;
     self.backgroundColor = SGPageBackground();
-    self.clipsToBounds = NO;
 
+    _card = [UIView new];
+    _card.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    _card.clipsToBounds = YES;
+    _card.layer.cornerRadius = 24;
+    _card.layer.cornerCurve = kCACornerCurveContinuous;
+    _card.layer.contentsGravity = kCAGravityResizeAspectFill;
+    [self addSubview:_card];
     _shadow = [UIView new];
     _shadow.layer.shadowColor = UIColor.blackColor.CGColor;
-    _shadow.layer.shadowOpacity = SGPageLight() ? 0.22 : 0.5;
+    _shadow.layer.shadowOpacity = 0.4;
     _shadow.layer.shadowRadius = 14;
     _shadow.layer.shadowOffset = CGSizeMake(0, 8);
-    [self addSubview:_shadow];
+    [_card addSubview:_shadow];
     _stage = [UIView new];
     _stage.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     _stage.backgroundColor = UIColor.blackColor;
@@ -297,50 +297,27 @@ static const CGFloat kColumn = 132, kModeHeight = 36, kPhoneAspect = kScreenWidt
         [_picture.layer addSublayer:_renderer.layer];
     }
 
-    _name = [UILabel new];
-    _name.numberOfLines = 3;
-    _name.textColor = SGInk();
-    _value = [UILabel new];
-    _value.textColor = SGInk();
-    _value.adjustsFontSizeToFitWidth = YES;
-    _value.minimumScaleFactor = 0.6;
-    _hint = [UILabel new];
-    _hint.numberOfLines = 0;
-    _hint.textColor = SGGrey();
-    for (UILabel *label in @[_name, _value, _hint]) [self addSubview:label];
-    if (modes.count > 1) {
-        _lit = [UIView new];
-        _lit.backgroundColor = SGFieldBackground();
-        _lit.layer.cornerRadius = kModeHeight / 2;
-        _lit.layer.cornerCurve = kCACornerCurveContinuous;
-        [self addSubview:_lit];
-        NSMutableArray *buttons = [NSMutableArray array];
-        for (NSNumber *mode in modes) {
-            UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
-            button.tag = mode.integerValue;
-            [button setTitle:nameOf(mode.integerValue) forState:UIControlStateNormal];
-            button.titleLabel.adjustsFontSizeToFitWidth = YES;
-            button.titleLabel.minimumScaleFactor = 0.8;
-            button.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-            button.titleEdgeInsets = UIEdgeInsetsMake(0, 14, 0, 10);
-            [button addTarget:self action:@selector(modeTapped:) forControlEvents:UIControlEventTouchUpInside];
-            [self addSubview:button];
-            [buttons addObject:button];
-        }
-        _buttons = buttons;
-    }
+    _said = [UIView new];
+    _said.userInteractionEnabled = NO;
+    _said.backgroundColor = [UIColor colorWithWhite:0 alpha:0.62];
+    _said.alpha = 0;
+    _saidText = [UILabel new];
+    _saidText.textColor = UIColor.whiteColor;
+    _saidText.textAlignment = NSTextAlignmentCenter;
+    _saidText.adjustsFontSizeToFitWidth = YES;
+    _saidText.minimumScaleFactor = 0.7;
+    [_said addSubview:_saidText];
+    [_card addSubview:_said];
 
     SGModDrag *drag = [[SGModDrag alloc] initWithTarget:self action:@selector(dragged:)];
     drag.takesAnyWay = ^BOOL(CGPoint start) { return YES; };
-    [_shadow addGestureRecognizer:drag];
+    [_card addGestureRecognizer:drag];
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(readScene) name:AUArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(readScene) name:AUHostArtworkNotification() object:nil];
     [center addObserver:self selector:@selector(readScene) name:AUSettingsDidChangeNotification object:nil];
     [self makeScreen];
     [self readScene];
-    [self markMode];
-    [self showHint];
     return self;
 }
 
@@ -376,10 +353,9 @@ static UIImage *tiny(UIImage *image) {
     UIImage *picture = sample ? scene.front : AUPipeline.shared.current.source ?: scene.background;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _ground.contents = (__bridge id)tiny(sample ? AUSampleCover(64) : picture).CGImage;
+    _ground.contents = _card.layer.contents = (__bridge id)tiny(sample ? AUSampleCover(64) : picture).CGImage;
     _still.contents = _small.contents = (__bridge id)(sample ? AUSampleCover(600) : picture).CGImage;
     [CATransaction commit];
-    if (!_marked) [self showHint];
 }
 
 - (void)makeScreen {
@@ -397,39 +373,6 @@ static UIImage *tiny(UIImage *image) {
     }
     [_stage.layer addSublayer:_band];
     [_stage.layer addSublayer:_lines];
-    if (_making) [_stage bringSubviewToFront:_making];
-}
-
-- (void)setMode:(AUDemoMode)mode {
-    if (_mode == mode) return;
-    _mode = mode;
-    _phase = 0;
-    BOOL motion = SGMenuMotion() && self.window;
-    if (motion) {
-        UIView *old = [_stage snapshotViewAfterScreenUpdates:NO];
-        if (old) {
-            old.frame = _shadow.frame;
-            [self addSubview:old];
-            [UIView animateWithDuration:0.28 animations:^{
-                old.alpha = 0;
-                old.transform = CGAffineTransformMakeScale(0.94, 0.94);
-            } completion:^(BOOL finished) { [old removeFromSuperview]; }];
-        }
-        _shadow.alpha = 0;
-        _shadow.transform = CGAffineTransformMakeScale(0.9, 0.9);
-    }
-    _laidFor = CGSizeZero;
-    [self makeScreen];
-    [self setNeedsLayout];
-    void (^place)(void) = ^{ [self markMode]; [self layoutIfNeeded]; };
-    if (!motion) { place(); return; }
-    [UIView performWithoutAnimation:^{ [self layoutIfNeeded]; }];
-    [UIView animateWithDuration:0.45 delay:0 usingSpringWithDamping:0.8 initialSpringVelocity:0
-                        options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:^{
-        self->_shadow.alpha = 1;
-        self->_shadow.transform = CGAffineTransformIdentity;
-        place();
-    } completion:nil];
 }
 
 - (void)setLockGround:(NSInteger)ground {
@@ -463,43 +406,31 @@ static UIImage *tiny(UIImage *image) {
     _line.text = [[whole substringToIndex:(NSUInteger)shown] stringByAppendingString:cursor ? @"|" : @" "];
 }
 
-- (void)modeTapped:(UIButton *)button {
-    if (button.tag == _mode) return;
-    SGMenuTap();
-    self.mode = button.tag;
-    if (self.picked) self.picked(_mode);
-}
+#pragma mark the number being changed
 
-- (void)markMode {
-    for (UIButton *button in _buttons) {
-        BOOL on = button.tag == _mode;
-        button.titleLabel.font = [UIFont systemFontOfSize:15 weight:on ? UIFontWeightSemibold : UIFontWeightRegular];
-        [button setTitleColor:on ? SGInk() : SGGrey() forState:UIControlStateNormal];
-        button.accessibilityTraits = UIAccessibilityTraitButton | (on ? UIAccessibilityTraitSelected : 0);
-        if (on) _lit.frame = button.frame;
-    }
-}
-
-#pragma mark the words beside it
-
-- (void)showHint {
+- (void)hideSaid {
     _marked = nil;
-    _name.text = nil;
-    _value.text = nil;
-    NSString *how = @"Наклоняй телефон или веди пальцем по сцене";
-    if (_mode == AUDemoLock && _modes.count == 1) how = @"Так это выглядит на экране блокировки";
-    _hint.text = _sample ? [how stringByAppendingString:@". Включи трек — здесь будет его обложка"] : how;
-    [self setNeedsLayout];
+    [UIView animateWithDuration:0.3 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:^{ self->_said.alpha = 0; } completion:nil];
 }
 
 - (void)showTitle:(NSString *)title value:(NSString *)value {
-    _name.text = title;
-    _value.text = value;
-    _hint.text = nil;
+    _saidText.font = SGFigures([UIFont systemFontOfSize:14 weight:UIFontWeightSemibold]);
+    _saidText.text = value.length ? [NSString stringWithFormat:@"%@  %@", title, value] : title;
     _marked = @"";
     _markedAt = CACurrentMediaTime();
     _dirty = YES;
-    [self setNeedsLayout];
+    [self placeSaid];
+    if (_said.alpha < 1) [UIView animateWithDuration:0.15 delay:0 options:UIViewAnimationOptionBeginFromCurrentState animations:^{ self->_said.alpha = 1; } completion:nil];
+}
+
+- (void)placeSaid {
+    CGSize card = _card.bounds.size;
+    CGFloat width = MIN(card.width - 24, ceil([_saidText sizeThatFits:CGSizeMake(CGFLOAT_MAX, 30)].width) + 28);
+    _said.bounds = CGRectMake(0, 0, width, 30);
+    _said.center = CGPointMake(card.width / 2, card.height - 25);
+    _said.layer.cornerRadius = 15;
+    _saidText.frame = CGRectInset(_said.bounds, 14, 0);
 }
 
 static AUTuneItem *itemNamed(NSString *name) {
@@ -535,8 +466,8 @@ static AUTuneItem *itemNamed(NSString *name) {
         [pill.contentView addSubview:text];
         pill.alpha = 0;
         _making = pill;
-        [_stage addSubview:pill];
-        _making.center = CGPointMake(CGRectGetMidX(_stage.bounds), _stage.bounds.size.height - 26);
+        [_card addSubview:pill];
+        _making.center = CGPointMake(_card.bounds.size.width / 2, 27);
     }
     UIView *pill = _making;
     if (!shown) _making = nil;
@@ -549,56 +480,25 @@ static AUTuneItem *itemNamed(NSString *name) {
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat width = self.bounds.size.width, height = self.bounds.size.height, side = 20;
-    BOOL alone = _modes.count < 2;
-    CGFloat stageHigh = MAX(40, height - 8), room = alone ? width - 2 * side : width - 2 * side - kColumn - 16;
-    if (alone) stageHigh -= 26;   // the hint under it
-    CGSize stage = _mode == AUDemoCover ? CGSizeMake(MIN(stageHigh, room), MIN(stageHigh, room)) : CGSizeMake(stageHigh * kPhoneAspect, stageHigh);
-    CGRect frame = CGRectMake(side + (room - stage.width) / 2, 2 + (stageHigh - stage.height) / 2, stage.width, stage.height);
+    CGFloat width = self.bounds.size.width - 2 * SGPageEdge, height = MAX(60, self.bounds.size.height - 10), pad = _mode == AUDemoCover ? 22 : 16;
+    _card.frame = CGRectMake(SGPageEdge, 0, width, height);
+    CGFloat high = height - 2 * pad;
+    CGSize stage = _mode == AUDemoCover ? CGSizeMake(MIN(high, width - 2 * pad), MIN(high, width - 2 * pad)) : CGSizeMake(high * kPhoneAspect, high);
     _shadow.bounds = (CGRect){CGPointZero, stage};
-    _shadow.center = CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame));
+    _shadow.center = CGPointMake(width / 2, height / 2);
+    [self placeSaid];
     _stage.frame = _shadow.bounds;
     _stage.layer.cornerRadius = _mode == AUDemoCover ? 14 : stage.width * 0.13;
     _shadow.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:_shadow.bounds cornerRadius:_stage.layer.cornerRadius].CGPath;
     _stage.layer.borderWidth = _mode == AUDemoCover ? 0 : 1;
     _stage.layer.borderColor = [UIColor colorWithWhite:0.5 alpha:0.45].CGColor;
-    _making.center = CGPointMake(stage.width / 2, stage.height - 26);
+    _making.center = CGPointMake(width / 2, 27);
     if (_screen) {
         CGFloat scale = stage.width / kScreenWidth;
         _screen.transform = CGAffineTransformMakeScale(scale, scale);
         _screen.center = CGPointMake(stage.width / 2, stage.height / 2);
     }
 
-    if (alone) {
-        UILabel *one = _hint.text.length ? _hint : _name;
-        _hint.hidden = one != _hint;
-        _name.hidden = one != _name;
-        _value.hidden = YES;
-        if (one == _name && _value.text.length && ![_name.text hasSuffix:_value.text]) _name.text = [NSString stringWithFormat:@"%@ · %@", _name.text, _value.text];
-        one.font = [UIFont systemFontOfSize:12 weight:one == _name ? UIFontWeightSemibold : UIFontWeightRegular];
-        one.numberOfLines = 2;
-        one.textAlignment = NSTextAlignmentCenter;
-        one.frame = CGRectMake(side, height - 28, width - 2 * side, 30);
-    } else {
-        CGFloat x = width - side - kColumn, y = 4;
-        for (UIButton *button in _buttons) {
-            button.frame = CGRectMake(x, y, kColumn, kModeHeight);
-            y += kModeHeight + 2;
-            if (button.tag == _mode) _lit.frame = button.frame;
-        }
-        // The words sit at the foot of the stage, and go up as far as they need.
-        CGFloat foot = height - 8;
-        _hint.font = [UIFont systemFontOfSize:12];
-        _name.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-        _value.font = SGFigures([UIFont systemFontOfSize:26 weight:UIFontWeightBold]);
-        CGFloat inner = kColumn - 12, most = MAX(0, foot - y - 4);
-        CGFloat hint = _hint.text.length ? MIN(most, ceil([_hint sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height)) : 0;
-        CGFloat value = _value.text.length ? 32 : 0;
-        CGFloat name = _name.text.length ? MIN(MAX(0, most - value), ceil([_name sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height)) : 0;
-        _hint.frame = CGRectMake(x + 12, foot - hint, inner, hint);
-        _value.frame = CGRectMake(x + 12, foot - value, inner, value);
-        _name.frame = CGRectMake(x + 12, foot - value - name, inner, name);
-    }
     if (!CGSizeEqualToSize(_laidFor, stage)) {
         _laidFor = stage;
         _dirty = YES;
@@ -676,7 +576,7 @@ static AUTuneItem *itemNamed(NSString *name) {
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     _clock += dt;
     if (_makingSince > 0 && now - _makingSince > 90) [self setMakingShown:NO];
-    if (_marked && now - _markedAt > 3.2) [self showHint];
+    if (_marked && now - _markedAt > 2.4) [self hideSaid];
     BOOL still = UIAccessibilityIsReduceMotionEnabled();
     CGPoint next;
     if (_dragging) {
